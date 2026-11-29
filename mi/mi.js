@@ -380,16 +380,13 @@ const CSH_PUSH = [
   const isC1Now = window[my1uzr.worknOnPg].clientConfigByAdm?.cust_da_const?.milkReportModule === 1;
   if (typeof pushCsh === 'function') {
   [
-   [29, isC1Now ? "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/mi/supRpC1.js" : "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/mi/suplr_repts.js", "showCollectionReports"],
-   [25, isC1Now ? "https://cdn.jsdelivr.net/gh/sifr-in/cdn@8d9bf3e/mi/supHsC1.js" : "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/mi/suplr_hst.js", "showSupplierCollectionHistory"]
+   [29, isC1Now ? "https://cdn.jsdelivr.net/gh/sifr-in/cdn@717b196/mi/supRpC1.min.js" : "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/mi/suplr_repts.min.js", "showCollectionReports"],
+   [25, isC1Now ? "https://cdn.jsdelivr.net/gh/sifr-in/cdn@717b196/mi/supHsC1.min.js" : "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/mi/suplr_hst.min.js", "showSupplierCollectionHistory"]
   ].forEach(([a, u, c]) => {
    pushCsh(u, c, c, a);
   });
  }
   await recomputeAllowedModules();
-
-  // ✅ Self-contained "Clear All Data" modal (replaces CDN clrChe.js modal
-  // which relied on create_modal_dynamically and failed to render the dialog)
   window.clearAllCache = async function () {
    var errors = [];
 
@@ -1400,6 +1397,20 @@ async function buildRefreshDelta(dbName) {
  });
 }
 
+// Controls whether a successful data refresh auto-opens the supplier
+// history modal. Config: mi.da -> flsht (bitmask).
+//   0 / missing = never
+//   1 = after auto refresh only
+//   2 = after manual refresh only
+//   3 = after both
+function shouldOpenHistoryAfterRefresh(isAuto) {
+ var ws = window[my1uzr.worknOnPg];
+ var flag = parseInt(ws && ws.clientConfig && ws.clientConfig.flsht, 10);
+ if (isNaN(flag) || flag <= 0) return false;
+ var bit = isAuto ? 1 : 2;
+ return (flag & bit) === bit;
+}
+
 window.refreshSupplierData = async function (opts) {
  var isAuto = opts === "auto" || (opts && opts.src === "auto");
  if (!isAuto) {
@@ -1454,7 +1465,9 @@ window.refreshSupplierData = async function (opts) {
    markAutoRefreshSlotsDone(
     (opts && opts.periods) || getPendingAutoRefreshPeriods(getAutoRefreshConfig()),
    );
-   window.openSupplierHistory();
+   if (shouldOpenHistoryAfterRefresh(isAuto)) {
+    window.openSupplierHistory();
+   }
    return true;
   } else {
    await pageLoader(false);
@@ -3500,9 +3513,6 @@ const __miTheme = (function () {
 })();
 
 window.__miTheme = __miTheme;
-// Compute the palette lazily off the critical path so that parsing a few KB of
-// CSS with regex passes does not block first paint. theme() below computes it
-// on demand if it is needed before the deferred job runs.
 var _palette = window.__palette || null;
 if (!_palette) {
  if (typeof window.requestAnimationFrame === "function") {

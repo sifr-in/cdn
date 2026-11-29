@@ -1,11 +1,5 @@
 const tblsRequired = ["f", "fp", "p", "s", "c", "o", "os", "od", "fn100"];
 
-// IndexedDB table guards for o.js.
-// dbDexieManager.versionCache is in-memory only, so after a reload it can ask
-// Dexie for version 2 on a database that is already at version 2. Dexie then
-// skips upgradeneeded and never creates stores that were declared in the
-// schema. These helpers inspect the real database, repair it with a real
-// version bump, and make reads tolerate a genuinely missing store.
 const bDbStoreInfoCache = new Map();
 const bMissingTableWarned = new Set();
 
@@ -217,7 +211,6 @@ async function ensureRequiredTables(dbName, tableNames) {
     bClearMissingTableWarning(dbName, bGetActualTableName(tableName));
    });
 
-   console.info('Created missing IndexedDB tables in ' + dbName + ':', missing.map(bGetActualTableName));
    return {
     successCount: tableNames.length,
     failureCount: 0,
@@ -271,8 +264,7 @@ const moduLst = [
  { "a": ",82,97,95,", "b": "Manage Permistions", "c": "fa-user-shield", "d": "fav1", "e": "#0d6efd" },
  { "a": ",-0,", "b": "Manage Driver", "c": "fa-truck", "d": "driver_panel", "e": "#fd7e14" },
  { "a": ",-100,", "b": "Driver Upload Img", "c": "fa-truck-loading", "d": "showDrvBilingPanel", "e": "#17a2b8" },
- { "a": ",100,", "b": "Driver Orders", "c": "fa-truck-loading", "d": "showMyDrvPanel", "e": "#17a2b8" },
- { "a": ",84,88,78,77,", "b": "Recent Orders", "c": "fa-clock", "d": "recent", "e": "#0dcaf0" }
+ { "a": ",100,", "b": "Driver Orders", "c": "fa-truck-loading", "d": "showMyDrvPanel", "e": "#17a2b8" }
 ];
 moduLst.hook = "onModuLstAllowed";
 window[my1uzr.worknOnPg].moduLst = moduLst;
@@ -302,11 +294,11 @@ const dontShoLoginConfirmation = 1;
 const dontRestartAfterLogin = 1;
 (async function () {
  const CSH_PUSH = [
-  { a: 16, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@9a0cf3a/o/menu.js", c: "openBurgerMenu,closeBurgerMenu,createBurgerMenuElements", r: "createBurgerMenuElements" },
+  { a: 16, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@717b196/o/menu.js", c: "openBurgerMenu,closeBurgerMenu,createBurgerMenuElements", r: "createBurgerMenuElements" },
   { a: 17, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@9a0cf3a/o/ed_prod.js", c: "showProductList", r: "showProductList" },
   { a: 20, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@1d6dac3/o/show_prods.js", c: "showProductsByCategory", r: "showProductsByCategory" },
   { a: 23, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@9a0cf3a/o/o_r.js", c: "handl_o_rspons", r: "handl_o_rspons" },
-  { a: 24, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@9a0cf3a/o/cart.js", c: "initCartIcon,addToCart,openCartModal", r: "initCartIcon" },
+  { a: 24, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@717b196/o/cart.js", c: "initCartIcon,addToCart,openCartModal", r: "initCartIcon" },
   { a: 25, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@9a0cf3a/o/or_hst.js", c: "howOrderHistoryModal", r: "howOrderHistoryModal" },
   { a: 26, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@9a0cf3a/o/mn_or.js", c: "showManageOrders", r: "showManageOrders" },
   { a: 27, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@9a0cf3a/o/up_prod.js", c: "showUpdateProduct", r: "showUpdateProduct" },
@@ -584,6 +576,23 @@ const dontRestartAfterLogin = 1;
   if (!result1.success) {
    throw new Error('Failed to load required scripts: ' + result1.error);
   } else {
+   // o_r.js calls refreshProductsCache() with no arguments. Make that path
+   // use the same missing-store-safe reads as the rest of this page.
+   if (typeof window.refreshProductsCache === 'function' && !window.refreshProductsCache.__ojsSafeWrapper) {
+    const baseRefreshProductsCache = window.refreshProductsCache;
+    const safeRefreshProductsCache = async function (plist, slist) {
+     if (!plist || !slist) {
+      [plist, slist] = await Promise.all([
+       safeGetAllRecords(dbnm, 'p'),
+       safeGetAllRecords(dbnm, 's')
+      ]);
+     }
+     return baseRefreshProductsCache(plist, slist);
+    };
+    safeRefreshProductsCache.__ojsSafeWrapper = true;
+    window.refreshProductsCache = safeRefreshProductsCache;
+   }
+
    fetch('o.da').then(function (r) { return r.json(); }).then(function (d) {
     if (d && typeof d === 'object' && !Array.isArray(d)) {
      window[my1uzr.worknOnPg].clientConfig = d;
@@ -712,9 +721,9 @@ const dontRestartAfterLogin = 1;
       { tb: 's', col: 'b', cl: 'b' }
      ]);
     } catch (error) {
-     if (!bIsMissingStoreError(error)) throw error;
-     bWarnMissingTable(dbnm, 'p/s');
-     payload0.la = {};
+     console.warn('Could not read max dates, using empty sync payload:', error);
+     if (bIsMissingStoreError(error)) bWarnMissingTable(dbnm, 'p/s');
+     payload0.la = [];
     }
 
     try {
@@ -1150,21 +1159,147 @@ function safeShowProducts(categoryId) {
  }).catch(failed);
 }
 
-// Re-render category strip + product list after returning home from any
-// fullpage view / modal / back navigation.
-function restoreHomeView() {
+// Login switches dbnm to the logged-in DB after startup has already synced
+// the anonymous DB. Without a retry against the new DB, the first home render
+// sees no p/s records and hides both the category strip and the product list.
+var _homeSyncDoneByDb = Object.create(null);
+var _homeSyncInFlightByDb = Object.create(null);
+var _homeSyncFailAtByDb = Object.create(null);
+
+function _homeHasLoginPayload() {
+ var p = (typeof payload0 !== 'undefined' && payload0) ? payload0 : null;
+ return !!(p && (p.jk || p.mk)) || !!(window.my1uzr && window.my1uzr.jk);
+}
+
+async function syncServerDataForCurrentDb() {
+ var db = dbnm;
+ if (!db) return false;
+ if (_homeSyncDoneByDb[db]) return false;
+ if (_homeSyncInFlightByDb[db]) return _homeSyncInFlightByDb[db];
+ if (_homeSyncFailAtByDb[db] && (Date.now() - _homeSyncFailAtByDb[db]) < 30000) return false;
+ if (!_homeHasLoginPayload()) return false;
+
+ _homeSyncInFlightByDb[db] = (async function () {
+  try {
+   var payload = Object.assign({}, (typeof payload0 !== 'undefined' && payload0) ? payload0 : {});
+   payload.vw = 1;
+   payload.fn = 78;
+   payload.ul = '4/0a.php';
+   payload.gt = 4;
+   try {
+    payload.la = await dbDexieManager.getMaxDateRecords(db, [
+     { tb: 'p', col: 'b', cl: 'b' },
+     { tb: 's', col: 'b', cl: 'b' }
+    ]);
+   } catch (error) {
+    if (bIsMissingStoreError(error)) bWarnMissingTable(db, 'p/s');
+    payload.la = [];
+   }
+
+   const response = await fnj4(null, payload, 0, 1, null, 20000, 2, 1);
+   // const response = await fnj3(
+   //  "https://my1.in/4/a.php",
+   //  payload,
+   //  0,
+   //  true,
+   //  null,
+   //  20000,
+   //  0,
+   //  2,
+   //  1
+   // );
+
+   if (!response || response.su != 1) {
+    if (response && response.ms) console.warn('Home data sync:', response.ms);
+    _homeSyncFailAtByDb[db] = Date.now();
+    return false;
+   }
+   if (typeof handl_o_rspons === 'function') {
+    await handl_o_rspons(response, 1);
+   }
+   _homeSyncDoneByDb[db] = true;
+   delete _homeSyncFailAtByDb[db];
+   return true;
+  } catch (e) {
+   _homeSyncFailAtByDb[db] = Date.now();
+   console.warn('Home data sync failed:', e);
+   return false;
+  } finally {
+   _homeSyncInFlightByDb[db] = null;
+  }
+ })();
+ return _homeSyncInFlightByDb[db];
+}
+window.syncServerDataForCurrentDb = syncServerDataForCurrentDb;
+
+async function ensureHomeDataLoaded() {
+ var db = dbnm;
+ var p = await safeGetAllRecords(db, 'p');
+ var s = await safeGetAllRecords(db, 's');
+ if (_homeHasLoginPayload() && (!p.length || !s.length)) {
+  await syncServerDataForCurrentDb();
+  p = await safeGetAllRecords(db, 'p');
+  s = await safeGetAllRecords(db, 's');
+ }
+ window.prod_cata = p;
+ window.prod_stock = s;
+}
+window.ensureHomeDataLoaded = ensureHomeDataLoaded;
+
+// Re-read IndexedDB and repaint the home view. Used after order completion,
+// after Bootstrap modals close, and after fullpage back/close so the category
+// strip and product list never depend on stale in-memory arrays.
+async function refreshHomeDataAndRender() {
  try {
+  await ensureHomeDataLoaded();
+  if (typeof window.refreshProductsCache === 'function') {
+   await window.refreshProductsCache(window.prod_cata, window.prod_stock);
+  }
   if (typeof updateLayoutVisibility === 'function') updateLayoutVisibility();
-  if (typeof renderCategoryStrip === 'function') renderCategoryStrip();
-  // Repopulate the active product container directly instead of relying only
-  // on renderCategoryStrip's deferred category auto-click. The render guard
-  // keeps the newest call authoritative, so the later click is harmless.
-  safeShowProducts(window.selectedCategoryId || 'all');
+  if (typeof renderCategoryStrip === 'function') await renderCategoryStrip();
+  // Repopulate immediately; renderCategoryStrip's deferred auto-click is
+  // harmless because safeShowProducts keeps the newest call authoritative.
+  if (typeof safeShowProducts === 'function') {
+   await safeShowProducts(window.selectedCategoryId || 'all');
+  }
  } catch (e) {
-  console.warn('restoreHomeView failed:', e);
+  console.warn('refreshHomeDataAndRender failed:', e);
  }
 }
+window.refreshHomeDataAndRender = refreshHomeDataAndRender;
+
+// Re-render category strip + product list after returning home from any
+// fullpage view / modal / back navigation. Coalesce login, hide, hidden and
+// back calls so competing renders cannot clear each other's loader.
+var _homeRestorePromise = null;
+function restoreHomeView() {
+ if (_homeRestorePromise) return _homeRestorePromise;
+ _homeRestorePromise = refreshHomeDataAndRender()
+  .catch(function (e) { console.warn('restoreHomeView failed:', e); })
+  .finally(function () { _homeRestorePromise = null; });
+ return _homeRestorePromise;
+}
 window.restoreHomeView = restoreHomeView;
+
+// my1jp.js calls this hook immediately after a successful password login.
+// It runs before modal hide, so the login sync and render start right away.
+window.function2runAfter_P_Login = function (result) {
+ try {
+  if (typeof restoreHomeView === 'function') restoreHomeView();
+ } catch (e) {
+  console.warn('Post-login home refresh failed:', e);
+ }
+};
+
+var _homeModalRestoreTimer = null;
+document.addEventListener('hidden.bs.modal', function (e) {
+ if (document.querySelector('.modal.show')) return;
+ if (_homeModalRestoreTimer) clearTimeout(_homeModalRestoreTimer);
+ _homeModalRestoreTimer = setTimeout(function () {
+  _homeModalRestoreTimer = null;
+  if (typeof restoreHomeView === 'function') restoreHomeView();
+ }, 0);
+});
 
 function rerenderCategoriesWhenDomReady() {
  if (typeof renderCategoryStrip !== 'function') return;
