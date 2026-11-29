@@ -218,17 +218,18 @@ window.updateNhEntry = async function (modalId) {
  payload0.ul = '2/0o.php';
  payload0.gt = 2;
  try {
-  var resp = await fnj3(
-   "https://my1.in/2/o.php",
-   payload0,
-   1,
-   true,
-   null,
-   20000,
-   0,
-   1,
-   1,
-  );
+  var resp = await fnj4(null, payload0, 1, 1, null, 20000, 1, 1);
+  // var resp = await fnj3(
+  //  "https://my1.in/2/o.php",
+  //  payload0,
+  //  1,
+  //  true,
+  //  null,
+  //  20000,
+  //  0,
+  //  1,
+  //  1,
+  // );
   if (resp && resp.su == 1) {
    await hndlRspo99(resp, {
     modalId: modalId,

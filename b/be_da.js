@@ -150,6 +150,8 @@ function resolveLogoUrl(value) {
  // Last settings loaded from b.da, so saves keep keys that are not in the form
  // (e.g. cust_da_const.billingModule).
  let loadedSettings = null;
+ // Latest image returned by afterimagesetcallrun (objjjj.g1) - sent as print_logo
+ let currentLogoValue = '';
 
  // Load settings from b.da
  async function loadSettings() {
@@ -168,7 +170,8 @@ function resolveLogoUrl(value) {
  }
 
  window.afterimagesetcallrun = function (objjjj) {
-  const imgUrl = (objjjj && (objjjj.g1 || objjjj.url)) || '';
+  const imgUrl = (objjjj && objjjj.g1) || '';
+  currentLogoValue = imgUrl;
   const preview = document.getElementById('prtStngLogoPreview');
   const error = document.getElementById('prtStngLogoError');
   const logoInput = document.getElementById('prtStng_print_logo');
@@ -192,8 +195,7 @@ function resolveLogoUrl(value) {
    pg.clientConfigByAdm?.cust_da_const?.getDirectIdFromServer
    ?? pg.clientConfig?.cust_da_const?.getDirectIdFromServer
    ?? 0;
-  const logoInput = document.getElementById('prtStng_print_logo');
-  const existing = logoInput ? logoInput.value : '';
+  const existing = currentLogoValue || '';
   return loadExe2Fn(11, [
    afterimagesetcallrun,
    typeof imgObjDimensRqd !== 'undefined' ? imgObjDimensRqd : '',
@@ -214,6 +216,7 @@ function resolveLogoUrl(value) {
   }
   if (error) error.style.display = 'block';
   if (logoInput) logoInput.value = '';
+  currentLogoValue = '';
   if (removeBtn) removeBtn.style.display = 'none';
  };
 
@@ -477,6 +480,7 @@ function resolveLogoUrl(value) {
     await clearPayload0();
     payload0.fn = 104; // Function number for print settings
     payload0.appNm = "b";
+    settings.print_logo = currentLogoValue;
     payload0.prt_stng = settings;
     payload0.ul = '2/0t.php';
     payload0.gt = 2;
@@ -589,6 +593,7 @@ function resolveLogoUrl(value) {
   }
 
   const settings = await loadSettings();
+  currentLogoValue = settings.print_logo || '';
 
   const modalId = 'printSettingsModal';
   const modalResult = create_modal_dynamically(modalId);
