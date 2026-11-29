@@ -60,7 +60,7 @@ const dontRestartAfterLogin = 1;
   { a: 24, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@794889f/ks/printRecords.js" },
   { a: 25, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/cs/addNewCase.js", c: "showAddCaseModal", r: "showAddCaseModal" },
   { a: 26, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/cs/allCases.js", c: "showAllCases", r: "showAllCases" },
-  { a: 27, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/cs/cs_da.js", c: "showPrintSettings", r: "showPrintSettings" }
+  { a: 27, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@b9c4172/cs/cs_da.js", c: "showPrintSettings", r: "showPrintSettings" }
  ];
 
  const cshIds = {};
@@ -1148,6 +1148,22 @@ function isCaseCs91Record(rec) {
  return rec.tmt !== undefined;
 }
 
+// Closed = cs.d > 125 OR the linked E-Court (cs91) record has d > 125.
+function isClosedJudgeCase(rec) {
+ if (!rec) return false;
+ var d = Number(rec.d);
+ if (isFinite(d) && d > 125) return true;
+ var cs91 = typeof getCaseCs91Fallback === "function"
+  ? getCaseCs91Fallback(rec)
+  : typeof getCaseCs91Record === "function"
+   ? getCaseCs91Record(rec)
+   : null;
+ if (!cs91) return false;
+ if (typeof isClosedCs91 === "function") return !!isClosedCs91(cs91);
+ var d91 = Number(cs91.d);
+ return isFinite(d91) && d91 > 125;
+}
+
 function collectJudgeCaseIds(desigName) {
  var d = String(desigName || "").trim();
  var out = [];
@@ -1162,6 +1178,7 @@ function collectJudgeCaseIds(desigName) {
   if (!cr || String(cr.j || "").trim() !== d) continue;
   var cs =
    typeof findCsByCs91Link === "function" ? findCsByCs91Link(cr.a) : null;
+  if (isClosedJudgeCase(cr) || (cs && isClosedJudgeCase(cs))) continue;
   if (cs && cs.a != null && !seen[cs.a]) {
    seen[cs.a] = 1;
    out.push(cs.a);
@@ -1185,6 +1202,7 @@ function collectJudgeCaseIdsByCourt(courtName) {
   var cr = recs[i];
   if (!cr || isCaseCs91Record(cr)) continue;
   if (String(cr.q || "").trim() !== d) continue;
+  if (isClosedJudgeCase(cr)) continue;
   if (cr.a == null || seen[cr.a]) continue;
   seen[cr.a] = 1;
   out.push(cr.a);
@@ -1203,6 +1221,7 @@ function resolveJudgeCaseIds(rec, desig, courtName) {
  if (
   rec &&
   rec.a != null &&
+  !isClosedJudgeCase(rec) &&
   !ids.some(function (id) {
    return id == rec.a;
   })
@@ -1365,8 +1384,20 @@ async function saveJuzeName(mid) {
   if (ids.length === 0) {
    ids = resolveJudgeCaseIds(rec, ctx.desig, ctx.court).ids;
   }
+  var idRecs =
+   (typeof caseRecords !== "undefined" && caseRecords) ||
+   window.caseRecords ||
+   [];
+  ids = ids.filter(function (id) {
+   for (var i = 0; i < idRecs.length; i++) {
+    if (idRecs[i] && idRecs[i].a == id)
+     return !isClosedJudgeCase(idRecs[i]);
+   }
+   return true;
+  });
   if (
    rec.a != null &&
+   !isClosedJudgeCase(rec) &&
    !ids.some(function (id) {
     return id == rec.a;
    })
