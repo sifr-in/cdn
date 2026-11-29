@@ -273,18 +273,18 @@ function formatShortDisplay(val) {
  const CSH_PUSH = [
   { a: 15, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@a30ac23/b/bPrOp.min.css" },
   { a: 20, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@fc84f58/cmn/my1dra.min.js", c: "upldAnyFile2drv", r: "upldAnyFile2drv" },
-  { a: 21, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/be.js", c: "set_be_innerHTML", r: "set_be_innerHTML" },
-  { a: 23, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/be_da.js", c: "showPrintSettings", r: "showPrintSettings" },
-  { a: 26, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/bi.js", c: "set_bill_Inverd_innerHTML", r: "set_bill_Inverd_innerHTML" },
-  { a: 27, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/bgtiv.js", c: "set_get_data_innerHTML", r: "set_get_data_innerHTML" },
-  { a: 28, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@1e2e6e7/b/rep_coll.js", c: "set_rep_coll_innerHTML", r: "set_rep_coll_innerHTML" },
-  { a: 31, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@2c053d0/b/brcd.js", c: "set_barcodes_innerHTML", r: "set_barcodes_innerHTML" },
-  { a: 32, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/bexps.js", c: "set_expenditures_innerHTML", r: "set_expenditures_innerHTML" },
+  { a: 21, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/be.min.js", c: "set_be_innerHTML", r: "set_be_innerHTML" },
+  { a: 23, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@96118e1/b/be_da.min.js", c: "showPrintSettings", r: "showPrintSettings" },
+  { a: 26, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/bi.min.js", c: "set_bill_Inverd_innerHTML", r: "set_bill_Inverd_innerHTML" },
+  { a: 27, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/bgtiv.min.js", c: "set_get_data_innerHTML", r: "set_get_data_innerHTML" },
+  { a: 28, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@1e2e6e7/b/rep_coll.min.js", c: "set_rep_coll_innerHTML", r: "set_rep_coll_innerHTML" },
+  { a: 31, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@2c053d0/b/brcd.min.js", c: "set_barcodes_innerHTML", r: "set_barcodes_innerHTML" },
+  { a: 32, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/bexps.min.js", c: "set_expenditures_innerHTML", r: "set_expenditures_innerHTML" },
   { a: 33, u: "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" },
   { a: 34, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@24bf6ca/cmn/my1drv.min.js" },
-  { a: 35, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/ba.js", c: "open_bil_inward", r: "open_bil_inward" },
-  { a: 36, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/bn.js", c: "set_add_itm_nw_innerHTML", r: "set_add_itm_nw_innerHTML" },
-  { a: 37, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/bp.js", c: "set_deup_prod_innerHTML", r: "set_deup_prod_innerHTML" },
+  { a: 35, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/ba.min.js", c: "open_bil_inward", r: "open_bil_inward" },
+  { a: 36, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/bn.min.js", c: "set_add_itm_nw_innerHTML", r: "set_add_itm_nw_innerHTML" },
+  { a: 37, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/bp.min.js", c: "set_deup_prod_innerHTML", r: "set_deup_prod_innerHTML" },
   { a: 39, u: "https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" },
   { a: 40, u: "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" },
   { a: 41, u: "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" },
@@ -750,6 +750,7 @@ function formatShortDisplay(val) {
     } catch (error) {
      console.error("Initialization failed:", error);
      showToast("Initialization error - please refresh");
+     return;
     }
 
     addBillModernStyles();
@@ -996,7 +997,9 @@ function formatShortDisplay(val) {
   addDropdownStyles();
 
   // Set max bill number
-  setMaxBillNo();
+  setMaxBillNo().catch(function (error) {
+   console.error("Error setting max bill number:", error);
+  });
 
   disablePrintButton();
   disableUpdateButton();
