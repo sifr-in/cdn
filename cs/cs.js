@@ -56,7 +56,7 @@ const dontRestartAfterLogin = 1;
  const CSH_PUSH = [
   { a: 21, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@aa6cfeb/ks/ks_h.js" },
   { a: 22, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@aa6cfeb/ks/messageModal.js" },
-  { a: 23, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/cs/nextDate.js", c: "openNextHearingModal,saveNextHearing,updateNextDateRecord", r: " " },
+  { a: 23, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@96118e1/cs/nextDate.js", c: "openNextHearingModal,saveNextHearing,updateNextDateRecord", r: " " },
   { a: 24, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@794889f/ks/printRecords.js" },
   { a: 25, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/cs/addNewCase.js", c: "showAddCaseModal", r: "showAddCaseModal" },
   { a: 26, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/cs/allCases.js", c: "showAllCases", r: "showAllCases" },
@@ -1170,6 +1170,48 @@ function collectJudgeCaseIds(desigName) {
  return out;
 }
 
+// Fallback for "all cases" when the linked designation is unavailable:
+// group by the judge/court name currently stored on the CS cases.
+function collectJudgeCaseIdsByCourt(courtName) {
+ var d = String(courtName || "").trim();
+ var out = [];
+ var seen = {};
+ if (!d) return out;
+ var recs =
+  (typeof caseRecords !== "undefined" && caseRecords) ||
+  window.caseRecords ||
+  [];
+ for (var i = 0; i < recs.length; i++) {
+  var cr = recs[i];
+  if (!cr || isCaseCs91Record(cr)) continue;
+  if (String(cr.q || "").trim() !== d) continue;
+  if (cr.a == null || seen[cr.a]) continue;
+  seen[cr.a] = 1;
+  out.push(cr.a);
+ }
+ return out;
+}
+
+function resolveJudgeCaseIds(rec, desig, courtName) {
+ var ids = collectJudgeCaseIds(desig);
+ var label = "designation";
+ if (ids.length === 0) {
+  ids = collectJudgeCaseIdsByCourt(courtName);
+  label = "judge name";
+ }
+ if (ids.length === 0) label = "selected case";
+ if (
+  rec &&
+  rec.a != null &&
+  !ids.some(function (id) {
+   return id == rec.a;
+  })
+ ) {
+  ids.push(rec.a);
+ }
+ return { ids: ids, label: label };
+}
+
 function changeJuzeName(caseRecord, context) {
  var rec = (context && context.rec) || caseRecord;
  if (!rec) {
@@ -1209,24 +1251,36 @@ function showJuzeNameModal(rec, opts) {
  var courtName = rec.q || "";
  var desigName = (cr && cr.j) || "";
  var desig = String(desigName).trim();
+ var court = String(courtName).trim();
  var mid = "juzeNameModal_" + Date.now();
- var ids = opts.all ? collectJudgeCaseIds(desig) : [];
+ var resolved = opts.all
+  ? resolveJudgeCaseIds(rec, desig, court)
+  : { ids: [], label: "designation" };
+ var ids = resolved.ids;
  window._csJuzeCtx = {
   rec: rec,
-  court: String(courtName).trim(),
+  court: court,
   desig: desig,
   all: !!opts.all,
+  allIds: ids.slice(),
   count: ids.length,
  };
  var affectHtml = "";
  if (opts.all) {
+  var affectLabel =
+   resolved.label === "designation"
+    ? " with this designation"
+    : resolved.label === "judge name"
+      ? " with this judge name"
+      : " (selected case only)";
   affectHtml =
    '<div class="form-group-premium mb-2">' +
    '<label class="form-label-premium mb-1">Cases affected:</label>' +
    '<div class="form-control-premium" style="background:var(--gray-surface);font-weight:600;">' +
    ids.length +
    (ids.length === 1 ? " case" : " cases") +
-   " with this designation</div></div>";
+   affectLabel +
+   "</div></div>";
  }
  var html =
   '<div class="modal fade" id="' +
@@ -1307,18 +1361,17 @@ async function saveJuzeName(mid) {
  var ids = rec.a;
  var allCount = 0;
  if (ctx.all) {
-  if (!ctx.desig) {
-   showMessageModal(
-    "Info",
-    "Designation name not available for this record.",
-    false,
-   );
-   return;
-  }
-  ids = collectJudgeCaseIds(ctx.desig);
+  ids = Array.isArray(ctx.allIds) ? ctx.allIds.slice() : [];
   if (ids.length === 0) {
-   showMessageModal("Info", "No cases found with this designation.", false);
-   return;
+   ids = resolveJudgeCaseIds(rec, ctx.desig, ctx.court).ids;
+  }
+  if (
+   rec.a != null &&
+   !ids.some(function (id) {
+    return id == rec.a;
+   })
+  ) {
+   ids.push(rec.a);
   }
   allCount = ids.length;
  }
