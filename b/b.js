@@ -9,6 +9,271 @@ function getBillSelectedToUpdate() {
  if (typeof billSelectedToUpdate !== 'undefined' && billSelectedToUpdate) return billSelectedToUpdate;
  return window.billSelectedToUpdate || null;
 }
+
+// IndexedDB table guards for b.js.
+// dbDexieManager.versionCache is in-memory only, so after a reload it can ask
+// Dexie for version 2 on a database that is already at version 2. Dexie then
+// skips upgradeneeded and never creates stores that were declared in the
+// schema. These helpers inspect the real database, repair it with a real
+// version bump, and make reads tolerate a genuinely missing store.
+const bDbStoreInfoCache = new Map();
+const bMissingTableWarned = new Set();
+
+function bGetActualTableName(tableName) {
+ if (typeof dbDexieManager?.getActualTableName === 'function') {
+  return dbDexieManager.getActualTableName(tableName);
+ }
+ return tableName.includes('~') ? tableName.replace('~', '') : tableName;
+}
+
+function bIsMissingStoreError(error) {
+ if (!error) return false;
+ if (error.name === 'NotFoundError') return true;
+ const message = String(error.message || error);
+ return /object store/i.test(message) && /not found|does not exist/i.test(message);
+}
+
+function bKeyPathToSchemaName(keyPath) {
+ if (Array.isArray(keyPath)) return '[' + keyPath.join('+') + ']';
+ return keyPath ? String(keyPath) : '';
+}
+
+function bBuildSchemaForStore(store) {
+ const parts = [];
+ const keyName = bKeyPathToSchemaName(store.keyPath);
+ if (store.autoIncrement) parts.push('++' + keyName);
+ else if (keyName) parts.push(keyName);
+ Array.from(store.indexNames || []).forEach(function (indexName) {
+  const index = store.index(indexName);
+  const prefix = (index.unique ? '&' : '') + (index.multiEntry ? '*' : '');
+  parts.push(prefix + bKeyPathToSchemaName(index.keyPath));
+ });
+ return parts.join(',') || '++a';
+}
+
+async function bGetDbStoreInfo(dbName, forceRefresh = false) {
+ if (!forceRefresh && bDbStoreInfoCache.has(dbName)) return bDbStoreInfoCache.get(dbName);
+
+ const info = await new Promise(function (resolve, reject) {
+  let settled = false;
+  const request = indexedDB.open(dbName);
+  request.onupgradeneeded = function () {
+   // A brand-new DB is created at version 1 with no stores. The upgrade
+   // below will add the required stores with a real version number.
+  };
+  request.onsuccess = function () {
+   if (settled) return;
+   settled = true;
+   const db = request.result;
+   const result = {
+    version: db.version,
+    storeNames: new Set(Array.from(db.objectStoreNames)),
+    schemas: new Map()
+   };
+   Array.from(db.objectStoreNames).forEach(function (storeName) {
+    const store = db.transaction(storeName, 'readonly').objectStore(storeName);
+    result.schemas.set(storeName, bBuildSchemaForStore(store));
+   });
+   db.close();
+   resolve(result);
+  };
+  request.onerror = function () {
+   if (settled) return;
+   settled = true;
+   reject(request.error || new Error('Could not open IndexedDB ' + dbName));
+  };
+  request.onblocked = function () {
+   if (settled) return;
+   settled = true;
+   reject(new Error('IndexedDB open blocked for ' + dbName));
+  };
+ });
+
+ bDbStoreInfoCache.set(dbName, info);
+ return info;
+}
+
+function bWarnMissingTable(dbName, tableName) {
+ const key = dbName + '|' + tableName;
+ if (bMissingTableWarned.has(key)) return;
+ bMissingTableWarned.add(key);
+ console.warn('Skipping missing IndexedDB table:', tableName, 'in', dbName);
+}
+
+function bClearMissingTableWarning(dbName, tableName) {
+ bMissingTableWarned.delete(dbName + '|' + tableName);
+}
+
+async function ensureRequiredTables(dbName, tableNames) {
+ if (!dbDexieManager || typeof Dexie === 'undefined' || typeof indexedDB === 'undefined') {
+  console.error('Cannot verify IndexedDB tables: Dexie manager unavailable');
+  return {
+   successCount: 0,
+   failureCount: tableNames.length,
+   results: tableNames.map(function (tableName) {
+    return { table: tableName, status: 'failed', message: 'Dexie manager unavailable' };
+   })
+  };
+ }
+
+ return dbDexieManager.queueOperation(dbName, async function () {
+  let info;
+  try {
+   info = await bGetDbStoreInfo(dbName, true);
+  } catch (error) {
+   console.error('Failed to inspect IndexedDB ' + dbName + ':', error);
+   return {
+    successCount: 0,
+    failureCount: tableNames.length,
+    results: tableNames.map(function (tableName) {
+     return { table: tableName, status: 'failed', message: error.message };
+    })
+   };
+  }
+
+  const missing = tableNames.filter(function (tableName) {
+   return !info.storeNames.has(bGetActualTableName(tableName));
+  });
+
+  if (missing.length === 0) {
+   let cachedDb = dbDexieManager.dbCache.get(dbName);
+   const cacheIsUsable = cachedDb && cachedDb.isOpen() && tableNames.every(function (tableName) {
+    const actualName = bGetActualTableName(tableName);
+    return cachedDb.tables.some(function (table) { return table.name === actualName; });
+   });
+
+   if (!cacheIsUsable) {
+    try {
+     if (cachedDb && cachedDb.isOpen()) cachedDb.close();
+     const storedSchemas = JSON.parse(localStorage.getItem('my1_in_indexedDBs') || '[]');
+     const schema = {};
+     info.schemas.forEach(function (derivedSchema, storeName) {
+      const declared = storedSchemas.find(function (entry) { return entry.tb === storeName; });
+      schema[storeName] = (declared && declared.ix) || derivedSchema;
+     });
+     const reopenedDb = new Dexie(dbName);
+     reopenedDb.version(info.version).stores(schema);
+     await reopenedDb.open();
+     dbDexieManager.dbCache.set(dbName, reopenedDb);
+     dbDexieManager.versionCache.set(dbName, info.version);
+    } catch (error) {
+     console.error('Failed to reopen IndexedDB ' + dbName + ':', error);
+     return {
+      successCount: 0,
+      failureCount: tableNames.length,
+      results: tableNames.map(function (tableName) {
+       return { table: bGetActualTableName(tableName), status: 'failed', message: error.message };
+      })
+     };
+    }
+   }
+
+   tableNames.forEach(function (tableName) {
+    bClearMissingTableWarning(dbName, bGetActualTableName(tableName));
+   });
+   return {
+    successCount: tableNames.length,
+    failureCount: 0,
+    results: tableNames.map(function (tableName) {
+     return { table: bGetActualTableName(tableName), status: 'exists', message: 'Table already exists' };
+    })
+   };
+  }
+
+  try {
+   const storageKey = 'my1_in_indexedDBs';
+   const storedSchemas = JSON.parse(localStorage.getItem(storageKey) || '[]');
+   const mergedSchema = {};
+
+   // Preserve every real store so the upgrade does not delete data.
+   // Prefer the app's declared schema (it knows index aliases); derive a
+   // fallback from the live store metadata only when no declaration exists.
+   info.schemas.forEach(function (derivedSchema, storeName) {
+    const declared = storedSchemas.find(function (entry) { return entry.tb === storeName; });
+    mergedSchema[storeName] = (declared && declared.ix) || derivedSchema;
+   });
+
+   for (const tableName of missing) {
+    const actualName = bGetActualTableName(tableName);
+    const baseName = tableName.includes('~') ? tableName.split('~')[0] : tableName;
+    const schema = await dbDexieManager.getSchema(baseName, storedSchemas);
+    mergedSchema[actualName] = (schema && schema.ix) || '++a';
+    if (!storedSchemas.some(function (entry) { return entry.tb === actualName; })) {
+     const newEntry = { tb: actualName, ix: mergedSchema[actualName] };
+     if (schema && schema.nu) newEntry.nu = schema.nu;
+     if (schema && schema.xp) newEntry.xp = schema.xp;
+     storedSchemas.push(newEntry);
+    }
+   }
+   localStorage.setItem(storageKey, JSON.stringify(storedSchemas));
+
+   const cachedDb = dbDexieManager.dbCache.get(dbName);
+   if (cachedDb && cachedDb.isOpen()) cachedDb.close();
+   dbDexieManager.dbCache.delete(dbName);
+   dbDexieManager.versionCache.delete(dbName);
+
+   const newVersion = info.version + 1;
+   const repairedDb = new Dexie(dbName);
+   repairedDb.on('blocked', function () {
+    console.warn('IndexedDB upgrade blocked for ' + dbName + '. Close other tabs using this site and refresh.');
+   });
+   repairedDb.version(newVersion).stores(mergedSchema);
+   await repairedDb.open();
+
+   dbDexieManager.dbCache.set(dbName, repairedDb);
+   dbDexieManager.versionCache.set(dbName, newVersion);
+   bDbStoreInfoCache.delete(dbName);
+   tableNames.forEach(function (tableName) {
+    bClearMissingTableWarning(dbName, bGetActualTableName(tableName));
+   });
+
+   console.info('Created missing IndexedDB tables in ' + dbName + ':', missing.map(bGetActualTableName));
+   return {
+    successCount: tableNames.length,
+    failureCount: 0,
+    results: tableNames.map(function (tableName) {
+     const actualName = bGetActualTableName(tableName);
+     const wasMissing = missing.indexOf(tableName) >= 0;
+     return {
+      table: actualName,
+      status: wasMissing ? 'created' : 'exists',
+      message: wasMissing ? 'Table created successfully' : 'Table already exists'
+     };
+    })
+   };
+  } catch (error) {
+   console.error('Failed to create missing IndexedDB tables in ' + dbName + ':', missing.map(bGetActualTableName), error);
+   return {
+    successCount: tableNames.length - missing.length,
+    failureCount: missing.length,
+    results: missing.map(function (tableName) {
+     return { table: bGetActualTableName(tableName), status: 'failed', message: error.message };
+    }),
+    error: error.message
+   };
+  }
+ });
+}
+
+async function safeGetAllRecords(dbName, tableName) {
+ const actualName = bGetActualTableName(tableName);
+ try {
+  const info = await bGetDbStoreInfo(dbName);
+  if (!info.storeNames.has(actualName)) {
+   bWarnMissingTable(dbName, actualName);
+   return [];
+  }
+  return await dbDexieManager.getAllRecords(dbName, tableName) || [];
+ } catch (error) {
+  if (bIsMissingStoreError(error)) {
+   bDbStoreInfoCache.delete(dbName);
+   bWarnMissingTable(dbName, actualName);
+   return [];
+  }
+  throw error;
+ }
+}
+
 const inTbls = ["dontCret:", "public:", "2/0b-2~p,s", "2/0b-3~c,b,i,r,ba,p,s,be", "2/0b-4~c,b,i,r,ba,p,s,be", "2/0b-7~c,b,i,r,ba,p,s,be", "2/01-9~b,be,r,i", "2/0b-23~r", "2/0b-25~p,s", "2/0b-47~r,ba,p,s", "2/0j-79~c", "2/0j-80~c", "2/0o-102~be", "2/0p-103~r", "2/0t-104~", "2/0p-105~r", "4/0a-118~", "2/00-122~ba,p,s", "2/00-123~x,r"];
 //104 for .da
 const moduLst = [
@@ -580,7 +845,8 @@ function formatShortDisplay(val) {
   if (result1.success) {
 
    const createResult = await dbDexieManager.handleNwTables("loader", dbnm, tblsRequired);
-   tblFailureCount = createResult.failureCount;
+   const repairResult = await ensureRequiredTables(dbnm, tblsRequired);
+   tblFailureCount = (createResult?.failureCount || 0) + (repairResult?.failureCount || 0);
    const result2 = await loadCshScriptsSequentially(18);
 
    window[my1uzr.worknOnPg].csh.push({ a: getNextCshId(), u: `https://i.postimg.cc/gJ62yjJf/my1.jpg` });
@@ -648,7 +914,7 @@ function formatShortDisplay(val) {
  window.refreshStoredEyeMeasurements = async function () {
   const showEyeOnBill = (typeof showEyeMesuremetsTableInBill !== 'undefined' && Number(showEyeMesuremetsTableInBill) === 1)
    || (typeof window !== 'undefined' && Number(window.showEyeMesuremetsTableInBill) === 1);
-  if (showEyeOnBill) stored_eye_msrmnt = await dbDexieManager.getAllRecords(dbnm, "be") || [];
+  if (showEyeOnBill) stored_eye_msrmnt = await safeGetAllRecords(dbnm, "be") || [];
  };
  let globalBill = {};
  let globalItems = [];
@@ -739,13 +1005,13 @@ function formatShortDisplay(val) {
    if (typeof pageLoader === 'function') pageLoader(true);
    try {
     try {
-     items = await dbDexieManager.getAllRecords(dbnm, "s") || [];
-     prods = await dbDexieManager.getAllRecords(dbnm, "p") || [];
+     items = await safeGetAllRecords(dbnm, "s") || [];
+     prods = await safeGetAllRecords(dbnm, "p") || [];
      clientReferrerArray = [];
-     stored_bill = await dbDexieManager.getAllRecords(dbnm, "b") || [];
-     if (shoEyeMsrmntTbl) stored_eye_msrmnt = await dbDexieManager.getAllRecords(dbnm, "be") || [];
-     stored_bill_items = await dbDexieManager.getAllRecords(dbnm, "i") || [];
-     stored_bill_cash_info = await dbDexieManager.getAllRecords(dbnm, "r") || [];
+     stored_bill = await safeGetAllRecords(dbnm, "b") || [];
+     if (shoEyeMsrmntTbl) stored_eye_msrmnt = await safeGetAllRecords(dbnm, "be") || [];
+     stored_bill_items = await safeGetAllRecords(dbnm, "i") || [];
+     stored_bill_cash_info = await safeGetAllRecords(dbnm, "r") || [];
      window.billSaved = false;
     } catch (error) {
      console.error("Initialization failed:", error);
@@ -1495,7 +1761,7 @@ onerror="this.style.display='none'; document.getElementById('modalItemImageConta
     setTimeout(() => {
      // Refresh items array if needed
      if (typeof dbDexieManager !== 'undefined') {
-      dbDexieManager.getAllRecords(dbnm, "s").then(async (refreshedItems) => {
+      safeGetAllRecords(dbnm, "s").then(async (refreshedItems) => {
        items = refreshedItems || [];
        if (typeof window.refreshItemsWithTax === 'function') {
         try { await window.refreshItemsWithTax(); } catch (e) { console.warn('refreshItemsWithTax failed', e); }
@@ -1916,7 +2182,7 @@ ${itemTaxLineHTML(uniqueItemId, rates.tax1, rates.tax2, taxAmounts.taxAmount)}
   // Make sure we have client data
   if (!clientReferrerArray || clientReferrerArray.length === 0) {
    try {
-    clientReferrerArray = await dbDexieManager.getAllRecords(dbnm, "c") || [];
+    clientReferrerArray = await safeGetAllRecords(dbnm, "c") || [];
    } catch (error) {
     console.error("Error loading client data:", error);
     showToast("Error loading client data");
@@ -2256,7 +2522,7 @@ ${itemTaxLineHTML(uniqueItemId, rates.tax1, rates.tax2, taxAmounts.taxAmount)}
   }
  }
  async function showAlreadyReceivedAmts(b346illID, s594CurrItems, c594ashInfo) {
-  const freshCashInfo = (await dbDexieManager.getAllRecords(dbnm, 'r') || []).filter(cash => cash.tb === 7 && cash.td == b346illID);
+  const freshCashInfo = (await safeGetAllRecords(dbnm, 'r') || []).filter(cash => cash.tb === 7 && cash.td == b346illID);
   c594ashInfo = freshCashInfo;
   const modal = create_modal_dynamically('received_amount_modal');
   const modalContent = modal.contentElement;
@@ -2499,7 +2765,7 @@ ${renderExistingPayments(c594ashInfo)}
      }, 1000);
     }
    }
-   stored_bill_cash_info = await dbDexieManager.getAllRecords(dbnm, "r") || [];
+   stored_bill_cash_info = await safeGetAllRecords(dbnm, "r") || [];
 
    const modal = bootstrap.Modal.getInstance(document.getElementById('received_amount_modal'));
    if (modal) {
@@ -2981,7 +3247,7 @@ ${itemTaxLineHTML(uniqueItemId, tax1, tax2, taxAmount)}
 
    // If not found, try to fetch from database
    if (!client && clientReferrerArray.length === 0) {
-    clientReferrerArray = await dbDexieManager.getAllRecords(dbnm, "c") || [];
+    clientReferrerArray = await safeGetAllRecords(dbnm, "c") || [];
     client = clientReferrerArray.find(c => c.a == clientId);
    }
 
@@ -3005,21 +3271,21 @@ ${itemTaxLineHTML(uniqueItemId, tax1, tax2, taxAmount)}
    if (!billDeleteResult || billDeleteResult.success === false) {
     throw new Error((billDeleteResult && billDeleteResult.error) || 'Failed to delete bill');
    }
-   let itemsToDelete = (await dbDexieManager.getAllRecords(dbnm, 'i')).filter(o => o.e == billID);
+   let itemsToDelete = (await safeGetAllRecords(dbnm, 'i')).filter(o => o.e == billID);
    for (let o of itemsToDelete) {
     let itemDeleteResult = await dbDexieManager.deleteRecords(dbnm, 'i', o.a);
     if (!itemDeleteResult || itemDeleteResult.success === false) {
      throw new Error((itemDeleteResult && itemDeleteResult.error) || 'Failed to delete item');
     }
    }
-   let eyeMsrmntsToDelete = (await dbDexieManager.getAllRecords(dbnm, 'be')).filter(o => o.ea == billID);
+   let eyeMsrmntsToDelete = (await safeGetAllRecords(dbnm, 'be')).filter(o => o.ea == billID);
    for (let o of eyeMsrmntsToDelete) {
     let eyeDeleteResult = await dbDexieManager.deleteRecords(dbnm, 'be', o.a);
     if (!eyeDeleteResult || eyeDeleteResult.success === false) {
      throw new Error((eyeDeleteResult && eyeDeleteResult.error) || 'Failed to delete eye measurement');
     }
    }
-   let cashInfoToDelete = (await dbDexieManager.getAllRecords(dbnm, 'r')).filter(o => o.tb === 7 && o.td == billID);
+   let cashInfoToDelete = (await safeGetAllRecords(dbnm, 'r')).filter(o => o.tb === 7 && o.td == billID);
    for (let o of cashInfoToDelete) {
     let cashDeleteResult = await dbDexieManager.deleteRecords(dbnm, 'r', o.a);
     if (!cashDeleteResult || cashDeleteResult.success === false) {
@@ -3343,11 +3609,11 @@ ${itemTaxLineHTML(uniqueItemId, tax1, tax2, taxAmount)}
    if (response.su == 1) {
     if (fnNumber == 7) {
      let t1999mp = await dbDexieManager.deleteRecords(dbnm, 'b', billSelectedToUpdate.a);
-     let updateItemsToDelete = (await dbDexieManager.getAllRecords(dbnm, 'i')).filter(o => o.e == billSelectedToUpdate.a);
+     let updateItemsToDelete = (await safeGetAllRecords(dbnm, 'i')).filter(o => o.e == billSelectedToUpdate.a);
      for (let o of updateItemsToDelete) { await dbDexieManager.deleteRecords(dbnm, 'i', o.a); }
-     let updateEyeMsrmntsToDelete = (await dbDexieManager.getAllRecords(dbnm, 'be')).filter(o => o.ea == billSelectedToUpdate.a);
+     let updateEyeMsrmntsToDelete = (await safeGetAllRecords(dbnm, 'be')).filter(o => o.ea == billSelectedToUpdate.a);
      for (let o of updateEyeMsrmntsToDelete) { await dbDexieManager.deleteRecords(dbnm, 'be', o.a); }
-     let updateCashInfoToDelete = (await dbDexieManager.getAllRecords(dbnm, 'r')).filter(o => o.tb === 7 && o.td == billSelectedToUpdate.a);
+     let updateCashInfoToDelete = (await safeGetAllRecords(dbnm, 'r')).filter(o => o.tb === 7 && o.td == billSelectedToUpdate.a);
      for (let o of updateCashInfoToDelete) { await dbDexieManager.deleteRecords(dbnm, 'r', o.a); }
     }
     handl_op_rspons(response, 0);
@@ -4497,8 +4763,8 @@ ${stockIndicator}
  async function refreshItemsWithTax() {
   if (typeof dbDexieManager === 'undefined' || !dbDexieManager) return items;
   try {
-   prods = await dbDexieManager.getAllRecords(dbnm, "p") || [];
-   const rows = await dbDexieManager.getAllRecords(dbnm, "s") || [];
+   prods = await safeGetAllRecords(dbnm, "p") || [];
+   const rows = await safeGetAllRecords(dbnm, "s") || [];
    rows.forEach(row => {
     const prod = prods.find(p => p.a == row.g);
     if (!prod) return;
@@ -4725,7 +4991,7 @@ ${stockIndicator}
   }
   if (dd.style.display !== 'none') { dd.style.display = 'none'; return; }
   if (clientReferrerArray && !clientReferrerArray.length) {
-   dbDexieManager.getAllRecords(dbnm, "c").then(function (arr) {
+   safeGetAllRecords(dbnm, "c").then(function (arr) {
     clientReferrerArray = arr || [];
     renderReceivedCashierDropdown(dd);
    }).catch(function (err) { console.warn('load c for cashiers failed', err); renderReceivedCashierDropdown(dd); });
@@ -5238,7 +5504,7 @@ ${actionsHtml}
    //const response = await fnj3("https://my1.in/2/p.php", payload0, 1, true, null, 20000, 0, 2, 1);
    if (response.su == 1) {
     await handl_op_rspons(response, 0);
-    stored_bill_cash_info = await dbDexieManager.getAllRecords(dbnm, "r") || [];
+    stored_bill_cash_info = await safeGetAllRecords(dbnm, "r") || [];
     const freshCashInfo = stored_bill_cash_info.filter(cash => cash.tb == 7 && cash.td == billData.a);
     receivedAmounts = freshCashInfo.map(payment => {
      return {
@@ -6138,8 +6404,8 @@ margin-top: 70px;
      if (response.s != null) {
       if (response.s.l != null) {
 
-       let t_p_mp = await dbDexieManager.getAllRecords(dbnm, "p") || [];
-       let t_ba_mp = await dbDexieManager.getAllRecords(dbnm, "ba") || [];
+       let t_p_mp = await safeGetAllRecords(dbnm, "p") || [];
+       let t_ba_mp = await safeGetAllRecords(dbnm, "ba") || [];
        let t3667mp = response.s.l.map(item => {
         const matchingProd = t_p_mp.find(prod => prod.a === item.g);
         if (matchingProd) {
@@ -6174,13 +6440,13 @@ margin-top: 70px;
        await update_qty_sold(response);
       }
      }
-     items = await dbDexieManager.getAllRecords(dbnm, "s") || [];
-     prods = await dbDexieManager.getAllRecords(dbnm, "p") || [];
-     stored_bill = await dbDexieManager.getAllRecords(dbnm, "b") || [];
-     if (shoEyeMsrmntTbl) stored_eye_msrmnt = await dbDexieManager.getAllRecords(dbnm, "be") || [];
-     stored_bill_items = await dbDexieManager.getAllRecords(dbnm, "i") || [];
-     stored_bill_cash_info = await dbDexieManager.getAllRecords(dbnm, "r") || [];
-     clientReferrerArray = await dbDexieManager.getAllRecords(dbnm, "c") || [];
+     items = await safeGetAllRecords(dbnm, "s") || [];
+     prods = await safeGetAllRecords(dbnm, "p") || [];
+     stored_bill = await safeGetAllRecords(dbnm, "b") || [];
+     if (shoEyeMsrmntTbl) stored_eye_msrmnt = await safeGetAllRecords(dbnm, "be") || [];
+     stored_bill_items = await safeGetAllRecords(dbnm, "i") || [];
+     stored_bill_cash_info = await safeGetAllRecords(dbnm, "r") || [];
+     clientReferrerArray = await safeGetAllRecords(dbnm, "c") || [];
 
 
      // Process bills array to update
@@ -6304,7 +6570,7 @@ margin-top: 70px;
 
       if (uniqueBillsArray.length > 0) {
        const t3574mp = await dbDexieManager.insertToDexie(dbnm, "b", uniqueBillsArray, true, ["g"]);
-       stored_bill = await dbDexieManager.getAllRecords(dbnm, "b") || [];
+       stored_bill = await safeGetAllRecords(dbnm, "b") || [];
       }
      }
      if (response.fp == null || response.f == null)
@@ -6355,8 +6621,8 @@ margin-top: 70px;
    // Calculate total quantity sold for each stock item
    const stockSales = {};
 
-   let t_i_mp = await dbDexieManager.getAllRecords(dbnm, "i") || [];
-   let t_s_mp = await dbDexieManager.getAllRecords(dbnm, "s") || [];
+   let t_i_mp = await safeGetAllRecords(dbnm, "i") || [];
+   let t_s_mp = await safeGetAllRecords(dbnm, "s") || [];
 
    t_i_mp.forEach(soldItem => {
     const stockId = soldItem.f;
@@ -6385,7 +6651,7 @@ margin-top: 70px;
   document.getElementById('invoiceNumber').value = t55;
  }
  async function getMaxBillNo() {
-  let arr41 = await dbDexieManager.getAllRecords(dbnm, "b") || [];
+  let arr41 = await safeGetAllRecords(dbnm, "b") || [];
   var t4642 = 0;
   if (arr41.length > 0) {
    let maxNum = arr41.reduce(
@@ -6457,7 +6723,7 @@ margin-top: 70px;
  }
  async function show_client_bills(mono) {
   if (clientReferrerArray.length === 0) {
-   clientReferrerArray = await dbDexieManager.getAllRecords(dbnm, "c") || [];
+   clientReferrerArray = await safeGetAllRecords(dbnm, "c") || [];
   }
 
   // Filter to get ALL clients with this mobile number
@@ -7851,7 +8117,7 @@ function handleNewItmAddedToInventory(nwItmNm) {
    setTimeout(() => {
     // Refresh items array if needed
     if (typeof dbDexieManager !== 'undefined') {
-     dbDexieManager.getAllRecords(dbnm, "s").then(async (refreshedItems) => {
+     safeGetAllRecords(dbnm, "s").then(async (refreshedItems) => {
       items = refreshedItems || [];
       if (typeof window.refreshItemsWithTax === 'function') {
        try { await window.refreshItemsWithTax(); } catch (e) { console.warn('refreshItemsWithTax failed', e); }
@@ -8272,7 +8538,7 @@ async function showBillCards() {
  // Make sure we have client data
  if (!clientReferrerArray || clientReferrerArray.length === 0) {
   try {
-   clientReferrerArray = await dbDexieManager.getAllRecords(dbnm, "c") || [];
+   clientReferrerArray = await safeGetAllRecords(dbnm, "c") || [];
   } catch (error) {
    console.error("Error loading client data:", error);
    showToast("Error loading client data");
@@ -8612,7 +8878,7 @@ function initResponsiveInvoicePreview() {
  }
 }
 async function showAlreadyReceivedAmts(b346illID, s594CurrItems, c594ashInfo) {
- const freshCashInfo = (await dbDexieManager.getAllRecords(dbnm, 'r') || []).filter(cash => cash.tb === 7 && cash.td == b346illID);
+ const freshCashInfo = (await safeGetAllRecords(dbnm, 'r') || []).filter(cash => cash.tb === 7 && cash.td == b346illID);
  c594ashInfo = freshCashInfo;
  const modal = create_modal_dynamically('received_amount_modal');
  const modalContent = modal.contentElement;
@@ -8855,7 +9121,7 @@ async function submitAllPayments(billId) {
     }, 1000);
    }
   }
-  stored_bill_cash_info = await dbDexieManager.getAllRecords(dbnm, "r") || [];
+  stored_bill_cash_info = await safeGetAllRecords(dbnm, "r") || [];
 
   const modal = bootstrap.Modal.getInstance(document.getElementById('received_amount_modal'));
   if (modal) {
@@ -9337,7 +9603,7 @@ async function loadClientName(clientId) {
 
   // If not found, try to fetch from database
   if (!client && clientReferrerArray.length === 0) {
-   clientReferrerArray = await dbDexieManager.getAllRecords(dbnm, "c") || [];
+   clientReferrerArray = await safeGetAllRecords(dbnm, "c") || [];
    client = clientReferrerArray.find(c => c.a == clientId);
   }
 
@@ -9361,21 +9627,21 @@ async function delBillByID(b426illID) {
   if (!billDeleteResult || billDeleteResult.success === false) {
    throw new Error((billDeleteResult && billDeleteResult.error) || 'Failed to delete bill');
   }
-  let itemsToDelete = (await dbDexieManager.getAllRecords(dbnm, 'i')).filter(o => o.e == billID);
+  let itemsToDelete = (await safeGetAllRecords(dbnm, 'i')).filter(o => o.e == billID);
   for (let o of itemsToDelete) {
    let itemDeleteResult = await dbDexieManager.deleteRecords(dbnm, 'i', o.a);
    if (!itemDeleteResult || itemDeleteResult.success === false) {
     throw new Error((itemDeleteResult && itemDeleteResult.error) || 'Failed to delete item');
    }
   }
-  let eyeMsrmntsToDelete = (await dbDexieManager.getAllRecords(dbnm, 'be')).filter(o => o.ea == billID);
+  let eyeMsrmntsToDelete = (await safeGetAllRecords(dbnm, 'be')).filter(o => o.ea == billID);
   for (let o of eyeMsrmntsToDelete) {
    let eyeDeleteResult = await dbDexieManager.deleteRecords(dbnm, 'be', o.a);
    if (!eyeDeleteResult || eyeDeleteResult.success === false) {
     throw new Error((eyeDeleteResult && eyeDeleteResult.error) || 'Failed to delete eye measurement');
    }
   }
-  let cashInfoToDelete = (await dbDexieManager.getAllRecords(dbnm, 'r')).filter(o => o.tb === 7 && o.td == billID);
+  let cashInfoToDelete = (await safeGetAllRecords(dbnm, 'r')).filter(o => o.tb === 7 && o.td == billID);
   for (let o of cashInfoToDelete) {
    let cashDeleteResult = await dbDexieManager.deleteRecords(dbnm, 'r', o.a);
    if (!cashDeleteResult || cashDeleteResult.success === false) {
@@ -9695,9 +9961,9 @@ async function crUpBill(fnNumber) {
   if (response.su == 1) {
    if (fnNumber == 7) {
     let t1999mp = await dbDexieManager.deleteRecords(dbnm, 'b', billSelectedToUpdate.a);
-    let t2000mp = (await dbDexieManager.getAllRecords(dbnm, 'i')).filter(o => o.e === billSelectedToUpdate.a).forEach(o => dbDexieManager.deleteRecords(dbnm, 'i', o.a));
+    let t2000mp = (await safeGetAllRecords(dbnm, 'i')).filter(o => o.e === billSelectedToUpdate.a).forEach(o => dbDexieManager.deleteRecords(dbnm, 'i', o.a));
     let t2001mp = await dbDexieManager.deleteRecords(dbnm, 'be', { ea: billSelectedToUpdate.a }, ['ea']);
-    let t2002mp = (await dbDexieManager.getAllRecords(dbnm, 'r')).filter(o => o.tb === 7 && o.td === billSelectedToUpdate.a).forEach(o => dbDexieManager.deleteRecords(dbnm, 'r', o.a));
+    let t2002mp = (await safeGetAllRecords(dbnm, 'r')).filter(o => o.tb === 7 && o.td === billSelectedToUpdate.a).forEach(o => dbDexieManager.deleteRecords(dbnm, 'r', o.a));
    }
    handl_op_rspons(response, 0);
    disableSaveBtn();
@@ -10846,8 +11112,8 @@ function updateItemCardTax(itemElement, price) {
 async function refreshItemsWithTax() {
  if (typeof dbDexieManager === 'undefined' || !dbDexieManager) return items;
  try {
-  prods = await dbDexieManager.getAllRecords(dbnm, "p") || [];
-  const rows = await dbDexieManager.getAllRecords(dbnm, "s") || [];
+  prods = await safeGetAllRecords(dbnm, "p") || [];
+  const rows = await safeGetAllRecords(dbnm, "s") || [];
   rows.forEach(row => {
    const prod = prods.find(p => p.a == row.g);
    if (!prod) return;
@@ -11074,7 +11340,7 @@ function toggleReceivedCashierDropdown(e) {
  }
  if (dd.style.display !== 'none') { dd.style.display = 'none'; return; }
  if (clientReferrerArray && !clientReferrerArray.length) {
-  dbDexieManager.getAllRecords(dbnm, "c").then(function (arr) {
+  safeGetAllRecords(dbnm, "c").then(function (arr) {
    clientReferrerArray = arr || [];
    renderReceivedCashierDropdown(dd);
   }).catch(function (err) { console.warn('load c for cashiers failed', err); renderReceivedCashierDropdown(dd); });
@@ -11587,7 +11853,7 @@ async function updateBillPayments() {
   //const response = await fnj3("https://my1.in/2/p.php", payload0, 1, true, null, 20000, 0, 2, 1);
   if (response.su == 1) {
    await handl_op_rspons(response, 0);
-   stored_bill_cash_info = await dbDexieManager.getAllRecords(dbnm, "r") || [];
+   stored_bill_cash_info = await safeGetAllRecords(dbnm, "r") || [];
    const freshCashInfo = stored_bill_cash_info.filter(cash => cash.tb == 7 && cash.td == billData.a);
    receivedAmounts = freshCashInfo.map(payment => {
     return {
@@ -12487,8 +12753,8 @@ function handl_op_rspons(response, reload = 0) {
     if (response.s != null) {
      if (response.s.l != null) {
 
-      let t_p_mp = await dbDexieManager.getAllRecords(dbnm, "p") || [];
-      let t_ba_mp = await dbDexieManager.getAllRecords(dbnm, "ba") || [];
+      let t_p_mp = await safeGetAllRecords(dbnm, "p") || [];
+      let t_ba_mp = await safeGetAllRecords(dbnm, "ba") || [];
       let t3667mp = response.s.l.map(item => {
        const matchingProd = t_p_mp.find(prod => prod.a === item.g);
        if (matchingProd) {
@@ -12523,13 +12789,13 @@ function handl_op_rspons(response, reload = 0) {
       await update_qty_sold(response);
      }
     }
-    items = await dbDexieManager.getAllRecords(dbnm, "s") || [];
-    prods = await dbDexieManager.getAllRecords(dbnm, "p") || [];
-    stored_bill = await dbDexieManager.getAllRecords(dbnm, "b") || [];
-    if (shoEyeMsrmntTbl) stored_eye_msrmnt = await dbDexieManager.getAllRecords(dbnm, "be") || [];
-    stored_bill_items = await dbDexieManager.getAllRecords(dbnm, "i") || [];
-    stored_bill_cash_info = await dbDexieManager.getAllRecords(dbnm, "r") || [];
-    clientReferrerArray = await dbDexieManager.getAllRecords(dbnm, "c") || [];
+    items = await safeGetAllRecords(dbnm, "s") || [];
+    prods = await safeGetAllRecords(dbnm, "p") || [];
+    stored_bill = await safeGetAllRecords(dbnm, "b") || [];
+    if (shoEyeMsrmntTbl) stored_eye_msrmnt = await safeGetAllRecords(dbnm, "be") || [];
+    stored_bill_items = await safeGetAllRecords(dbnm, "i") || [];
+    stored_bill_cash_info = await safeGetAllRecords(dbnm, "r") || [];
+    clientReferrerArray = await safeGetAllRecords(dbnm, "c") || [];
 
 
     // Process bills array to update
@@ -12653,7 +12919,7 @@ function handl_op_rspons(response, reload = 0) {
 
      if (uniqueBillsArray.length > 0) {
       const t3574mp = await dbDexieManager.insertToDexie(dbnm, "b", uniqueBillsArray, true, ["g"]);
-      stored_bill = await dbDexieManager.getAllRecords(dbnm, "b") || [];
+      stored_bill = await safeGetAllRecords(dbnm, "b") || [];
      }
     }
     if (response.fp == null || response.f == null)
@@ -12704,8 +12970,8 @@ async function update_qty_sold(resp3206onse) {
   // Calculate total quantity sold for each stock item
   const stockSales = {};
 
-  let t_i_mp = await dbDexieManager.getAllRecords(dbnm, "i") || [];
-  let t_s_mp = await dbDexieManager.getAllRecords(dbnm, "s") || [];
+  let t_i_mp = await safeGetAllRecords(dbnm, "i") || [];
+  let t_s_mp = await safeGetAllRecords(dbnm, "s") || [];
 
   t_i_mp.forEach(soldItem => {
    const stockId = soldItem.f;
@@ -12734,7 +13000,7 @@ async function setMaxBillNo() {
  document.getElementById('invoiceNumber').value = t55;
 }
 async function getMaxBillNo() {
- let arr41 = await dbDexieManager.getAllRecords(dbnm, "b") || [];
+ let arr41 = await safeGetAllRecords(dbnm, "b") || [];
  var t4642 = 0;
  if (arr41.length > 0) {
   let maxNum = arr41.reduce(
@@ -12806,7 +13072,7 @@ function getBillRemarks(billI) {
 }
 async function show_client_bills(mono) {
  if (clientReferrerArray.length === 0) {
-  clientReferrerArray = await dbDexieManager.getAllRecords(dbnm, "c") || [];
+  clientReferrerArray = await safeGetAllRecords(dbnm, "c") || [];
  }
 
  // Filter to get ALL clients with this mobile number
