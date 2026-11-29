@@ -483,11 +483,11 @@ const imgObjDimensRqd = ["500x500"];
    '<img id="prtStngLogoPreview" alt="Logo Preview" src="' +
    resolveLogoUrl(s.print_logo) +
    '" style="max-width:200px;max-height:90px;object-fit:contain;cursor:pointer;display:inline-block;" ' +
-   'onclick="(async () => { await loadExe2Fn(24, [afterimagesetcallrun, imgObjDimensRqd], [1]); })();" ' +
+   'onclick="(async () => { await loadExe2Fn(11, [afterimagesetcallrun, imgObjDimensRqd], [1]); })();" ' +
    "onload=\"this.style.display='inline-block';var el=document.getElementById('prtStngLogoError');if(el)el.style.display='none';\" " +
    "onerror=\"this.style.display='none';var el=document.getElementById('prtStngLogoError');if(el)el.style.display='block';\">" +
    '<div id="prtStngLogoError" class="text-muted small" style="display:none;cursor:pointer;" ' +
-   'onclick="(async () => { await loadExe2Fn(24, [afterimagesetcallrun, imgObjDimensRqd], [1]); })();">' +
+   'onclick="(async () => { await loadExe2Fn(11, [afterimagesetcallrun, imgObjDimensRqd], [1]); })();">' +
    '<i class="fas fa-image fa-2x mb-1 d-block" style="opacity:0.4;"></i>' +
    "Click to choose a logo image</div></div>" +
    '<div class="mb-0">' +
