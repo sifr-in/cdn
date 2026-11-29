@@ -1,4 +1,269 @@
 const tblsRequired = ["f", "fp", "p", "s", "c", "o", "os", "od", "fn100"];
+
+// IndexedDB table guards for o.js.
+// dbDexieManager.versionCache is in-memory only, so after a reload it can ask
+// Dexie for version 2 on a database that is already at version 2. Dexie then
+// skips upgradeneeded and never creates stores that were declared in the
+// schema. These helpers inspect the real database, repair it with a real
+// version bump, and make reads tolerate a genuinely missing store.
+const bDbStoreInfoCache = new Map();
+const bMissingTableWarned = new Set();
+
+function bGetActualTableName(tableName) {
+ if (typeof dbDexieManager?.getActualTableName === 'function') {
+  return dbDexieManager.getActualTableName(tableName);
+ }
+ return tableName.includes('~') ? tableName.replace('~', '') : tableName;
+}
+
+function bIsMissingStoreError(error) {
+ if (!error) return false;
+ if (error.name === 'NotFoundError') return true;
+ const message = String(error.message || error);
+ return /object store/i.test(message) && /not found|does not exist/i.test(message);
+}
+
+function bKeyPathToSchemaName(keyPath) {
+ if (Array.isArray(keyPath)) return '[' + keyPath.join('+') + ']';
+ return keyPath ? String(keyPath) : '';
+}
+
+function bBuildSchemaForStore(store) {
+ const parts = [];
+ const keyName = bKeyPathToSchemaName(store.keyPath);
+ if (store.autoIncrement) parts.push('++' + keyName);
+ else if (keyName) parts.push(keyName);
+ Array.from(store.indexNames || []).forEach(function (indexName) {
+  const index = store.index(indexName);
+  const prefix = (index.unique ? '&' : '') + (index.multiEntry ? '*' : '');
+  parts.push(prefix + bKeyPathToSchemaName(index.keyPath));
+ });
+ return parts.join(',') || '++a';
+}
+
+async function bGetDbStoreInfo(dbName, forceRefresh = false) {
+ if (!forceRefresh && bDbStoreInfoCache.has(dbName)) return bDbStoreInfoCache.get(dbName);
+
+ const info = await new Promise(function (resolve, reject) {
+  let settled = false;
+  const request = indexedDB.open(dbName);
+  request.onupgradeneeded = function () {
+   // A brand-new DB is created at version 1 with no stores. The upgrade
+   // below will add the required stores with a real version number.
+  };
+  request.onsuccess = function () {
+   if (settled) return;
+   settled = true;
+   const db = request.result;
+   const result = {
+    version: db.version,
+    storeNames: new Set(Array.from(db.objectStoreNames)),
+    schemas: new Map()
+   };
+   Array.from(db.objectStoreNames).forEach(function (storeName) {
+    const store = db.transaction(storeName, 'readonly').objectStore(storeName);
+    result.schemas.set(storeName, bBuildSchemaForStore(store));
+   });
+   db.close();
+   resolve(result);
+  };
+  request.onerror = function () {
+   if (settled) return;
+   settled = true;
+   reject(request.error || new Error('Could not open IndexedDB ' + dbName));
+  };
+  request.onblocked = function () {
+   if (settled) return;
+   settled = true;
+   reject(new Error('IndexedDB open blocked for ' + dbName));
+  };
+ });
+
+ bDbStoreInfoCache.set(dbName, info);
+ return info;
+}
+
+function bWarnMissingTable(dbName, tableName) {
+ const key = dbName + '|' + tableName;
+ if (bMissingTableWarned.has(key)) return;
+ bMissingTableWarned.add(key);
+ console.warn('Skipping missing IndexedDB table:', tableName, 'in', dbName);
+}
+
+function bClearMissingTableWarning(dbName, tableName) {
+ bMissingTableWarned.delete(dbName + '|' + tableName);
+}
+
+async function ensureRequiredTables(dbName, tableNames) {
+ if (!dbDexieManager || typeof Dexie === 'undefined' || typeof indexedDB === 'undefined') {
+  console.error('Cannot verify IndexedDB tables: Dexie manager unavailable');
+  return {
+   successCount: 0,
+   failureCount: tableNames.length,
+   results: tableNames.map(function (tableName) {
+    return { table: tableName, status: 'failed', message: 'Dexie manager unavailable' };
+   })
+  };
+ }
+
+ return dbDexieManager.queueOperation(dbName, async function () {
+  let info;
+  try {
+   info = await bGetDbStoreInfo(dbName, true);
+  } catch (error) {
+   console.error('Failed to inspect IndexedDB ' + dbName + ':', error);
+   return {
+    successCount: 0,
+    failureCount: tableNames.length,
+    results: tableNames.map(function (tableName) {
+     return { table: tableName, status: 'failed', message: error.message };
+    })
+   };
+  }
+
+  const missing = tableNames.filter(function (tableName) {
+   return !info.storeNames.has(bGetActualTableName(tableName));
+  });
+
+  if (missing.length === 0) {
+   let cachedDb = dbDexieManager.dbCache.get(dbName);
+   const cacheIsUsable = cachedDb && cachedDb.isOpen() && tableNames.every(function (tableName) {
+    const actualName = bGetActualTableName(tableName);
+    return cachedDb.tables.some(function (table) { return table.name === actualName; });
+   });
+
+   if (!cacheIsUsable) {
+    try {
+     if (cachedDb && cachedDb.isOpen()) cachedDb.close();
+     const storedSchemas = JSON.parse(localStorage.getItem('my1_in_indexedDBs') || '[]');
+     const schema = {};
+     info.schemas.forEach(function (derivedSchema, storeName) {
+      const declared = storedSchemas.find(function (entry) { return entry.tb === storeName; });
+      schema[storeName] = (declared && declared.ix) || derivedSchema;
+     });
+     const reopenedDb = new Dexie(dbName);
+     reopenedDb.version(info.version).stores(schema);
+     await reopenedDb.open();
+     dbDexieManager.dbCache.set(dbName, reopenedDb);
+     dbDexieManager.versionCache.set(dbName, info.version);
+    } catch (error) {
+     console.error('Failed to reopen IndexedDB ' + dbName + ':', error);
+     return {
+      successCount: 0,
+      failureCount: tableNames.length,
+      results: tableNames.map(function (tableName) {
+       return { table: bGetActualTableName(tableName), status: 'failed', message: error.message };
+      })
+     };
+    }
+   }
+
+   tableNames.forEach(function (tableName) {
+    bClearMissingTableWarning(dbName, bGetActualTableName(tableName));
+   });
+   return {
+    successCount: tableNames.length,
+    failureCount: 0,
+    results: tableNames.map(function (tableName) {
+     return { table: bGetActualTableName(tableName), status: 'exists', message: 'Table already exists' };
+    })
+   };
+  }
+
+  try {
+   const storageKey = 'my1_in_indexedDBs';
+   const storedSchemas = JSON.parse(localStorage.getItem(storageKey) || '[]');
+   const mergedSchema = {};
+
+   // Preserve every real store so the upgrade does not delete data.
+   // Prefer the app's declared schema (it knows index aliases); derive a
+   // fallback from the live store metadata only when no declaration exists.
+   info.schemas.forEach(function (derivedSchema, storeName) {
+    const declared = storedSchemas.find(function (entry) { return entry.tb === storeName; });
+    mergedSchema[storeName] = (declared && declared.ix) || derivedSchema;
+   });
+
+   for (const tableName of missing) {
+    const actualName = bGetActualTableName(tableName);
+    const baseName = tableName.includes('~') ? tableName.split('~')[0] : tableName;
+    const schema = await dbDexieManager.getSchema(baseName, storedSchemas);
+    mergedSchema[actualName] = (schema && schema.ix) || '++a';
+    if (!storedSchemas.some(function (entry) { return entry.tb === actualName; })) {
+     const newEntry = { tb: actualName, ix: mergedSchema[actualName] };
+     if (schema && schema.nu) newEntry.nu = schema.nu;
+     if (schema && schema.xp) newEntry.xp = schema.xp;
+     storedSchemas.push(newEntry);
+    }
+   }
+   localStorage.setItem(storageKey, JSON.stringify(storedSchemas));
+
+   const cachedDb = dbDexieManager.dbCache.get(dbName);
+   if (cachedDb && cachedDb.isOpen()) cachedDb.close();
+   dbDexieManager.dbCache.delete(dbName);
+   dbDexieManager.versionCache.delete(dbName);
+
+   const newVersion = info.version + 1;
+   const repairedDb = new Dexie(dbName);
+   repairedDb.on('blocked', function () {
+    console.warn('IndexedDB upgrade blocked for ' + dbName + '. Close other tabs using this site and refresh.');
+   });
+   repairedDb.version(newVersion).stores(mergedSchema);
+   await repairedDb.open();
+
+   dbDexieManager.dbCache.set(dbName, repairedDb);
+   dbDexieManager.versionCache.set(dbName, newVersion);
+   bDbStoreInfoCache.delete(dbName);
+   tableNames.forEach(function (tableName) {
+    bClearMissingTableWarning(dbName, bGetActualTableName(tableName));
+   });
+
+   console.info('Created missing IndexedDB tables in ' + dbName + ':', missing.map(bGetActualTableName));
+   return {
+    successCount: tableNames.length,
+    failureCount: 0,
+    results: tableNames.map(function (tableName) {
+     const actualName = bGetActualTableName(tableName);
+     const wasMissing = missing.indexOf(tableName) >= 0;
+     return {
+      table: actualName,
+      status: wasMissing ? 'created' : 'exists',
+      message: wasMissing ? 'Table created successfully' : 'Table already exists'
+     };
+    })
+   };
+  } catch (error) {
+   console.error('Failed to create missing IndexedDB tables in ' + dbName + ':', missing.map(bGetActualTableName), error);
+   return {
+    successCount: tableNames.length - missing.length,
+    failureCount: missing.length,
+    results: missing.map(function (tableName) {
+     return { table: bGetActualTableName(tableName), status: 'failed', message: error.message };
+    }),
+    error: error.message
+   };
+  }
+ });
+}
+
+async function safeGetAllRecords(dbName, tableName) {
+ const actualName = bGetActualTableName(tableName);
+ try {
+  const info = await bGetDbStoreInfo(dbName);
+  if (!info.storeNames.has(actualName)) {
+   bWarnMissingTable(dbName, actualName);
+   return [];
+  }
+  return await dbDexieManager.getAllRecords(dbName, tableName) || [];
+ } catch (error) {
+  if (bIsMissingStoreError(error)) {
+   bDbStoreInfoCache.delete(dbName);
+   bWarnMissingTable(dbName, actualName);
+   return [];
+  }
+  throw error;
+ }
+}
+
 const moduLst = [
  { "a": ",82,72,86,", "b": "Manage Products", "c": "fa-plus-circle", "d": "mn_prods", "e": "#198754" },
  { "a": ",81,", "b": "Manage Orders", "c": "fa-percent", "d": "mn_or", "e": "#dc3545" },
@@ -347,7 +612,8 @@ const dontRestartAfterLogin = 1;
     console.warn('Could not load 0.da, using defaults:', e);
    });
    const createResult = await dbDexieManager.handleNwTables("loader", dbnm, tblsRequired);
-   tblFailureCount = createResult.failureCount;
+   const repairResult = await ensureRequiredTables(dbnm, tblsRequired);
+   tblFailureCount = (createResult?.failureCount || 0) + (repairResult?.failureCount || 0);
 
    var hook = window[my1uzr.worknOnPg] && window[my1uzr.worknOnPg][moduLst.hook];
    var existing = window[my1uzr.worknOnPg] && window[my1uzr.worknOnPg].allowedModulesMenuItems;
@@ -401,8 +667,8 @@ const dontRestartAfterLogin = 1;
 
    // FIRE prod_cata + prod_stock IN PARALLEL (IndexedDB already created above)
    const [pc, ps] = await Promise.all([
-    dbDexieManager.getAllRecords(dbnm, 'p'),
-    dbDexieManager.getAllRecords(dbnm, 's')
+    safeGetAllRecords(dbnm, 'p'),
+    safeGetAllRecords(dbnm, 's')
    ]);
    window.prod_cata = pc;
    window.prod_stock = ps;
@@ -440,10 +706,16 @@ const dontRestartAfterLogin = 1;
     payload0.fn = 78;
     payload0.ul = '4/0a.php';
     payload0.gt = 4;
-    payload0.la = await dbDexieManager.getMaxDateRecords(dbnm, [
-     { tb: 'p', col: 'b', cl: 'b' },
-     { tb: 's', col: 'b', cl: 'b' }
-    ]);
+    try {
+     payload0.la = await dbDexieManager.getMaxDateRecords(dbnm, [
+      { tb: 'p', col: 'b', cl: 'b' },
+      { tb: 's', col: 'b', cl: 'b' }
+     ]);
+    } catch (error) {
+     if (!bIsMissingStoreError(error)) throw error;
+     bWarnMissingTable(dbnm, 'p/s');
+     payload0.la = {};
+    }
 
     try {
      const response = await fnj4(null, payload0, 0, 1, null, 20000, 2, 1);
@@ -462,8 +734,8 @@ const dontRestartAfterLogin = 1;
      if (response && response.su == 1) {
       await handl_o_rspons(response, 1);
       // Re-read fresh data from IndexedDB after API saved new records
-      window.prod_cata = await dbDexieManager.getAllRecords(dbnm, 'p');
-      window.prod_stock = await dbDexieManager.getAllRecords(dbnm, 's');
+      window.prod_cata = await safeGetAllRecords(dbnm, 'p');
+      window.prod_stock = await safeGetAllRecords(dbnm, 's');
       if (typeof refreshProductsCache === 'function') {
        await refreshProductsCache(window.prod_cata, window.prod_stock);
       }
@@ -1008,8 +1280,8 @@ async function renderCategoryStrip() {
  // If no records in memory, try fetching from IndexedDB
  if (allRecords.length === 0) {
   try {
-   if (typeof dbDexieManager !== 'undefined' && dbDexieManager.db) {
-    allRecords = await dbDexieManager.getAllRecords(dbnm, 'p');
+   if (typeof dbDexieManager !== 'undefined' && (dbDexieManager.db || (dbDexieManager.dbCache && dbDexieManager.dbCache.has(dbnm)))) {
+    allRecords = await safeGetAllRecords(dbnm, 'p');
     window.prod_cata = allRecords;
    }
   } catch (e) {
