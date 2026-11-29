@@ -33,10 +33,12 @@
       current: "Current",
       totalBal: "Total Bal.",
       deducted: "Deducted",
+      earned: "Earnings",
       remaining: "Remaining",
       totMilk: "Total Milk",
       totAmount: "Total Amount",
       totDeduct: "Total Deduction",
+      totEarn: "Total Earnings",
       netPayable: "Net Payable",
       print: "Print Bill",
       close: "Close",
@@ -68,10 +70,12 @@
       current: "चालू",
       totalBal: "ए. बाकी",
       deducted: "कपात",
+      earned: "मिळकत",
       remaining: "ये. बाकी",
       totMilk: "एकूण दूध",
       totAmount: "एकूण रक्कम",
       totDeduct: "एकूण कपात",
+      totEarn: "एकूण मिळकत",
       netPayable: "निव्वळ अदा",
       print: "बिल छापा",
       close: "बंद",
@@ -84,6 +88,10 @@
   var state = { lang: "mr" };
   var dataStore = null;
   var supplier = null;
+  // c1.mlk is keyed by unique person id (sid). A single account (c.a) can
+  // own several persons, each with its own name (nm) and animal id (ty).
+  var personById = {};
+  var personOrder = [];
 
   function fmtDateYYYYMMDD(d) {
     var y = d.getFullYear();
@@ -310,6 +318,8 @@
       var allRecords = [];
       var allPricing = [];
       var allPayments = [];
+      personById = {};
+      personOrder = [];
       allSuppliers.forEach(function (rec) {
         if (!rec || !rec.c1) return;
         var c1 = parseC1Value(rec.c1);
@@ -331,6 +341,15 @@
           if (seenMlk[sig]) return;
           seenMlk[sig] = true;
           var ty = mlk.ty;
+          if (!personById[sid]) {
+            personById[sid] = {
+              sid: String(sid),
+              ty: String(ty === undefined || ty === null ? "" : ty),
+              nm: mlk.nm || "",
+              supplierId: parseInt(rec.a),
+            };
+            personOrder.push(sid);
+          }
           var m = mlk.m || {};
           var e = mlk.e || {};
           Object.keys(m).forEach(function (date) {
@@ -358,6 +377,7 @@
               f: dd.ty,
               j: dd.a,
               note: dd.nm,
+              rp: parseInt(dd.rp, 10) || 0,
               animalCode: sid,
             });
           });
@@ -466,7 +486,27 @@
     state.to = supTo || range.to;
     state.billNo =
       "BILL-" + (supplier.a || "") + "-" + state.from.substr(0, 7).replace("-", "");
-    state.animal = "1";
+
+    // Default to the first animal id actually present for this account
+    // (ty 1 wins when both exist, but cow-only data still opens on ty 2).
+    var supplierAnimals = [];
+    (dataStore.mi || []).forEach(function (r) {
+      if (parseInt(r.e) !== parseInt(supplier.a)) return;
+      var tyVal = parseInt(r.h, 10);
+      if (!isNaN(tyVal) && supplierAnimals.indexOf(tyVal) === -1) {
+        supplierAnimals.push(tyVal);
+      }
+    });
+    supplierAnimals.sort(function (a, b) { return a - b; });
+    state.animal = String(supplierAnimals.length ? supplierAnimals[0] : 1);
+    state.personSid = null;
+    var defPersons = supplierPersons();
+    for (var dpi = 0; dpi < defPersons.length; dpi++) {
+      if (String(defPersons[dpi].ty) === state.animal) {
+        state.personSid = defPersons[dpi].sid;
+        break;
+      }
+    }
 
     buildModal();
   };
@@ -485,18 +525,72 @@
     );
   }
 
-  function supplierCode() {
-    var sk = supplier.k;
-    if (!sk && dataStore.c.length) {
-      var rec = dataStore.c.find(function (x) {
-        return parseInt(x.a) === parseInt(supplier.a);
-      });
-      if (rec) sk = rec.k || "";
+  function supplierPersons() {
+    if (!supplier) return [];
+    var accId = parseInt(supplier.a);
+    return personOrder.map(function (k) {
+      return personById[k];
+    }).filter(function (p) {
+      return parseInt(p.supplierId) === accId;
+    });
+  }
+
+  function currentPerson() {
+    if (state.personSid && personById[state.personSid]) return personById[state.personSid];
+    var list = supplierPersons();
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].ty) === String(state.animal)) return list[i];
     }
-    return sk || String(supplier.a || "");
+    return null;
+  }
+
+  function animalSegHtml(l) {
+    var list = supplierPersons();
+    if (!list.length) {
+      var fallbackTy = String(state.animal || "1");
+      return (
+        '<button class="rep-seg-btn on" data-a="' +
+        fallbackTy +
+        '" onclick="repSetAnimal(\'' +
+        fallbackTy +
+        "','')" +
+        "\">" +
+        l.buffalo +
+        "</button>"
+      );
+    }
+    var html = "";
+    list.forEach(function (p) {
+      var icon = p.ty == 1 ? "🐃 " : p.ty == 2 ? "🐄 " : "";
+      var label = p.ty == 1 ? l.buffalo : p.ty == 2 ? l.cow : "-";
+      html +=
+        '<button class="rep-seg-btn" data-a="' +
+        esc(p.ty) +
+        '" data-sid="' +
+        esc(p.sid) +
+        '" onclick="repSetAnimal(\'' +
+        esc(p.ty) +
+        "','" +
+        esc(p.sid) +
+        "')\">" +
+        icon +
+        esc(label) +
+        "</button>";
+    });
+    return html;
+  }
+
+  function supplierCode() {
+    // Producer code is the animal id from c1.mlk[sid].ty.
+    var p = currentPerson();
+    if (p && p.ty !== "") return p.ty;
+    return String(state.animal || supplier.a || "");
   }
 
   function supplierName() {
+    // c1.mlk[sid].nm is the person name for that unique id, not the animal.
+    var p = currentPerson();
+    if (p && p.nm) return p.nm;
     return supplier.h || my1uzr.mn || "उत्पादक";
   }
 
@@ -724,7 +818,7 @@
       "</style>" +
       '<div class="rep-modal">' +
       '<div class="rep-head">' +
-      '<div class="rep-head-title">📊 ' +
+      '<div class="rep-head-title" id="repHeadTitle">📊 ' +
       l.billTitle +
       " — " +
       esc(supplierName()) +
@@ -741,12 +835,7 @@
       l.milkType +
       "</span>" +
       '<div class="rep-seg" id="repAnimalSeg">' +
-      '<button class="rep-seg-btn on" data-a="1" onclick="repSetAnimal(1)">' +
-      l.buffalo +
-      "</button>" +
-      '<button class="rep-seg-btn" data-a="2" onclick="repSetAnimal(2)">' +
-      l.cow +
-      "</button>" +
+      animalSegHtml(l) +
       "</div>" +
       "</div>" +
       '<div class="rep-field">' +
@@ -801,51 +890,55 @@
 
   function deducGroups() {
     var supplierId = parseInt(supplier.a);
-    var groups = {};
+    var rows = [];
+    var ws = window[my1uzr.worknOnPg] || {};
+    var filterByPerson = parseInt((ws.clientConfig && ws.clientConfig.reptsDeductByPerson) || 0, 10) === 1;
+    var selectedSid = state.personSid ? String(state.personSid) : null;
+    if (!selectedSid && filterByPerson) {
+      var list = supplierPersons();
+      for (var pi = 0; pi < list.length; pi++) {
+        if (String(list[pi].ty) === String(state.animal)) { selectedSid = list[pi].sid; break; }
+      }
+    }
     dataStore.r.forEach(function (rec) {
       if (parseInt(rec.h) !== supplierId) return;
+      if (filterByPerson && selectedSid && String(rec.animalCode) !== selectedSid) return;
       var dStr = rec.k || "";
+      if (!dStr) return;
+      var inRange = (dStr >= state.from && dStr <= state.to);
+      var isBefore = (dStr < state.from);
+      if (!inRange && !isBefore) return;
       var key = rec.note && rec.note.trim ? rec.note.trim() : "";
-      if (!key) key = parseInt(rec.f) === 2 ? "B" : "A";
-      if (!groups[key]) {
-        groups[key] = { name: key, before: 0, current: 0 };
-      }
+      if (!key) key = parseInt(rec.f) === 2 ? "Payment" : "Received";
       var amt = parseFloat(rec.j) || 0;
-      if (dStr && dStr < state.from) groups[key].before += amt;
-      else if (dStr && dStr >= state.from && dStr <= state.to)
-        groups[key].current += amt;
-    });
-
-    var rows = [];
-    for (var k in groups) {
-      var g = groups[k];
-      var nm =
-        g.name === "B"
-          ? "Payment"
-          : g.name === "A"
-          ? "Received"
-          : g.name;
-      var totalBal = g.before + g.current;
+      var rp = parseInt(rec.rp, 10) || 0;
+      var before = isBefore ? amt : 0;
+      var current = inRange ? amt : 0;
+      var totalBal = before + current;
       rows.push({
-        name: nm,
-        before: g.before,
-        current: g.current,
+        name: key,
+        rp: rp,
+        before: before,
+        current: current,
         total: totalBal,
-        deducted: g.current,
-        remaining: totalBal - g.current,
+        deducted: rp === 0 ? current : 0,
+        earned: rp === 1 ? current : 0,
+        remaining: totalBal - (rp === 0 ? current : 0) + (rp === 1 ? current : 0),
       });
-    }
+    });
 
     rows.sort(function (a, b) {
       return a.name.localeCompare(b.name);
     });
 
-    var totCurrent = 0;
+    var totDeducted = 0;
+    var totEarned = 0;
     rows.forEach(function (r) {
-      totCurrent += r.current;
+      totDeducted += r.deducted;
+      totEarned += r.earned;
     });
 
-    return { rows: rows, total: totCurrent };
+    return { rows: rows, total: totDeducted, earningsTotal: totEarned };
   }
 
   function repRender() {
@@ -975,7 +1068,10 @@
         money(g.total) +
         "</td>" +
         '<td class="rep-red">' +
-        money(g.deducted) +
+        (g.rp === 0 ? money(g.deducted) : "-") +
+        "</td>" +
+        "<td>" +
+        (g.rp === 1 ? money(g.earned) : "-") +
         "</td>" +
         "<td>" +
         money(g.remaining) +
@@ -984,12 +1080,12 @@
     });
     if (!dedRows) {
       dedRows =
-        '<tr><td colspan="6" style="text-align:center;color:#999;padding:14px;">-</td></tr>';
+        '<tr><td colspan="7" style="text-align:center;color:#999;padding:14px;">-</td></tr>';
     }
 
     var totQty = totMoQty + totEvQty;
     var totAmt = totMoAmt + totEvAmt;
-    var netPayable = totAmt - deduc.total;
+    var netPayable = totAmt - deduc.total + deduc.earningsTotal;
 
     var meta = appMeta();
     var aLabel = animalName(animal);
@@ -1049,6 +1145,8 @@
       l.totalBal +
       "</th><th>" +
       l.deducted +
+      "</th><th>" +
+      l.earned +
       "</th><th>" +
       l.remaining +
       "</th>" +
@@ -1128,6 +1226,11 @@
       money(totAmt) +
       "</strong></td></tr>" +
       '<tr><td style="padding:3px;">' +
+      l.totEarn +
+      ': <strong style="color:#2e7d32;">₹' +
+      money(deduc.earningsTotal) +
+      "</strong></td><td></td></tr>" +
+      '<tr><td style="padding:3px;">' +
       l.totDeduct +
       ': <strong style="color:#d32f2f;">₹' +
       money(deduc.total) +
@@ -1144,10 +1247,25 @@
       "</div>";
 
     paper.innerHTML = html;
+
+    var headTitle = document.getElementById("repHeadTitle");
+    if (headTitle) {
+      headTitle.textContent = "📊 " + l.billTitle + " — " + supplierName();
+    }
   }
 
-  window.repSetAnimal = function (a) {
+  window.repSetAnimal = function (a, sid) {
     state.animal = String(a);
+    state.personSid = sid ? String(sid) : null;
+    if (!state.personSid) {
+      var list = supplierPersons();
+      for (var i = 0; i < list.length; i++) {
+        if (String(list[i].ty) === state.animal) {
+          state.personSid = list[i].sid;
+          break;
+        }
+      }
+    }
     syncSegActive();
     repRender();
   };
@@ -1209,7 +1327,12 @@
     if (seg) {
       var btns = seg.querySelectorAll(".rep-seg-btn");
       btns.forEach(function (b) {
-        b.classList.toggle("on", b.getAttribute("data-a") === state.animal);
+        var sid = b.getAttribute("data-sid");
+        b.classList.toggle(
+          "on",
+          b.getAttribute("data-a") === state.animal &&
+            (!sid || sid === state.personSid)
+        );
       });
     }
     var lseg = document.getElementById("repLangSeg");

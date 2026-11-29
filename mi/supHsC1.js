@@ -110,6 +110,30 @@ window.toggleSection = function (contentId, headerEl) {
 // SHOW SUPPLIER COLLECTION HISTORY - e = mobile, f = relation
 // ============================================================
 
+// c1.mlk is keyed by unique person id (sid): nm is that person's name and
+// ty is the animal id. One account (c.a) can own several such persons.
+var personNames = {};
+
+function personNameOf(record) {
+  var p = record && personNames[record.animalCode];
+  return p && p.nm ? p.nm : "";
+}
+
+function supplierPersonNames(supplierId) {
+  var out = [];
+  Object.keys(personNames).forEach(function (sid) {
+    var p = personNames[sid];
+    if (
+      parseInt(p.supplierId) === parseInt(supplierId) &&
+      p.nm &&
+      out.indexOf(p.nm) === -1
+    ) {
+      out.push(p.nm);
+    }
+  });
+  return out;
+}
+
 window.showSupplierCollectionHistory = async function (e, f) {
   var supplierId = null;
   var clientName = "All Suppliers";
@@ -124,6 +148,7 @@ window.showSupplierCollectionHistory = async function (e, f) {
   var allRecords = [];
   var allPricingRecords = [];
   var allPaymentRecords = [];
+  personNames = {};
   (allCRecords || []).forEach(function (rec) {
     if (!rec || !rec.c1) return;
     var c1 = null;
@@ -162,6 +187,7 @@ window.showSupplierCollectionHistory = async function (e, f) {
       if (seenMlk[sig]) return;
       seenMlk[sig] = true;
       var ty = mlk.ty;
+      personNames[sid] = { nm: mlk.nm || "", supplierId: parseInt(rec.a) };
       var m = mlk.m || {};
       var e = mlk.e || {};
       Object.keys(m).forEach(function (date) {
@@ -216,7 +242,10 @@ window.showSupplierCollectionHistory = async function (e, f) {
     }
 
     supplierId = supplier.a;
-    clientName = supplier.h || supplier.i || my1uzr.mn || "Unknown";
+    var nmList = supplierPersonNames(supplier.a);
+    clientName = nmList.length
+      ? nmList.join(" / ")
+      : supplier.h || supplier.i || my1uzr.mn || "Unknown";
     clientPhone = supplier.e || "";
     uniqueId = supplier.k || "";
   }
@@ -359,9 +388,9 @@ window.showSupplierCollectionHistory = async function (e, f) {
               <span class="cm-sec-title">Filters</span>
               <span class="cm-sec-count">${milkCount + paymentCount} Entries</span>
             </div>
-            <span class="collapsible-arrow">&#9660;</span>
+            <span class="collapsible-arrow collapsed">&#9660;</span>
           </div>
-          <div class="collapsible-content" id="filterContent">
+          <div class="collapsible-content" id="filterContent" style="display:none;">
             <div class="cm-filter-box">
               <div class="cm-filter-row">
                 <div class="cm-field">
@@ -382,20 +411,7 @@ window.showSupplierCollectionHistory = async function (e, f) {
                     <option value="2">📥 Received</option>
                   </select>
                 </div>
-                <div class="cm-field">
-                  <label class="cm-label">🐄 Animal</label>
-                  <div style="display:flex; gap:12px; padding:6px 0; flex-wrap:wrap;">
-                    <label style="display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
-                      <input type="radio" name="historyAnimalFilter" value="all" checked onchange="window.suplrApplyHistoryFilter()"> All
-                    </label>
-                    <label style="display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
-                      <input type="radio" name="historyAnimalFilter" value="1" onchange="window.suplrApplyHistoryFilter()"> 🐃 Buffalo
-                    </label>
-                    <label style="display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
-                      <input type="radio" name="historyAnimalFilter" value="2" onchange="window.suplrApplyHistoryFilter()"> 🐄 Cow
-                    </label>
-                  </div>
-                </div>
+
               </div>
               <div id="dateRangeDisplay" class="cm-range-chip">📌 <span id="displayFromDate">${formatDateDisplay(firstDayOfMonth)}</span> → <span id="displayToDate">${formatDateDisplay(lastDayOfMonth)}</span></div>
             </div>
@@ -468,6 +484,20 @@ window.showSupplierCollectionHistory = async function (e, f) {
 
             <div id="milkCardsView" style="display:none;">
               <div id="milkCardsTotal" class="cm-total-strip">TOTAL: ₹0.00</div>
+              <div class="cm-field" style="margin:6px 0 10px;">
+                <label class="cm-label">🐄 Animal</label>
+                <div style="display:flex; gap:12px; padding:6px 0; flex-wrap:wrap;">
+                  <label style="display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
+                    <input type="radio" name="historyAnimalFilter" value="all" onchange="window.suplrApplyHistoryFilter()"> All
+                  </label>
+                  <label style="display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
+                    <input type="radio" name="historyAnimalFilter" value="1" checked onchange="window.suplrApplyHistoryFilter()"> 🐃 Buffalo
+                  </label>
+                  <label style="display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
+                    <input type="radio" name="historyAnimalFilter" value="2" onchange="window.suplrApplyHistoryFilter()"> 🐄 Cow
+                  </label>
+                </div>
+              </div>
               <div id="milkCardsGrid" class="cm-cards-grid">
               </div>
             </div>
@@ -572,8 +602,11 @@ function populateMilkTable(personRecords, pricingMap, personPayments) {
     var animalType = record.k
       ? parseInt(record.h) || 0
       : parseInt(pricing.f || pricing.a) || 0;
+    var personNm = personNameOf(record);
     var animalName =
-      animalType == 1 ? "🐃 Buffalo" : animalType == 2 ? "🐄 Cow" : "-";
+      (animalType == 1 ? "🐃 " : animalType == 2 ? "🐄 " : "") +
+      (personNm ||
+        (animalType == 1 ? "Buffalo" : animalType == 2 ? "Cow" : "-"));
     var sessionName =
       record.g == 1 ? "🌅 Morning" : record.g == 2 ? "🌙 Evening" : "-";
     var qty = parseFloat(record.i) || 0;
@@ -606,7 +639,7 @@ function populateMilkTable(personRecords, pricingMap, personPayments) {
         <tr data-date="${record.k}" data-row-type="payment" data-type="${record.f}" style="background:${rowBg};">
           <td>${formatDateDisplay(record.k)}</td>
           <td></td>
-          <td></td>
+          <td>${personNameOf(record)}</td>
           <td></td>
           <td></td>
           <td></td>
@@ -638,8 +671,11 @@ function populateMilkCards(personRecords, pricingMap) {
     var animalType = record.k
       ? parseInt(record.h) || 0
       : parseInt(pricing.f || pricing.a) || 0;
+    var personNm = personNameOf(record);
     var animalName =
-      animalType == 1 ? "🐃 Buffalo" : animalType == 2 ? "🐄 Cow" : "🐄 -";
+      (animalType == 1 ? "🐃 " : animalType == 2 ? "🐄 " : "") +
+      (personNm ||
+        (animalType == 1 ? "Buffalo" : animalType == 2 ? "Cow" : "-"));
     var sessionName =
       record.g == 1 ? "🌅 Morning" : record.g == 2 ? "🌙 Evening" : "-";
     var sessionBadgeColor = record.g == 1 ? "#f9a825" : "#5c6bc0";
@@ -650,7 +686,7 @@ function populateMilkCards(personRecords, pricingMap) {
     var amount = parseFloat(record.j) || qty * rate;
 
     html += `
-      <div class="history-card" data-date="${record.f}" data-animal="${animalType}" style="background:white; border-radius:12px; overflow:hidden; border:1.2px solid #444; box-shadow:0 2px 8px rgba(0,0,0,0.06);">
+      <div class="history-card" data-date="${record.f}" data-animal="${animalType}" data-amount="${amount.toFixed(2)}" style="background:white; border-radius:12px; overflow:hidden; border:1.2px solid #444; box-shadow:0 2px 8px rgba(0,0,0,0.06);">
         <div style="padding:8px 10px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; border-bottom:1px solid #f0f0f0;">
           <span style="font-size:10px; font-weight:700; color:#1a237e; background:#e8eaf6; border:1px solid #c5cae9; padding:3px 8px; border-radius:12px; white-space:nowrap;">${formatDateDisplay(record.f)}</span>
           <span style="font-size:10px; font-weight:700; color:white; background:${animalType == 1 ? '#e65100' : '#1565c0'}; padding:3px 8px; border-radius:12px; white-space:nowrap;">${animalName}</span>
@@ -841,6 +877,7 @@ window.suplrApplyHistoryFilter = function () {
   }
 
   var cardsGrid = document.getElementById("milkCardsGrid");
+  var totalCardsAmt = 0;
   if (cardsGrid) {
     var cards = cardsGrid.querySelectorAll(".history-card");
     cards.forEach(function (card) {
@@ -858,6 +895,10 @@ window.suplrApplyHistoryFilter = function () {
         }
       }
 
+      if (show) {
+        totalCardsAmt += parseFloat(card.getAttribute("data-amount")) || 0;
+      }
+
       if (show && animalFilter !== "all") {
         var cardAnimal = card.getAttribute("data-animal") || "";
         if (cardAnimal !== animalFilter) {
@@ -869,12 +910,14 @@ window.suplrApplyHistoryFilter = function () {
     });
   }
 
+  var cardsTotal = document.getElementById("milkCardsTotal");
+  if (cardsTotal)
+    cardsTotal.textContent = "TOTAL: ₹" + totalCardsAmt.toFixed(2);
+
   var separatorEl = document.getElementById("milkTotalSeparator");
   if (separatorEl) separatorEl.textContent = "TOTAL: ₹" + totalMilkAmt.toFixed(2);
 
-  var cardsTotal = document.getElementById("milkCardsTotal");
-  if (cardsTotal)
-    cardsTotal.textContent = "TOTAL: ₹" + totalMilkAmt.toFixed(2);
+
 
   var msRec = document.getElementById("msReceived");
   var msPay = document.getElementById("msPayment");
@@ -980,8 +1023,8 @@ window.suplrResetHistoryFilter = function () {
   if (fromDateInput) fromDateInput.value = formatDateYYYYMMDD(firstDayOfMonth);
   if (toDateInput) toDateInput.value = formatDateYYYYMMDD(lastDayOfMonth);
 
-  var animalAll = document.querySelector('input[name="historyAnimalFilter"][value="all"]');
-  if (animalAll) animalAll.checked = true;
+  var animalBuffalo = document.querySelector('input[name="historyAnimalFilter"][value="1"]');
+  if (animalBuffalo) animalBuffalo.checked = true;
 
   var displayFrom = document.getElementById("displayFromDate");
   var displayTo = document.getElementById("displayToDate");

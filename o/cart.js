@@ -515,7 +515,7 @@
                                 </div>
                                 <div class="mb-3"><pre style="white-space:pre-wrap;font-family:inherit;font-size:14px;background:#f8f9fa;padding:12px;border-radius:8px;">${confirmMessage.replace(/\n/g, '<br>')}</pre></div>
                                 <div class="d-flex justify-content-end gap-2 pt-2 border-top">
-                                    <button class="btn btn-secondary" data-fp-close="1">Cancel</button>
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                                     <button class="btn btn-success" id="confirmOrderBtn_${modalId}"><i class="fas fa-check me-1"></i>Confirm Order</button>
                                 </div>
                             </div>`;

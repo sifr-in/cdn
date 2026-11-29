@@ -10,7 +10,7 @@
         //{ "icon": "fa-users", "label": "Manage Parties", "action": "parties", "color": "#6f42c1" },
         //{ "icon": "fa-percent", "label": "Manage Orders", "action": "mn_or", "color": "#dc3545" },
         //{ "icon": "fa-star", "label": "Best Sellers", "action": "bestsellers", "color": "#ffc107" },
-        //{ "icon": "fa-clock", "label": "Recent Orders", "action": "recent", "color": "#0dcaf0" },
+        { "icon": "fa-clock", "label": "Recent Orders", "action": "recent", "color": "#0dcaf0" },
         //{ "icon": "fa-heart", "label": "Favorites", "action": "favorites", "color": "#d63384" },
         { "icon": "fa-cog", "label": "Settings", "action": "settings", "color": "#6c757d" },
         { "icon": "fa-info-circle", "label": "About", "action": "about", "color": "#6610f2" },
@@ -340,11 +340,8 @@
 
     }
 
-    // Expose functions globally
     window.openBurgerMenu = openBurgerMenu;
     window.closeBurgerMenu = closeBurgerMenu;
     window.createBurgerMenuElements = createBurgerMenuElements;
     window.handleMenuAction = handleMenuAction;
-
-
 })();
