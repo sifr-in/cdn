@@ -147,44 +147,44 @@
  }, true);
 
  //free plan button: "All free count Used" for any registered member (own profile row present)
-  function ownMyEinMR() {
-    try {
-      var live = (typeof window.myEinMR !== "undefined" && window.myEinMR) || {};
-      if (live && Object.keys(live).length) return live;
-    } catch (e) { }
-    try {
-      var tn = (window.appOwner && window.appOwner.tn) || null;
-      var s = tn ? localStorage.getItem(tn + "_myEinMR") : null;
-      if (s && s !== "undefined" && s !== "null") return JSON.parse(s) || {};
-    } catch (e) { }
-    return {};
-  }
+ function ownMyEinMR() {
+  try {
+   var live = (typeof window.myEinMR !== "undefined" && window.myEinMR) || {};
+   if (live && Object.keys(live).length) return live;
+  } catch (e) { }
+  try {
+   var tn = (window.appOwner && window.appOwner.tn) || null;
+   var s = tn ? localStorage.getItem(tn + "_myEinMR") : null;
+   if (s && s !== "undefined" && s !== "null") return JSON.parse(s) || {};
+  } catch (e) { }
+  return {};
+ }
 
-  //free plan button: any registered member (own profile row present) => "All free count Used"
-  function freeAlreadyAdded() {
-    try {
-      var me = ownMyEinMR();
-      return !!(me && me.a != null && me.a !== "");
-    } catch (e) { return false; }
-  }
+ //free plan button: any registered member (own profile row present) => "All free count Used"
+ function freeAlreadyAdded() {
+  try {
+   var me = ownMyEinMR();
+   return !!(me && me.a != null && me.a !== "");
+  } catch (e) { return false; }
+ }
 
-  //mr.da.wajiw lookup by key ('pgf' = Get Free, 'pga' = All free count Used)
-  function soundRawOf(key) {
-    var wj = cfg().wajiw;
-    if (!Array.isArray(wj)) return "";
-    for (var i = 0; i < wj.length; i++) {
-      if (wj[i] && String(wj[i].a) === String(key)) return wj[i].e || "";
-    }
-    return "";
+ //mr.da.wajiw lookup by key ('pgf' = Get Free, 'pga' = All free count Used)
+ function soundRawOf(key) {
+  var wj = cfg().wajiw;
+  if (!Array.isArray(wj)) return "";
+  for (var i = 0; i < wj.length; i++) {
+   if (wj[i] && String(wj[i].a) === String(key)) return wj[i].e || "";
   }
-  //which info sound the plans modal offers: free plan not added vs already added
-  function freePlanSoundRaw() {
-    var freeCnt = Number((window[my1uzr.worknOnPg]?.clientConfigByAdm?.cust_da_const || cfg().cust_da_const || {}).freeCnt) || 0;
-    if (freeAlreadyAdded()) return soundRawOf(freeCnt > 0 ? "pga" : "pgaNoFree");
-    return soundRawOf(freeCnt > 0 ? "pgf" : "pgfNoFree");
-  }
+  return "";
+ }
+ //which info sound the plans modal offers: free plan not added vs already added
+ function freePlanSoundRaw() {
+  var freeCnt = Number((window[my1uzr.worknOnPg]?.clientConfigByAdm?.cust_da_const || cfg().cust_da_const || {}).freeCnt) || 0;
+  if (freeAlreadyAdded()) return soundRawOf(freeCnt > 0 ? "pga" : "pgaNoFree");
+  return soundRawOf(freeCnt > 0 ? "pgf" : "pgfNoFree");
+ }
 
-  function planHtml(plan, recommended) {
+ function planHtml(plan, recommended) {
   var id = esc(plan.a);
   var name = esc(plan.d || "Plan");
   var count = Number(plan.f) || 0;
@@ -206,7 +206,7 @@
    '</div>' +
    '<div class="mrp-plan-price">' + price + ' <span class="fs-4 text-danger text-decoration-line-through">' + priceWorth + '</span></div>' +
    '</div>' +
-   '<button type="button" class="mrp-buy' + (isFree ? ' mrp-buy--free' : '') + (freeAdded ? ' mrp-buy--added' : '') + '" data-buy="' + id + '" '+ (isFree && freeAdded ? 'disabled' : '') +'>' +
+   '<button type="button" class="mrp-buy' + (isFree ? ' mrp-buy--free' : '') + (freeAdded ? ' mrp-buy--added' : '') + '" data-buy="' + id + '" ' + (isFree && freeAdded ? 'disabled' : '') + '>' +
    '<i class="fas fa-' + (isFree ? (freeAdded ? 'check' : 'gift') : 'bolt') + '"></i>' +
    (isFree ? (freeAdded ? 'All free count Used' : 'Get Free') : 'Buy') + '</button>' +
    '</div>';
@@ -312,7 +312,7 @@
     eo: (window.appOwner && window.appOwner.eo) || "",
     ec: (window.appOwner && window.appOwner.ec) || "",
    });
-   var resp = await fetch("https://zariya.vip/phonepe/request.php", {
+   var resp = await fetch("/phonepe/request.php", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -425,9 +425,9 @@
    if (typeof window.hndlRspo70 === "function") {
     myRow = await window.hndlRspo70(resp);
    }
-  //  else if (resp && resp.su == 1) {
-  //   myRow = (resp.mr && resp.mr.l && resp.mr.l[0]) || (Array.isArray(resp.l) && resp.l[0]) || null;
-  //  }
+   //  else if (resp && resp.su == 1) {
+   //   myRow = (resp.mr && resp.mr.l && resp.mr.l[0]) || (Array.isArray(resp.l) && resp.l[0]) || null;
+   //  }
    //yza can be absent: do NOT guess from mr.l[0] (it may be an unlocked other). Use the
    //member's own persisted row only, so the success/plan flow is not aborted silently.
    if (!myRow && resp && resp.su == 1 && window.myEinMR && window.myEinMR.a != null) {
