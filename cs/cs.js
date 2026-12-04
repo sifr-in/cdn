@@ -137,7 +137,7 @@ const dontRestartAfterLogin = 1;
    if (skipSidebar) {
     if (action === "settings") {
      setTimeout(function () {
-      loadExe2Fn(27);
+      loadExe2Fn("cs_da.js");
      }, 0);
      return;
     }
@@ -160,7 +160,7 @@ const dontRestartAfterLogin = 1;
    if (typeof toggleSidebar === "function") toggleSidebar();
    if (action === "settings") {
     setTimeout(function () {
-     loadExe2Fn(27);
+     loadExe2Fn("cs_da.js");
     }, 300);
     return;
    }
