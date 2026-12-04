@@ -89,7 +89,7 @@ const CSH_PUSH = [
  { a: 14, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@0dd4fc7/mr/regis.min.js", c: "showRegistrationModal", r: "showRegistrationModal" },
  { a: 15, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@1fb51f0/mr/fltr.min.js", c: "showFilterBox", r: "showFilterBox" },
  { a: 16, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@8ca71f7/cmn/conta.min.js", c: "showContactModal", r: "showContactModal" },
- { a: 17, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@8bfbe40/mr/plans.min.js", c: "showMarriagePlans", r: "showMarriagePlans" },
+ { a: 17, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@08d8d6c/mr/plans.min.js", c: "showMarriagePlans", r: "showMarriagePlans" },
  { a: 18, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@0dd4fc7/mr/drwr.min.js", c: "showDrawer", r: "showDrawer" },
  { a: 55, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@1fb51f0/mr/prfl.min.js", c: "mrPrflReady", r: "mrShowProfileDtlsLazy" },
  { a: 15, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@141f125/cmn/ei.min.js", c: "open_entind_crud", r: "open_entind_crud" },
