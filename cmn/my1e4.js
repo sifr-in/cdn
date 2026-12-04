@@ -1,4 +1,4 @@
-if (typeof window.appcss === 'undefined' || window.appcss === null) { window.appcss = null; }
+﻿if (typeof window.appcss === 'undefined' || window.appcss === null) { window.appcss = null; }
 if (typeof xtraj_payload === 'undefined' || xtraj_payload === null) { xtraj_payload = null; }
 if (typeof appData === 'undefined' || appData === null) { appData = {}; }
 if (typeof tblFailureCount === 'undefined' || tblFailureCount === null) { tblFailureCount = 1; }
@@ -244,7 +244,7 @@ async function chkModuLstAgainstFNF(moduLst) {
  }
  const tableHandal_f = await dbDexieManager.getAllRecords(dbnm, 'f');
  moduLst.forEach(module => {
-  // Convert ",82,72,86," → ["82", "72", "86"]
+  // Convert ",82,72,86," â†’ ["82", "72", "86"]
   const moduleIds = module.a
    .split(',')
    .filter(id => id !== '');
@@ -263,7 +263,7 @@ async function chkModuLstAgainstFNF(moduLst) {
  return temp11;
 }
 
-// Arrays — guard by mutating only if missing
+// Arrays â€” guard by mutating only if missing
 if (typeof monthFullNms === 'undefined') var monthFullNms = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 if (typeof monthShortNms === 'undefined') var monthShortNms = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -2138,7 +2138,7 @@ function preloadWajiwSounds(list) {
    }
    ensure();
    const r = raw || "";
-   //context changed: release the old sound — unless the new raw resolves to the very
+   //context changed: release the old sound â€” unless the new raw resolves to the very
    //same cached element, in which case it would cut the sound mid-way for no reason
    if (r !== armed && last && !sameAudio(r, last)) stopAll();
    armed = r;
@@ -2752,12 +2752,12 @@ function create_modal_dynamically(modalId = 'dynamicModal') {
  modal.setAttribute('aria-labelledby', `${modalId}Label`);
  modal.setAttribute('aria-hidden', 'true');
 
- // ✅ FIX: Set z-index for proper stacking (Bootstrap backdrop is 1040-1050)
+ // âœ… FIX: Set z-index for proper stacking (Bootstrap backdrop is 1040-1050)
  modal.style.zIndex = modalZIndexCounter + 10; // Ensure modal is above backdrop
 
  const modalContentId = `${modalId}_modal_content`;
 
- // ✅ FIX: Add modal-body wrapper inside modal-content for proper scrolling
+ // âœ… FIX: Add modal-body wrapper inside modal-content for proper scrolling
  modal.innerHTML = `
 <div class="modal-dialog modal-dialog-scrollable">
 <div class="modal-content" id="${modalContentId}">
@@ -2785,7 +2785,7 @@ function create_modal_dynamically(modalId = 'dynamicModal') {
   keyboard: true
  });
 
- // ✅ FIX: Manually handle backdrop z-index
+ // âœ… FIX: Manually handle backdrop z-index
  modalInstance._config.backdrop = true;
 
  // Manually add to stack since we're creating dynamically
@@ -2804,14 +2804,14 @@ function create_modal_dynamically(modalId = 'dynamicModal') {
    modalStack.push(modalId);
   }
 
-  // ✅ FIX: Ensure modal z-index is properly set when shown
+  // âœ… FIX: Ensure modal z-index is properly set when shown
   modal.style.zIndex = modalZIndexCounter + 10;
  });
 
  // Add event listener for when modal is hidden
  modal.addEventListener('hidden.bs.modal', function () {
   removeModalFromStack(modalId);
-  // ✅ FIX: Reset z-index counter if this was the topmost modal
+  // âœ… FIX: Reset z-index counter if this was the topmost modal
   if (modalStack.length === 0) {
    modalZIndexCounter = 1050;
   }
@@ -2820,7 +2820,7 @@ function create_modal_dynamically(modalId = 'dynamicModal') {
 
  // Return both content element and modal instance
  return {
-  contentElement: modalBody, // ✅ FIX: Return modal body instead of modal-content
+  contentElement: modalBody, // âœ… FIX: Return modal body instead of modal-content
   modalInstance: modalInstance,
   modalElement: modal
  };
@@ -3545,7 +3545,7 @@ window.preloadWajiwSounds = preloadWajiwSounds;
 
  const appPath = vMatch[1].replace(/\.js$/, '.min.js');
  // const url = 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@' + appPath;
- const url = 'cs.js';
+ const url = vMatch[1] === 'cs.js' ? 'cs.js' : 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@' + appPath;
  set_owner();
  window[my1uzr.worknOnPg].csh = [
   { a: 1, u: "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" },
