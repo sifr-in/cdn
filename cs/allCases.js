@@ -435,6 +435,60 @@ function isClosedCs91(cs91) {
  return isFinite(d) && d > 125;
 }
 
+// Global badge counts: all linked cases / open linked cases.
+// Ignores search, advocate and date filters so the badge is a stable total.
+window.getCaseCounts = function () {
+ var cfg = (window[my1uzr.worknOnPg] || {}).clientConfig || {};
+ var requireData = cfg.hasCaseDataActOrInact == 1;
+ var all = 0;
+ var open = 0;
+ for (var i = 0; i < caseRecords.length; i++) {
+  var x = caseRecords[i];
+  if (!x || isCs91Record(x)) continue;
+  if (requireData && !hasCaseData(x)) continue;
+  all++;
+  var cs91 = null;
+  if (String(x.e) === "91" && x.f != null && x.f !== "") {
+   for (var j = 0; j < caseRecords91.length; j++) {
+    if (caseRecords91[j] && caseRecords91[j].a == x.f) {
+     cs91 = caseRecords91[j];
+     break;
+    }
+   }
+  }
+  if (!isClosedCs91(cs91)) open++;
+ }
+ return { all: all, open: open };
+};
+
+function updateTotalBadge() {
+ var bdg = document.getElementById("totalBadge");
+ if (!bdg) return;
+ var c = window.getCaseCounts();
+ bdg.textContent = c.all + "/" + c.open;
+ bdg.title =
+  "All cases: " +
+  c.all +
+  " | Open cases: " +
+  c.open +
+  " (click to toggle closed cases)";
+ bdg.setAttribute("aria-label", bdg.title);
+}
+
+window.toggleClosedFromBadge = function () {
+ var cb = document.getElementById("showClosedCb");
+ if (cb) {
+  cb.checked = !window._csShowClosed;
+  toggleShowClosed();
+  return;
+ }
+ window._csShowClosed = !window._csShowClosed;
+ try {
+  localStorage.setItem("cs_showClosed", window._csShowClosed ? "1" : "0");
+ } catch (e) { }
+ renderTable();
+};
+
 function getFirstAdvToken(k) {
  var s = String(k == null ? "" : k).trim();
  if (!s) return "";
@@ -701,13 +755,12 @@ function getVisibleFlatColCount() {
 
 function renderFlatTable() {
  var container = document.getElementById("casesContainer");
- var bdg = document.getElementById("totalBadge");
  if (!container) return;
  var s = (document.getElementById("searchBox")?.value || "")
   .toLowerCase()
   .trim();
  var rows = getAllCaseRecords(s);
- if (bdg) bdg.textContent = rows.length;
+ updateTotalBadge();
 
  var barHtml =
   '<div style="display:flex;align-items:center;gap:10px;padding:6px 10px;margin-bottom:8px;background:var(--gold-bg);border:1px solid var(--gold);border-left:3px solid var(--gold);border-radius:8px;flex-wrap:wrap;">' +
@@ -716,13 +769,7 @@ function renderFlatTable() {
   (window._csGroupByAdv ? "checked" : "") +
   ' onchange="toggleGroupByAdv()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--gold);">' +
   '<label for="groupByAdvCb" style="cursor:pointer;margin:0;font-size:13px;font-weight:600;color:var(--navy);">Group by advocates</label>' +
-  '</div>' +
-  '<div style="display:flex;align-items:center;gap:7px;">' +
-  '<input type="checkbox" id="showClosedCb" ' +
-  (window._csShowClosed ? "checked" : "") +
-  ' onchange="toggleShowClosed()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--gold);">' +
-  '<label for="showClosedCb" style="cursor:pointer;margin:0;font-size:13px;font-weight:600;color:var(--navy);">show closed cases</label>' +
-  '</div>' +
+  "</div>" +
   "</div>";
 
  if (rows.length === 0) {
@@ -1099,7 +1146,6 @@ function renderTable() {
   s = (document.getElementById("searchBox")?.value || "")
    .toLowerCase()
    .trim();
- var bdg = document.getElementById("totalBadge");
  var container = document.getElementById("casesContainer");
  if (!container) return;
 
@@ -1124,13 +1170,7 @@ function renderTable() {
  ];
  var h = "";
 
- var homeBar =
-  '<div style="display:flex;align-items:center;gap:7px;padding:6px 10px;margin-bottom:8px;margin-inline-start:2.85%;margin-inline-end:2.85%;background:var(--gold-bg);border:1px solid var(--gold);border-left:3px solid var(--gold);border-radius:8px;">' +
-  '<input type="checkbox" id="showClosedCb" ' +
-  (window._csShowClosed ? "checked" : "") +
-  ' onchange="toggleShowClosed()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--gold);">' +
-  '<label for="showClosedCb" style="cursor:pointer;margin:0;font-size:13px;font-weight:600;color:var(--navy);">show closed cases</label>' +
-  "</div>";
+ var homeBar = "";
 
  for (var i = 0; i < dateOrder.length; i++) {
   var d = dateOrder[i];
@@ -1213,7 +1253,7 @@ function renderTable() {
   h += "</tbody></table></div></div>";
  }
 
- if (bdg) bdg.textContent = totalRecords;
+ updateTotalBadge();
 
  if (totalRecords === 0) {
   container.innerHTML =
@@ -1238,6 +1278,7 @@ window.showAllCases = function () {
    "</button>" +
    getHeaderTitle();
  }
+ setSummaryBarVisible(true);
  renderTable();
 };
 
@@ -1247,7 +1288,7 @@ window.showHome = function () {
  var dateFrom = document.getElementById("dateFrom");
  var dateTo = document.getElementById("dateTo");
  if (dateFrom) dateFrom.value = today;
- if (dateTo) dateTo.value = "";
+ if (dateTo) dateTo.value = today;
  var searchInput = document.getElementById("searchBox");
  if (searchInput) searchInput.value = "";
  var titleEl = document.getElementById("headerTitle");
@@ -1258,6 +1299,7 @@ window.showHome = function () {
    "</button>" +
    getHeaderTitle();
  }
+ setSummaryBarVisible(false);
  renderTable();
 };
 

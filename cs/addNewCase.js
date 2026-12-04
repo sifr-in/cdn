@@ -230,9 +230,6 @@ async function showAddCaseModal(editRecord) {
   '<button type="button" id="caseCNRSyncBtn" onclick="syncCaseFromECourt()" ' +
   'class="btn-premium btn-premium-primary" style="white-space:nowrap;">' +
   '<i class="fas fa-sync-alt me-1"></i>Sync</button>' +
-  '<button type="button" id="caseCNRImportBtn" onclick="importCasesFromFile()" ' +
-  'class="btn-premium btn-premium-primary" style="white-space:nowrap;">' +
-  '<i class="fas fa-file-import me-1"></i>Import</button>' +
   "</div>" +
   '<div class="form-hint">Format: MHCC + District Code + Year + Sequence</div>' +
   "</div>" +
@@ -896,11 +893,18 @@ window.importCasesFromFile = function () {
      return;
     }
 
-    var btn = document.getElementById("caseCNRImportBtn");
-    if (btn) {
-     btn.disabled = true;
-     btn.innerHTML = '<span class="spinner"></span> Importing...';
-    }
+    var confirmMsg =
+     'Import ' +
+     cs91Records.length +
+     ' e-Court record(s) from "' +
+     escHtml(file.name) +
+     '"?\n\n' +
+     "Existing CNRs will be updated. Duplicate cases will not be added.";
+    var proceed =
+     typeof showConfirmModal === "function"
+      ? await showConfirmModal(confirmMsg)
+      : confirm(confirmMsg);
+    if (!proceed) return;
 
     payload0.x1 = JSON.stringify(cs91Records);
     payload0.fn = 108;
@@ -934,11 +938,6 @@ window.importCasesFromFile = function () {
      }
     } catch (err) {
      showMessageModal("Info", "Error: " + err.message, false);
-    } finally {
-     if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fas fa-file-import me-1"></i>Import';
-     }
     }
    } catch (err) {
     showMessageModal("Info", "Error reading file: " + err.message, false);
