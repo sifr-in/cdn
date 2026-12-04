@@ -612,7 +612,13 @@ var __loadExe2FnInflight =
   ? __loadExe2FnInflight
   : {};
 async function loadExe2Fn(id_as_a, pFNarams = [], pSCRParams = []) {
- const key = String(id_as_a);
+ const isScriptName = typeof id_as_a === 'string' && !/^\d+$/.test(id_as_a.trim());
+ const normalizeScriptName = function (value) {
+  const file = String(value).split(/[?#]/, 1)[0].replace(/\\/g, '/').split('/').pop();
+  return file.toLowerCase().replace(/\.min\.js$/i, '.js');
+ };
+ const scriptName = isScriptName ? normalizeScriptName(id_as_a.trim()) : '';
+ const key = isScriptName ? 'file:' + scriptName : String(id_as_a);
  if (__loadExe2FnInflight[key]) return __loadExe2FnInflight[key];
 
  const run = (async () => {
@@ -636,8 +642,12 @@ async function loadExe2Fn(id_as_a, pFNarams = [], pSCRParams = []) {
     throw new Error(`window["${my1uzr.worknOnPg}"].csh array not found`);
    }
 
-   // Find the configuration by id
-   let config = window[my1uzr.worknOnPg].csh.find(item => Number(item.a) === Number(id_as_a));
+   // Resolve either a numeric cache id or a script filename. Treat .js and
+   // .min.js names as aliases so callers can use either form.
+   const csh = window[my1uzr.worknOnPg].csh;
+   let config = isScriptName
+    ? csh.find(item => item.u && normalizeScriptName(item.u) === scriptName)
+    : csh.find(item => Number(item.a) === Number(id_as_a));
    if (!config && (id_as_a === null || id_as_a === undefined)) {
     const candidates = window[my1uzr.worknOnPg].csh.filter(item => /my1ctr/i.test(String(item.u || '')));
     if (candidates.length === 1) config = candidates[0];
@@ -2297,18 +2307,18 @@ async function fnf4(url, dfpayload, loginRequired_0_1 = 0, async_1 = 1, loaderId
        await loadExe2Fn(t1170, [], [1]);
       else
        showToast("contact admin - my1jo.js not available", {
-    type: "fail",
-    duration: 5000,
-   });
+        type: "fail",
+        duration: 5000,
+       });
      } else {
       const t1176 = getCacheId("my1jp.js");
       if (t1176)
        await loadExe2Fn(t1176, [], [1]);
       else
        showToast("contact admin - my1jp.js not available", {
-    type: "fail",
-    duration: 5000,
-   });
+        type: "fail",
+        duration: 5000,
+       });
      }
      window.suppressModals = true;
      return;
