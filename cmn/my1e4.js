@@ -301,7 +301,6 @@ async function releaseWakeLock() {
  }
 }
 
-// Handle visibility change to reacquire wake lock when page becomes visible again
 function setupWakeLockVisibilityHandler() {
  if (!isWakeLockSupported) return;
 
@@ -599,146 +598,7 @@ async function loadCshScriptsSequentially(...scriptIds) {
   message: `All ${loadedCount} scripts loaded successfully`
  };
 }
-async function loadAllScriptsSequentially(scriptsToLoad) {
- let loadedCount = 0;
- const totalScripts = scriptsToLoad.reduce((count, scriptInfo) => {
-  return count + (scriptInfo.fls ? scriptInfo.fls.length : 1);
- }, 0);
 
- for (const scriptInfo of scriptsToLoad) {
-  try {
-   if (scriptInfo.fls) {
-    for (const fileInfo of scriptInfo.fls) {
-     const scriptUrl = scriptInfo.url
-      .replace('__', fileInfo.h)
-      .replace('__', fileInfo.f);
-
-     await loadPromiseScript(scriptUrl);
-     loadedCount++;
-    }
-   } else {
-    await loadPromiseScript(scriptInfo.url);
-    loadedCount++;
-   }
-  } catch (error) {
-   console.error('Failed to load script:', error);
-   return {
-    success: false,
-    error: error,
-    loadedCount: loadedCount,
-    totalScripts: totalScripts
-   };
-  }
- }
-
- return {
-  success: true,
-  loadedCount: loadedCount,
-  totalScripts: totalScripts,
-  message: `All ${loadedCount} scripts loaded successfully`
- };
-}
-
-async function loadAndExeFn(functionName, params = [], idOfLoader, scriptUrl) {
- const loader = document.getElementById(idOfLoader);
- if (loader) loader.style.display = 'block'; // Show loader
-
- try {
-  // Check if function exists
-  if (typeof window[functionName] === 'function') {
-   window[functionName](...params); // Spread params correctly
-  } else {
-   await loadPromiseScript(scriptUrl); // Assume this loads the script
-   if (typeof window[functionName] === 'function') {
-    window[functionName](...params); // Spread params
-   } else {
-    throw new Error(`Function "${functionName}" not found after loading script.`);
-   }
-  }
- } catch (e) {
-  console.error('Error:', e.message);
-  window.showelsemodal(`Error: ${e.message}. Please retry or contact support.`);
- } finally {
-  if (loader) loader.style.display = 'none'; // Hide loader
- }
-}
-
-async function loadExecFn(fnsToChk, fnsToRun, pFNarams = [], idOfLoader, scriptUrl, pSCRParams = []) {
- const loader = document.getElementById(idOfLoader);
- if (loader) loader.style.display = 'block'; // Show loader
-
- try {
-  // Split comma-separated function names and trim whitespace
-  const functionsToCheck = fnsToChk.split(',').map(fn => fn.trim());
-  const missingFunctions = [];
-
-  // Check if all functions exist
-  for (const fnName of functionsToCheck) {
-   if (typeof window[fnName] !== 'function') {
-    missingFunctions.push(fnName);
-   }
-  }
-
-  if (missingFunctions.length === 0) {
-   // All functions exist, execute fnsToRun if provided
-   if (fnsToRun && fnsToRun.trim() !== '') {
-    const functionsToRun = fnsToRun.split(',').map(fn => fn.trim());
-
-    // Execute functions sequentially and wait for each to complete
-    for (const fnName of functionsToRun) {
-     if (typeof window[fnName] === 'function') {
-      const result = window[fnName](...pFNarams);
-      // If function returns a Promise, wait for it
-      if (result instanceof Promise) {
-       await result;
-      }
-     } else {
-      console.warn(`Function "${fnName}" not found for execution.`);
-     }
-    }
-   }
-  } else {
-   // Some functions are missing, load the script
-   await loadPromiseScript(scriptUrl);
-
-   // Check again after loading the script
-   const stillMissing = [];
-   for (const fnName of functionsToCheck) {
-    if (typeof window[fnName] !== 'function') {
-     stillMissing.push(fnName);
-    }
-   }
-
-   if (stillMissing.length === 0) {
-    // All functions now exist, execute fnsToRun if provided
-    if (fnsToRun && fnsToRun.trim() !== '') {
-     const functionsToRun = fnsToRun.split(',').map(fn => fn.trim());
-
-     // Execute functions sequentially and wait for each to complete
-     for (const fnName of functionsToRun) {
-      if (typeof window[fnName] === 'function') {
-       const result = window[fnName](...pFNarams);
-       // If function returns a Promise, wait for it
-       if (result instanceof Promise) {
-        await result;
-       }
-      } else {
-       console.warn(`Function "${fnName}" not found for execution.`);
-      }
-     }
-    }
-   } else {
-    throw new Error(`Functions "${stillMissing.join(', ')}" not found after loading script.`);
-   }
-  }
- } catch (e) {
-  console.error('loadExecFn params:', { fnsToChk, fnsToRun, pFNarams, idOfLoader, scriptUrl, pSCRParams });
-  console.error('Error:', e.message);
-  window.showelsemodal(`Error: ${e.message}. Please retry or contact support.`);
- } finally {
-  if (loader) loader.style.display = 'none'; // Hide loader
- }
-}
 function getNextCshId() {
  if (!window[my1uzr.worknOnPg].cach || window[my1uzr.worknOnPg].cach.length === 0) {
   return 1;
@@ -1442,7 +1302,7 @@ function getCacheId(fileName) {
 
  if (typeof pushCsh === 'function') {
   const url = 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@1e1e550/cmn/' + target.replace('.js', '.min.js');
-  return pushCsh(url, 'open_' + target.replace('.js', ''), 'open_' + target.replace('.js', ''), null);
+  return pushCsh(url, 'open_' + target.replace('.js', ''), 'open_' + target.replace('.js', ''));
  }
  return null;
 }
@@ -1516,13 +1376,19 @@ async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId =
       if (t1170)
        await loadExe2Fn(t1170, [], [1]);
       else
-       await loadExecFn('open_shoLgnO', 'open_shoLgnO', ['dv_to_set_open_shoLgnO_processed', 0, 1, 2], 'loader', 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@12258e0/cmn/my1lo.js', []);
+       showToast("contact admin - my1jo not available", {
+        type: "fail",
+        duration: 5000,
+       });
      } else {
       const t1176 = getCacheId("my1jp.js");
       if (t1176)
        await loadExe2Fn(t1176, [], [1]);
       else
-       await loadExecFn('open_shoLgnP', 'open_shoLgnP', ['dv_to_set_open_shoLgnP_processed', 0, 1, 2], 'loader', 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@fbf62ad/cmn/my1lp.js', []);
+       showToast("contact admin - my1jp not available", {
+        type: "fail",
+        duration: 5000,
+       });
      }
      window.suppressModals = true;
      return;
@@ -1665,169 +1531,16 @@ function loadLoginSystem(shoLoginByOas2orByPas1, fnNmToCreateLoginModal) {
  });
 }
 
-function showLoginInfo(shoLogOut, showLoginModalDirectly, shoLoginByOas2orByPas1, dontShoThisLoginModal) {
- let loginInfoModal = document.getElementById('login-info-modal');
-
- if (!loginInfoModal) {
-  loginInfoModal = document.createElement('div');
-  loginInfoModal.id = 'login-info-modal';
-  loginInfoModal.className = 'modal';
-  loginInfoModal.style.display = 'none';
-  loginInfoModal.style.position = 'fixed';
-  loginInfoModal.style.zIndex = '2147483647';
-  loginInfoModal.style.setProperty('z-index', '2147483647', 'important');
-  loginInfoModal.style.left = '0';
-  loginInfoModal.style.top = '0';
-  loginInfoModal.style.width = '100%';
-  loginInfoModal.style.height = '100%';
-  loginInfoModal.style.backgroundColor = 'rgba(0,0,0,0.7)';
-  loginInfoModal.style.justifyContent = 'center';
-  loginInfoModal.style.alignItems = 'center';
-
-  const modalContent = document.createElement('div');
-  modalContent.className = 'modal-content';
-  modalContent.style.backgroundColor = '#fff';
-  modalContent.style.padding = '20px';
-  modalContent.style.color = '#000';
-  modalContent.style.borderRadius = '8px';
-  modalContent.style.maxWidth = '400px';
-  modalContent.style.maxHeight = '85%';
-  modalContent.style.width = '90%';
-  modalContent.style.position = 'relative';
-
-  const closeButton = document.createElement('span');
-  closeButton.className = 'close-modal';
-  closeButton.innerHTML = '&times;';
-  closeButton.style.position = 'absolute';
-  closeButton.style.right = '15px';
-  closeButton.style.top = '5px';
-  closeButton.style.fontSize = '28px';
-  closeButton.style.cursor = 'pointer';
-  closeButton.addEventListener('click', () => {
-   loginInfoModal.style.display = 'none';
-  });
-
-  const span_lgot = document.createElement('span');
-  span_lgot.style.cursor = 'pointer';
-  span_lgot.textContent = ' _';
-  span_lgot.addEventListener('click', () => {
-   if (confirm('Are you sure you want to log out?')) {
-    my1uzr = null;
-    localStorage.setItem('my1uzr', null);
-    location.reload();
-   }
-  });
-
-  const modalTitle = document.createElement('h2');
-  modalTitle.className = 'modal-title';
-  modalTitle.textContent = 'Login Information';
-  modalTitle.style.marginTop = '0';
-  modalTitle.appendChild(span_lgot);
-
-  /*addLongPressListener(modalTitle, function() {
-  if (confirm('Are you sure you want to log out?')) {
-  my1uzr = null;
-  localStorage.setItem('my1uzr', null);
-  location.reload();
-  }
-  }, 3000);*/
-
-  const infoContainer = document.createElement('div');
-  infoContainer.id = 'login-info-container';
-
-  modalContent.appendChild(closeButton);
-  modalContent.appendChild(modalTitle);
-  modalContent.appendChild(infoContainer);
-  loginInfoModal.appendChild(modalContent);
-
-  document.body.appendChild(loginInfoModal);
- }
-
- const infoContainer = document.getElementById('login-info-container');
- infoContainer.innerHTML = '';
-
- if (typeof my1uzr !== 'undefined' && my1uzr !== null && (my1uzr.jk || my1uzr.mk)) {
-  dontShoThisLoginModal = 0;
-  const userInfo = document.createElement('div');
-  userInfo.className = 'user-info';
-
-  const details = [
-   { label: 'Name: ', value: my1uzr.mn || 'Not provided' },
-   { label: 'Local nm: ', value: my1uzr.mu || 'Not provided' },
-   { label: 'Mobile: ', value: my1uzr.mo || 'Not provided' },
-   { label: 'Constraint: ', value: my1uzr.mc || 'Not selected' }
-  ];
-
-  details.forEach(detail => {
-   const detailRow = document.createElement('p');
-   detailRow.innerHTML = `<strong>${detail.label}:</strong> ${detail.value}`;
-   userInfo.appendChild(detailRow);
-  });
-  infoContainer.appendChild(userInfo);
-
-  const logoutButton = document.createElement('button');
-  logoutButton.className = 'logout-button';
-  logoutButton.textContent = 'Logout';
-  logoutButton.style.marginTop = '50px';
-  logoutButton.addEventListener('click', () => {
-   my1uzr = null;
-   localStorage.setItem('my1uzr', null);
-   location.reload();
-  });
-  if (shoLogOut === 1)
-   infoContainer.appendChild(logoutButton);
-
-  const b_tn_callShoMyCtr = document.createElement('button');
-  b_tn_callShoMyCtr.className = 'button';
-  b_tn_callShoMyCtr.textContent = 'my';
-  b_tn_callShoMyCtr.style.marginTop = '50px';
-  b_tn_callShoMyCtr.addEventListener('click', () => {
-   chkMyControlExists();
-  });
-  infoContainer.appendChild(b_tn_callShoMyCtr);
- } else {
-  if (showLoginModalDirectly && showLoginModalDirectly == 1) {
-   chkLoadLoginExists(shoLoginByOas2orByPas1);
-  } else {
-   const loginMessage = document.createElement('p');
-   loginMessage.textContent = 'You are not logged in.';
-   loginMessage.style.marginBottom = '15px';
-
-   const loginButton = document.createElement('button');
-   loginButton.textContent = 'Login';
-   loginButton.style.padding = '8px 16px';
-   loginButton.style.backgroundColor = '#4CAF50';
-   loginButton.style.color = 'white';
-   loginButton.style.border = 'none';
-   loginButton.style.borderRadius = '4px';
-   loginButton.style.cursor = 'pointer';
-   loginButton.addEventListener('click', () => {
-    loginInfoModal.style.display = 'none';
-    chkLoadLoginExists(shoLoginByOas2orByPas1);
-   });
-
-   infoContainer.appendChild(loginMessage);
-   infoContainer.appendChild(loginButton);
-  }
- }
-
- if (dontShoThisLoginModal == 0)
-  loginInfoModal.style.display = 'flex';
-
- loginInfoModal.addEventListener('click', (e) => {
-  if (e.target === loginInfoModal) {
-   loginInfoModal.style.display = 'none';
-  }
- });
-}
-
 function chkMyControlExists() {
  if (typeof open_my1ctr !== 'function') {
   const getid = getCacheId('my1ctr.js');
   if (getid) {
    loadExe2Fn(getid, ['dv_to_set_open_my1ctr_processed', 0, 1, 2], [1]);
   } else {
-   loadExecFn('open_my1ctr', 'open_my1ctr', ['dv_to_set_open_my1ctr_processed', 0, 1, 2], 'loader', 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@1e1e550/cmn/my1ctr.min.js', []);
+   showToast("contact admin - my1ctr not available", {
+    type: "fail",
+    duration: 5000,
+   });
   }
  } else {
   open_my1ctr('dv_to_set_open_my1ctr_processed', 0, 1, 2);
@@ -1870,7 +1583,7 @@ function chkLoadLoginExists(shoLoginByOas2orByPas1) {
    createLoginByPModal();
    return { __loginRequired: true, ms: "showing already loaded login-modal;" };
   }
- } else showToast("contact admin");
+ } else showToast("contact admin - shoLoginByOas2orByPas1 is invalid");
 }
 
 function isEven(number) {
@@ -2583,13 +2296,19 @@ async function fnf4(url, dfpayload, loginRequired_0_1 = 0, async_1 = 1, loaderId
       if (t1170)
        await loadExe2Fn(t1170, [], [1]);
       else
-       await loadExecFn('open_shoLgnO', 'open_shoLgnO', ['dv_to_set_open_shoLgnO_processed', 0, 1, 2], 'loader', 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@12258e0/cmn/my1lo.js', []);
+       showToast("contact admin - my1jo.js not available", {
+    type: "fail",
+    duration: 5000,
+   });
      } else {
       const t1176 = getCacheId("my1jp.js");
       if (t1176)
        await loadExe2Fn(t1176, [], [1]);
       else
-       await loadExecFn('open_shoLgnP', 'open_shoLgnP', ['dv_to_set_open_shoLgnP_processed', 0, 1, 2], 'loader', 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@fbf62ad/cmn/my1lp.js', []);
+       showToast("contact admin - my1jp.js not available", {
+    type: "fail",
+    duration: 5000,
+   });
      }
      window.suppressModals = true;
      return;
@@ -3674,7 +3393,7 @@ function pageLoader(on = true) {
  loader.style.display = on ? "flex" : "none";
 }
 
-function pushCsh(u, c, r, a) {
+function pushCsh(u, c, r) {
  const pg = window[my1uzr.worknOnPg];
  if (!pg) return null;
  if (!Array.isArray(pg.csh)) pg.csh = [];
@@ -3682,36 +3401,15 @@ function pushCsh(u, c, r, a) {
  const norm = s => String(s).replace(/\.min(?=\.js$)/i, "");
  const key = norm(u);
 
- const hasA = a !== undefined && a !== null && a !== '' && !isNaN(Number(a));
- const wantA = hasA ? Number(a) : null;
-
- if (hasA) {
-  const byA = csh.find(x => Number(x.a) === wantA);
-  if (byA && typeof byA.u === 'string' && norm(byA.u) === key) {
-   if (c !== undefined) byA.c = c;
-   if (r !== undefined) byA.r = r;
-   return byA.a;
-  }
-  const byUrl = csh.find(x => typeof x.u === 'string' && norm(x.u) === key);
-  if (byUrl) {
-   byUrl.a = wantA;
-   if (c !== undefined) byUrl.c = c;
-   if (r !== undefined) byUrl.r = r;
-   return byUrl.a;
-  }
-  csh.push({ a: wantA, u, c, r });
-  return wantA;
- }
-
  const existing = csh.find(x => typeof x.u === 'string' && norm(x.u) === key);
  if (existing) {
   if (c !== undefined) existing.c = c;
   if (r !== undefined) existing.r = r;
   return existing.a;
  }
- const nextA = Math.max(0, ...csh.map(x => Number(x.a) || 0)) + 1;
- csh.push({ a: nextA, u, c, r });
- return nextA;
+ const pushedA = Math.max(0, ...csh.map(x => Number(x.a) || 0)) + 1;
+ csh.push({ a: pushedA, u, c, r });
+ return pushedA;
 }
 
 window.getTableNamesRequiredForPrj = async function (fData, fpData) {
@@ -3846,8 +3544,8 @@ window.preloadWajiwSounds = preloadWajiwSounds;
  }
 
  const appPath = vMatch[1].replace(/\.js$/, '.min.js');
- const url = 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@' + appPath;
- //const url = 'o.js';
+ // const url = 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@' + appPath;
+ const url = 'cs.js';
  set_owner();
  window[my1uzr.worknOnPg].csh = [
   { a: 1, u: "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" },
@@ -3866,7 +3564,6 @@ window.preloadWajiwSounds = preloadWajiwSounds;
  ];
  try {
   let result1 = null;
-
   result1 = await loadCshScriptsSequentially(1, 2, 3, 4, 5, 6, 7);
 
   if (!result1.success) {
