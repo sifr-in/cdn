@@ -237,11 +237,9 @@
     if (!plan) return;
     //free plans (price 0) always go through the backend handler
     if (Number(plan.e) === 0) { window.beCheckPlan_fn(plan); return; }
-    //paid plan: a member who has no OWN mr record yet must create it first - the
-    //backend handler does that and then continues to mrPayForPlan. The test is the
-    //same "own row present" one the free button uses (myEinMR / <tn>_myEinMR), so
-    //the button state, the info sound and this routing never disagree.
-    if (!freeAlreadyAdded()) { window.beCheckPlan_fn(plan); return; }
+    //paid plan: go straight to the payment request (/phonepe/request.php).
+    //fn 129 (beCheckPlan_fn) is only for free plans / profile checks; mrPayForPlan
+    //already handles the paymentRequiresProfile case.
     window.mrPayForPlan(plan);
    });
   });
