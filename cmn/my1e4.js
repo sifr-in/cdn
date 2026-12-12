@@ -1,4 +1,4 @@
-﻿if (typeof window.appcss === 'undefined' || window.appcss === null) { window.appcss = null; }
+if (typeof window.appcss === 'undefined' || window.appcss === null) { window.appcss = null; }
 if (typeof xtraj_payload === 'undefined' || xtraj_payload === null) { xtraj_payload = null; }
 if (typeof appData === 'undefined' || appData === null) { appData = {}; }
 if (typeof tblFailureCount === 'undefined' || tblFailureCount === null) { tblFailureCount = 1; }
@@ -543,31 +543,55 @@ function loadPromiseScript(url) {
   }
  });
 }
-async function loadCshScriptsSequentially(...scriptIds) {
+async function loadCshScriptsSequentially(...scriptRefs) {
  // Get the cache array
  const csheArray = window[my1uzr.worknOnPg]?.csh || [];
+ //Names follow the same alias rules as loadExe2Fn: basename, lowercased, .min.js == .js
+ const normalizeRef = function (value) {
+  const file = String(value).split(/[?#]/, 1)[0].replace(/\\/g, '/').split('/').pop();
+  return file.toLowerCase().replace(/\.min\.js$/, '.js');
+ };
+ const isNumericRef = function (value) {
+  return typeof value === 'number' || /^-?\d+$/.test(String(value).trim());
+ };
 
- // Honor dontLoad=1,2,3 passed via the my1e4.js script URL.
- // The arguments are treated as sequence positions (csh "a" IDs), and the
- // remaining ones are loaded in ascending sequence order.
- const skip = new Set(String(window.__dontLoad || '').split(',').map(function (s) { return Number(String(s).trim()); }).filter(function (n) { return !isNaN(n); }));
- const orderedIds = scriptIds
-  .map(function (id) { return Number(id); })
-  .filter(function (id) { return !skip.has(id); })
-  .sort(function (a, b) { return a - b; });
+ // Honor dontLoad=1,2,3 or dontLoad=name.js passed via the my1e4.js script URL
+ const skipTokens = String(window.__dontLoad || '').split(',').map(function (s) { return String(s).trim(); }).filter(Boolean);
+ const skipIds = new Set(skipTokens.filter(isNumericRef).map(Number));
+ const skipNames = new Set(skipTokens.filter(function (s) { return !isNumericRef(s); }).map(normalizeRef));
 
- // Filter scripts by the ordered "a" values
- const scriptsToLoad = csheArray.filter(function (script) { return orderedIds.includes(Number(script.a)); });
+ const refs = scriptRefs.filter(function (r) { return r !== null && r !== undefined && String(r).trim() !== ''; });
+ //purely numeric calls keep the old ascending "a" order; named calls load in argument order
+ const allNumeric = refs.length > 0 && refs.every(isNumericRef);
+ const orderedRefs = allNumeric ? refs.slice().sort(function (a, b) { return Number(a) - Number(b); }) : refs;
 
- if (orderedIds.length === 0) {
+ const activeRefs = [];
+ for (const ref of orderedRefs) {
+  const numeric = isNumericRef(ref);
+  if ((numeric ? skipIds : skipNames).has(numeric ? Number(ref) : normalizeRef(ref))) continue;
+  activeRefs.push(ref);
+ }
+
+ if (activeRefs.length === 0) {
   return { success: true, loadedCount: 0, totalScripts: 0 };
  }
 
+ //Resolve numbers by csh "a" and names by the csh entry's "u" basename
+ const scriptsToLoad = [];
+ for (const ref of activeRefs) {
+  const numeric = isNumericRef(ref);
+  const script = csheArray.find(function (s) {
+   return numeric ? Number(s.a) === Number(ref) : !!(s.u && normalizeRef(s.u) === normalizeRef(ref));
+  });
+  //unmatched refs (e.g. legacy -1) stay silently ignored, as before
+  if (script && scriptsToLoad.indexOf(script) < 0) scriptsToLoad.push(script);
+ }
+
  if (scriptsToLoad.length === 0) {
-  console.warn('No scripts found with the provided IDs:', scriptIds);
+  console.warn('No scripts found with the provided IDs/names:', scriptRefs);
   return {
    success: false,
-   error: 'No scripts found with provided IDs',
+   error: 'No scripts found with provided IDs/names',
    loadedCount: 0,
    totalScripts: 0
   };
@@ -661,15 +685,8 @@ async function loadExe2Fn(id_as_a, pFNarams = [], pSCRParams = []) {
     throw new Error(`Script URL (u) not found in configuration with id ${id_as_a}`);
    }
 
-   if (!config.c) {
-    throw new Error(`Functions to check (c) not found in configuration with id ${id_as_a}`);
-   }
-
-   if (!config.r) {
-    throw new Error(`Functions to run (r) not found in configuration with id ${id_as_a}`);
-   }
-
    const { u: scriptUrl, c: fnsToChk, r: fnsToRun } = config;
+   //c/r are optional: data-only rows have neither and just need their resource loaded
 
    // Validate pSCRParams for loader handling
    if (!Array.isArray(pSCRParams)) {
@@ -701,68 +718,38 @@ async function loadExe2Fn(id_as_a, pFNarams = [], pSCRParams = []) {
     throw new Error('loadPromiseScript function not found');
    }
 
-   // Split comma-separated function names and trim whitespace
-   const functionsToCheck = fnsToChk.split(',').map(fn => fn.trim());
-   const missingFunctions = [];
-
-   // Check if all functions exist
-   for (const fnName of functionsToCheck) {
-    if (typeof window[fnName] !== 'function') {
-     missingFunctions.push(fnName);
-    }
-   }
-
-   if (missingFunctions.length === 0) {
-    // All functions exist, execute fnsToRun if provided
-    if (fnsToRun && fnsToRun.trim() !== '') {
-     const functionsToRun = fnsToRun.split(',').map(fn => fn.trim());
-
-     // Execute functions sequentially and wait for each to complete
-     for (const fnName of functionsToRun) {
-      if (typeof window[fnName] === 'function') {
-       const result = window[fnName](...pFNarams);
-       // If function returns a Promise, wait for it
-       if (result instanceof Promise) {
-        await result;
-       }
-      } else {
-       console.warn(`Function "${fnName}" not found for execution.`);
-      }
+   //c/r are optional; an empty list means "nothing to check/run"
+   const functionsToCheck = fnsToChk ? String(fnsToChk).split(',').map(fn => fn.trim()).filter(Boolean) : [];
+   const functionsToRun = fnsToRun ? String(fnsToRun).split(',').map(fn => fn.trim()).filter(Boolean) : [];
+   const runFns = async function () {
+    for (const fnName of functionsToRun) {
+     if (typeof window[fnName] === 'function') {
+      const result = window[fnName](...pFNarams);
+      if (result instanceof Promise) await result;
+     } else {
+      console.warn(`Function "${fnName}" not found for execution.`);
      }
     }
-   } else {
-    // Some functions are missing, load the script
+   };
+
+   if (functionsToCheck.length === 0) {
+    //no c: fetch the resource (e.g. a .da data file) and, if r was given, run it
     await loadPromiseScript(scriptUrl);
+    await runFns();
+   } else {
+    const missingFunctions = functionsToCheck.filter(function (fnName) {
+     return typeof window[fnName] !== 'function';
+    });
+    if (missingFunctions.length) await loadPromiseScript(scriptUrl);
 
     // Check again after loading the script
-    const stillMissing = [];
-    for (const fnName of functionsToCheck) {
-     if (typeof window[fnName] !== 'function') {
-      stillMissing.push(fnName);
-     }
-    }
-
-    if (stillMissing.length === 0) {
-     // All functions now exist, execute fnsToRun if provided
-     if (fnsToRun && fnsToRun.trim() !== '') {
-      const functionsToRun = fnsToRun.split(',').map(fn => fn.trim());
-
-      // Execute functions sequentially and wait for each to complete
-      for (const fnName of functionsToRun) {
-       if (typeof window[fnName] === 'function') {
-        const result = window[fnName](...pFNarams);
-        // If function returns a Promise, wait for it
-        if (result instanceof Promise) {
-         await result;
-        }
-       } else {
-        console.warn(`Function "${fnName}" not found for execution.`);
-       }
-      }
-     }
-    } else {
+    const stillMissing = functionsToCheck.filter(function (fnName) {
+     return typeof window[fnName] !== 'function';
+    });
+    if (stillMissing.length) {
      throw new Error(`Functions "${stillMissing.join(', ')}" not found after loading script.`);
     }
+    await runFns();
    }
   } catch (e) {
    console.error('loadExe2Fn params:', { id_as_a, pFNarams, pSCRParams });
@@ -1317,7 +1304,41 @@ function getCacheId(fileName) {
  return null;
 }
 async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId = null, timeout = 20000, shoLoginByOas2orByPas1 = 0, loaderSho1Hide0 = 1) {
+ let xhr = null;
+ let isAborted = false;
+ let dynamicLoaderId = null;
+ const wait = ms => new Promise(r => setTimeout(r, ms));
+ const showLoader = () => {
+  if (loaderSho1Hide0 != 1) return;
+  if (loaderId === null) {
+   dynamicLoaderId = 'loader-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+   const loaderHtml = `
+<div id="${dynamicLoaderId}" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: rgba(43,22,14,0.5); backdrop-filter: blur(4px); z-index: 2147483647;">
+<div class="spinner-border text-light" role="status">
+<span class="visually-hidden">Loading...</span>
+</div>
+</div>
+`;
+   document.body.insertAdjacentHTML('beforeend', loaderHtml);
+  } else if (loaderId) {
+   const el = document.getElementById(loaderId);
+   if (el) el.style.display = "flex";
+  }
+ };
+ const cleanupLoader = () => {
+  if (loaderSho1Hide0 != 1) return;
+  if (dynamicLoaderId) {
+   const loaderElement = document.getElementById(dynamicLoaderId);
+   if (loaderElement) loaderElement.remove();
+   dynamicLoaderId = null;
+  } else if (loaderId) {
+   const el = document.getElementById(loaderId);
+   if (el) el.style.display = "none";
+  }
+ };
  try {
+  showLoader();
+  await wait(1000);
   let jsonPayloadCheck = null;
   try {
    if (typeof jsonPayload === "string") {
@@ -1328,6 +1349,7 @@ async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId =
    delete jsonPayloadCheck?.mk;
   } catch (e) { jsonPayloadCheck = null; }
   if (!jsonPayloadCheck || !jsonPayloadCheck.ul || !jsonPayloadCheck.gt) {
+   cleanupLoader();
    return Promise.reject(new Error("Payload and .ul & .gt are required for fnj4"));
   }
   if (jsonPayloadCheck) jsonPayload = jsonPayloadCheck;
@@ -1363,11 +1385,13 @@ async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId =
 
   // Check internet connection first
   if (!navigator.onLine) {
+   cleanupLoader();
    return Promise.reject(new Error("Connect to network"));
   }
   // Optional: More robust check
   const isConnected = await checkInternetConnection();
   if (!isConnected) {
+   cleanupLoader();
    return Promise.reject(new Error("No stable internet connection"));
   }
   // if (typeof publicFunctions === "string" && publicFunctions && !publicFunctions.includes(`,${jsonPayload.fn},`)) {
@@ -1376,6 +1400,7 @@ async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId =
   if (loginRequired_0_1 == 1) {
    const t343mp = await chkIfLoggedIn();
    if (t343mp.su == 2) {
+    cleanupLoader();
     return Promise.reject(new Error("first accept login"));
    } else if (t343mp.su == 0) {
     xtraj_payload = { ...jsonPayload };
@@ -1401,52 +1426,29 @@ async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId =
        });
      }
      window.suppressModals = true;
+     cleanupLoader();
      return;
     } else {
+     cleanupLoader();
      return Promise.reject(new Error(JSON.stringify(t343mp)));
     }
    }
   }
-  let xhr = null;
-  let isAborted = false;
-  let dynamicLoaderId = null;
-
   const executeRequest = () => {
    return new Promise((resolve, reject) => {
-    // Create loader if loaderId is null AND loaderSho1Hide0 is 1
-    if (loaderSho1Hide0 == 1) {
-     if (loaderId === null) {
-      dynamicLoaderId = 'loader-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
-      const loaderHtml = `
-<div id="${dynamicLoaderId}" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: rgba(43,22,14,0.5); backdrop-filter: blur(4px); z-index: 2147483647;">
-<div class="spinner-border text-light" role="status">
-<span class="visually-hidden">Loading...</span>
-</div>
-</div>
-`;
-      document.body.insertAdjacentHTML('beforeend', loaderHtml);
-     } else if (loaderId) {
-      document.getElementById(loaderId).style.display = "flex";
-     }
-    }
-
     xhr = new XMLHttpRequest();
     xhr.open('POST', url, async_1 == 1);
     xhr.setRequestHeader('Content-Type', 'application/json');
     xhr.timeout = timeout;
 
-    xhr.onload = function () {
+    xhr.onload = async function () {
      if (isAborted) return;
-     cleanupLoader();
-
+     let parsed = null;
+     let failure = null;
      try {
       if (xhr.status >= 200 && xhr.status < 300) {
-       const response = JSON.parse(xhr.responseText);
-       if (response) {
-        resolve(response);
-       } else {
-        reject(new Error(response.ms || "API call was not successful"));
-       }
+       parsed = JSON.parse(xhr.responseText);
+       if (!parsed) failure = new Error("API call was not successful");
       } else {
        let errorMsg = `HTTP error ${xhr.status}`;
        try {
@@ -1457,11 +1459,15 @@ async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId =
        } catch (e) {
         errorMsg += `: ${xhr.statusText}`;
        }
-       reject(new Error(errorMsg));
+       failure = new Error(errorMsg);
       }
      } catch (e) {
-      reject(new Error(`Failed to parse response: ${e.message}`));
+      failure = new Error(`Failed to parse response: ${e.message}`);
      }
+     //all post-response processing is done, then keep the loader for a second
+     await wait(1000);
+     cleanupLoader();
+     if (failure) reject(failure); else resolve(parsed);
     };
 
     xhr.onerror = function () {
@@ -1490,21 +1496,6 @@ async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId =
    });
   };
 
-  // Helper function to cleanup loader
-  const cleanupLoader = () => {
-   if (loaderSho1Hide0 == 1) {
-    if (dynamicLoaderId) {
-     const loaderElement = document.getElementById(dynamicLoaderId);
-     if (loaderElement) {
-      loaderElement.remove();
-     }
-     dynamicLoaderId = null;
-    } else if (loaderId) {
-     document.getElementById(loaderId).style.display = "none";
-    }
-   }
-  };
-
   const cancel = () => {
    isAborted = true;
    if (xhr) {
@@ -1517,6 +1508,7 @@ async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId =
   requestPromise.cancel = cancel;
   return requestPromise;
  } catch (error) {
+  cleanupLoader();
   return Promise.reject(error);
  }
 }
@@ -2746,7 +2738,7 @@ function isModalElement(element) {
  return hasModalClass || hasModalStyle || hasModalContent || isOverlay || hasHighZIndex;
 }
 
-function create_modal_dynamically(modalId = 'dynamicModal') {
+function create_modal_dynamically(modalId = 'dynamicModal', opts = {}) {
  // Remove existing modal if present
  const existingModal = document.getElementById(modalId);
  if (existingModal) {
@@ -2756,7 +2748,7 @@ function create_modal_dynamically(modalId = 'dynamicModal') {
 
  // Create modal element
  const modal = document.createElement('div');
- modal.className = 'modal fade';
+ modal.className = 'modal fade' + (opts.modalClass ? ' ' + String(opts.modalClass) : '');
  modal.id = modalId;
  modal.setAttribute('tabindex', '-1');
  modal.setAttribute('aria-labelledby', `${modalId}Label`);
@@ -2768,13 +2760,20 @@ function create_modal_dynamically(modalId = 'dynamicModal') {
  const modalContentId = `${modalId}_modal_content`;
 
  // âœ… FIX: Add modal-body wrapper inside modal-content for proper scrolling
+ //optional structure: callers can supply header/body/footer or full content,
+ //otherwise the original body-only structure is preserved
+ const dialogClass = opts.dialogClass || 'modal-dialog modal-dialog-scrollable';
+ const bodyId = `${modalContentId}_body`;
+ const bodyStyle = opts.inlineBodyStyle === false ? '' : ' style="max-height: 95vh; overflow-y: auto;"';
+ const innerHtml = opts.contentHtml
+  ? opts.contentHtml
+  : (opts.headerHtml || '') +
+    `<div class="modal-body" id="${bodyId}"${bodyStyle}>${opts.bodyHtml || ''}</div>` +
+    (opts.footerHtml || '');
  modal.innerHTML = `
-<div class="modal-dialog modal-dialog-scrollable">
+<div class="${dialogClass}">
 <div class="modal-content" id="${modalContentId}">
-<!-- Modal body wrapper for scrolling -->
-<div class="modal-body" id="${modalContentId}_body" style="max-height: 95vh; overflow-y: auto;">
-<!-- Dynamic content will be inserted here -->
-</div>
+${innerHtml}
 </div>
 </div>
 `;
@@ -2787,7 +2786,8 @@ function create_modal_dynamically(modalId = 'dynamicModal') {
  modalContent.style.border = `3px solid ${randomColor}`;
 
  // Get the modal body element
- const modalBody = document.getElementById(`${modalContentId}_body`);
+ const modalBody = document.getElementById(`${modalContentId}_body`) ||
+  modalContent.querySelector('.modal-body') || modalContent;
 
  // Initialize Bootstrap modal
  const modalInstance = new bootstrap.Modal(modal, {
@@ -2830,11 +2830,26 @@ function create_modal_dynamically(modalId = 'dynamicModal') {
 
  // Return both content element and modal instance
  return {
-  contentElement: modalBody, // âœ… FIX: Return modal body instead of modal-content
+  contentElement: modalBody,
+  contentHost: modalContent,
+  dialogElement: modal.querySelector('.modal-dialog'),
   modalInstance: modalInstance,
   modalElement: modal
  };
 }
+
+//write full header/body/footer markup into .modal-content and keep
+//contentElement pointing at the resulting .modal-body
+function set_dynamic_modal_content(modalResult, html) {
+ if (!modalResult) return null;
+ var host = modalResult.contentHost ||
+  (modalResult.modalElement && modalResult.modalElement.querySelector('.modal-content'));
+ if (!host) return null;
+ host.innerHTML = html;
+ modalResult.contentElement = host.querySelector('.modal-body') || host;
+ return modalResult.contentElement;
+}
+window.set_dynamic_modal_content = set_dynamic_modal_content;
 
 function getRandomColor() {
  const colors = [
@@ -3553,9 +3568,13 @@ window.preloadWajiwSounds = preloadWajiwSounds;
   return;
  }
 
- const appPath = vMatch[1].replace(/\.js$/, '.min.js');
- // const url = 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@' + appPath;
- const url = vMatch[1] === 'cs.js' ? 'cs.js' : 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@' + appPath;
+ let url;
+ const v = vMatch[1];
+ if (v.indexOf('/') !== -1) {
+  url = 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@' + v;
+ } else {
+  url = v;
+ }
  set_owner();
  window[my1uzr.worknOnPg].csh = [
   { a: 1, u: "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" },
