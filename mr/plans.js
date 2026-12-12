@@ -2,6 +2,8 @@
  "use strict";
 
  var MODAL_ID = "mrPlansModal";
+ var checkingLogin = false;
+ var paymentStartCount = 0;
 
  function P() {
   try { return window[window.my1uzr.worknOnPg] || {}; } catch (e) { return {}; }
@@ -237,9 +239,8 @@
     if (!plan) return;
     //free plans (price 0) always go through the backend handler
     if (Number(plan.e) === 0) { window.beCheckPlan_fn(plan); return; }
-    //paid plan: go straight to the payment request (/phonepe/request.php).
-    //fn 129 (beCheckPlan_fn) is only for free plans / profile checks; mrPayForPlan
-    //already handles the paymentRequiresProfile case.
+    //paid plan: mrPayForPlan decides between direct request.php and the
+    //fn-70 login/data fetch for guests
     window.mrPayForPlan(plan);
    });
   });
@@ -262,7 +263,7 @@
     eo: (window.appOwner && window.appOwner.eo) || "",
     ec: (window.appOwner && window.appOwner.ec) || "",
    });
-   var resp = await fetch("/phonepe/request.php", {
+   var resp = await fetch("phonepe/request.php", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -411,6 +412,35 @@
  }
  window.beCheckPlan_fn = beCheckPlan_fn;
 
+ //guest flow: fn 70 is the "login extra" that returns the member's records.
+ //Free/unlock actions use fn2unlockProfile instead (beCheckPlan_fn).
+ async function checkLoginAndPay(plan) {
+  checkingLogin = true;
+  try {
+   if (typeof clearPayload0 === "function") clearPayload0();
+   payload0.fn = 70;
+   payload0.cd = 2;
+   payload0.pid = (plan && plan.a != null) ? plan.a : 0;
+   payload0.ul = "3/0d.php";
+   payload0.gt = 3;
+   var resp = await fnj4(null, payload0, 1, 1, null, 20000, 2, 1);
+   if (!resp || resp.su != 1) {
+    window.showelsemodal((resp && (resp.ms || resp.m)) || "Login could not be verified. Please try again.");
+    return;
+   }
+   //hndlRspo70 stores the returned records and may continue into mrPayForPlan.
+   //Count starts so we don't fire request.php twice.
+   var before = paymentStartCount;
+   if (typeof window.hndlRspo70 === "function") await window.hndlRspo70(resp);
+   if (paymentStartCount === before) window.mrPayForPlan(plan);
+  } catch (err) {
+   window.showelsemodal((err && err.message) || err);
+  } finally {
+   checkingLogin = false;
+  }
+ }
+ window.checkLoginAndPay = checkLoginAndPay;
+
  window.mrPayForPlan = async function (plan) {
   if (!plan) return;
 
@@ -421,9 +451,9 @@
    return;
   }
 
-  //order id = <mr.a>_<Date.now()>. When the member has no own profile row yet:
-  //  paymentRequiresProfile = 1 -> ask them to log in/register and stop
-  //  paymentRequiresProfile = 0 -> continue with an empty id part ("_<time>")
+  //logged out: fetch the member's records via fn 70, then continue to request.php
+  if (!isLoggedIn() && !checkingLogin) { await checkLoginAndPay(plan); return; }
+
   var me = (typeof window.myEinMR !== "undefined" && window.myEinMR) || {};
   var mrA = (me && me.a != null && me.a !== "") ? String(me.a) : "0";
   var needsProfile = Number((window[my1uzr.worknOnPg]?.clientConfigByAdm?.cust_da_const || cfg().cust_da_const || {}).paymentRequiresProfile) === 1;
@@ -433,8 +463,8 @@
    else { toast(ask, "info"); }
    return;
   }
-  //beCheckPlan_fn();
   var orderId = mrA + "_" + Date.now();
+  paymentStartCount++;
   startPhonePePayment({ paymentPhonePayGT: Number(plan.e) || 0, grandTotal: Number(plan.e) || 0, plan: plan }, orderId);
  };
 
