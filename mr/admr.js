@@ -236,175 +236,7 @@
  function dash(v) { var s = (v == null) ? "" : String(v).trim(); return s ? s : "-"; }
 
  // ---------------------------------------------------------------
- // CSS
- // ---------------------------------------------------------------
- function ensureCss() {
-  if (cssAdded_) { return; }
-  cssAdded_ = 1;
-  var st = document.createElement("style");
-  st.id = PAGE_ID + "_css";
-  st.textContent =
-   "#" + PAGE_ID + "{--adm-ember:#8B1E3F;--adm-ember-d:#6E1733;--adm-gold:#c9a45c;--adm-gold-d:#b08d45;--adm-ink:#33302a;--adm-mut:#8a8176;--adm-line:#d8caac;--adm-cream:#faf4e6;position:fixed;inset:0;z-index:3000;background:var(--adm-cream);color:var(--adm-ink);font-family:'Segoe UI',system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;}" +
-   "#" + PAGE_ID + " *,#" + PAGE_ID + " *::before,#" + PAGE_ID + " *::after{box-sizing:border-box;}" +
-   ".adm-page{display:flex;flex-direction:column;height:100%;}" +
-   ".adm-head{display:flex;align-items:center;gap:12px;padding:12px 18px;background:linear-gradient(135deg,#8B1E3F,#6E1733);color:#fff;box-shadow:0 3px 14px rgba(110,23,51,.35);z-index:2;}" +
-   ".adm-head-title{flex:1 1 auto;min-width:0;}" +
-   ".adm-head-title h1{margin:0;font-size:21px;line-height:1.2;letter-spacing:.3px;}" +
-   ".adm-head-title .adm-kicker{display:block;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#f3dfae;}" +
-   ".adm-icon{width:38px;height:38px;border:none;border-radius:50%;background:#fff;color:#8B1E3F;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:transform .15s ease,box-shadow .15s ease;}" +
-   ".adm-icon:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.25);}" +
-   ".adm-body{flex:1 1 auto;overflow:auto;overscroll-behavior:contain;padding:16px 18px 60px;}" +
-   //admin owns its own scroll lock as a class: never write body.style.overflow, which
-   //Bootstrap's modal (the menu that opens this page) also manages and resets async
-   "body.mr-admin-locked{overflow:hidden;}" +
-   ".adm-panel{display:block;animation:admIn .2s ease;}" +
-   ".adm-panel-off{display:none;}" +
-   "@keyframes admIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}" +
-   //search + status + Re-Up + Profl sit on ONE row from tablet up; only phones wrap
-   //(the search takes the first line, the select + buttons the second).
-   ".adm-toolbar{display:flex;flex-wrap:nowrap;gap:10px;align-items:center;margin-bottom:12px;}" +
-   ".adm-search{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--adm-line);border-radius:40px;padding:0 14px;height:42px;}" +
-   ".adm-search i{color:var(--adm-mut);}" +
-   ".adm-search input{flex:1 1 auto;min-width:0;border:none;border-bottom:1px solid #d3c39f;outline:none;background:transparent;font-size:14px;color:var(--adm-ink);}" +
-   ".adm-toolbar-rt{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;flex:0 0 auto;}" +
-   ".adm-toolbar-rt .adm-btn{flex:0 0 auto;white-space:nowrap;}" +
-   ".adm-btn{border:none;border-radius:40px;padding:10px 18px;font-size:13.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:transform .15s ease,box-shadow .15s ease;}" +
-   ".adm-btn:hover{transform:translateY(-1px);}" +
-   ".adm-btn-gold{background:linear-gradient(135deg,#c9a45c,#b08d45);color:#3a2c10;box-shadow:0 3px 10px rgba(176,141,69,.35);}" +
-   ".adm-btn-ghost{background:#fff;color:#8B1E3F;border:1px solid var(--adm-line);}" +
-   ".adm-btn-danger{background:linear-gradient(135deg,#c0392b,#92261a);color:#fff;box-shadow:0 3px 10px rgba(146,38,26,.3);}" +
-   ".adm-sel{flex:0 1 160px;width:auto;min-width:0;max-width:38%;height:42px;border:1.4px solid var(--adm-line);border-radius:40px;padding:0 12px;background:#fff;color:var(--adm-ink);font-size:13.5px;outline:none;cursor:pointer;text-overflow:ellipsis;}" +
-   ".adm-state{text-align:center;padding:46px 16px;color:var(--adm-mut);}" +
-   ".adm-state .adm-spin{display:inline-block;width:34px;height:34px;border:3px solid var(--adm-line);border-top-color:var(--adm-ember);border-radius:50%;animation:admSpin .7s linear infinite;}" +
-   "@keyframes admSpin{to{transform:rotate(360deg)}}" +
-   ".adm-state .adm-ico{font-size:30px;color:var(--adm-gold);margin-bottom:8px;}" +
-   ".adm-table-wrap{overflow-x:auto;background:#fff;border:1px solid var(--adm-line);border-radius:14px;box-shadow:0 2px 10px rgba(110,23,51,.05);}" +
-   ".adm-table{width:100%;border-collapse:collapse;min-width:760px;}" +
-   ".adm-table thead th{position:sticky;top:0;background:#8B1E3F;color:#fff;font-size:12px;text-transform:uppercase;letter-spacing:.5px;padding:10px 10px;text-align:left;white-space:nowrap;}" +
-   ".adm-table tbody td{padding:9px 10px;border-top:1px solid #f0e9d8;font-size:13.5px;vertical-align:middle;}" +
-   ".adm-table tbody tr:nth-child(even){background:#fdfaf2;}" +
-   ".adm-table tbody tr:hover{background:#f7f0e0;}" +
-   ".adm-tb-img img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid var(--adm-gold);}" +
-   ".adm-av{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#8B1E3F,#b08d45);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;}" +
-   ".adm-tb-id{color:var(--adm-mut);font-size:12.5px;}" +
-   ".adm-tb-name{font-weight:600;color:var(--adm-ink);}" +
-   ".adm-tb-sub{font-size:12.5px;color:var(--adm-mut);font-weight:400;}" +
-   ".adm-chip{display:inline-block;padding:3px 10px;border-radius:30px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid transparent;background:#efe9dc;color:#57503f;}" +
-   ".adm-chip-s0{background:#efe9dc;color:#57503f;border-color:#d8cfba;}" +
-   ".adm-chip-s1{background:#f5e9c8;color:#6d5614;border-color:#e2cc90;}" +
-   ".adm-chip-s2{background:#fde6d3;color:#8a4a12;border-color:#f0c7a3;}" +
-   ".adm-chip-s-1{background:#f6d9d4;color:#92261a;border-color:#e6b3aa;}" +
-   ".adm-chip-s-2,.adm-chip-s-3{background:#f3c9c3;color:#7a1c12;border-color:#d9a49b;}" +
-   ".adm-chip-noprof{background:#efe9dc;color:#57503f;border-color:#d8cfba;}" +
-   //red "block this profile" checkbox inside the reject confirmation dialog
-   ".adm-block{display:flex;align-items:flex-start;gap:9px;margin:2px 0 12px;padding:10px 12px;border:1px solid #e6b3aa;border-radius:10px;background:#fdf1ef;color:#92261a;font-size:13px;font-weight:600;line-height:1.35;cursor:pointer;}" +
-   ".adm-block input{width:16px;height:16px;margin:1px 0 0;accent-color:#92261a;flex:0 0 auto;cursor:pointer;}" +
-   ".adm-block span{flex:1 1 auto;}" +
-   ".adm-tb-act{white-space:nowrap;text-align:right;}" +
-   ".adm-tb-act button{width:32px;height:32px;border:none;border-radius:50%;margin-left:6px;cursor:pointer;font-size:13px;background:#efe9dc;color:#6f5640;transition:transform .12s ease;}" +
-   ".adm-tb-act button:hover{transform:translateY(-1px);}" +
-   ".adm-tb-act .adm-act-edit{background:#f5e9c8;color:#8B1E3F;}" +
-   ".adm-tb-act .adm-act-del{background:#f6d9d4;color:#99261b;}" +
-   ".adm-plans{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;}" +
-   ".adm-plan{background:#fff;border:1px solid var(--adm-line);border-top:3px solid var(--adm-ember);border-radius:14px;padding:16px;box-shadow:0 3px 12px rgba(110,23,51,.07);display:flex;flex-direction:column;}" +
-   ".adm-plan-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:2px;}" +
-   ".adm-plan-name{font-size:16px;font-weight:700;color:var(--adm-ember);text-transform:uppercase;}" +
-   ".adm-plan-id{font-size:11.5px;color:var(--adm-mut);background:#f5f0e2;border-radius:8px;padding:2px 7px;}" +
-   ".adm-plan-price{margin:8px 0;font-size:26px;font-weight:800;color:var(--adm-ink);}" +
-   ".adm-plan-price small{font-size:12px;font-weight:400;color:var(--adm-mut);}" +
-   ".adm-plan-feats{list-style:none;margin:0 0 12px;padding:0;flex:1 1 auto;}" +
-   ".adm-plan-feats li{display:flex;align-items:center;gap:9px;padding:4px 0;font-size:13px;color:#5a5347;}" +
-   ".adm-plan-feats i{color:var(--adm-gold-d);width:16px;text-align:center;}" +
-   ".adm-plan-edit{margin-top:6px;justify-content:center;}" +
-   ".adm-plan-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;}" +
-   ".adm-plan-hint{font-size:13px;color:var(--adm-mut);}" +
-   ".adm-ovl{position:fixed;inset:0;z-index:3100;background:rgba(50,30,20,.45);display:flex;align-items:center;justify-content:center;padding:18px;}" +
-   ".adm-dlg{width:min(430px,96vw);max-height:86vh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.35);}" +
-   ".adm-dlg-top{display:flex;align-items:center;gap:10px;padding:14px 16px;background:#8B1E3F;color:#fff;border-radius:18px 18px 0 0;}" +
-   ".adm-dlg-top i{font-size:15px;color:#f3dfae;}" +
-   ".adm-dlg-title{font-size:16px;font-weight:700;color:var(--adm-ember);padding:16px 16px 0;}" +
-   ".adm-dlg-sub{font-size:13px;color:var(--adm-mut);margin:6px 0 12px;}" +
-   ".adm-dlg-body{padding:6px 16px 4px;}" +
-   ".adm-field{margin-bottom:11px;}" +
-   ".adm-field label{display:block;font-size:12px;color:var(--adm-mut);margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px;}" +
-   ".adm-input{width:100%;border:1px solid var(--adm-line);border-radius:10px;padding:9px 12px;font-size:14px;color:var(--adm-ink);outline:none;background:#fff;}" +
-   ".adm-input:focus{border-color:var(--adm-gold);box-shadow:0 0 0 3px rgba(201,164,92,.18);}" +
-   ".adm-ta{resize:vertical;min-height:70px;font-family:inherit;}" +
-   ".adm-dlg-err{display:none;background:#f6d9d4;color:#92261a;border-radius:10px;padding:9px 12px;font-size:13px;margin:4px 16px 0;}" +
-   ".adm-dlg-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 16px 16px;}" +
-   ".adm-dlg{position:relative;}" +
-   ".adm-dlg-sm{width:min(300px,92vw);}" +
-   ".adm-dlg-x{position:absolute;top:6px;right:8px;border:none;background:transparent;color:var(--adm-mut);font-size:20px;line-height:1;cursor:pointer;padding:2px 7px;border-radius:8px;}" +
-   ".adm-dlg-x:hover{color:var(--adm-ember);background:#f5f0e2;}" +
-   ".adm-dlg-sm .adm-dlg-body{padding:20px 14px 4px;}" +
-   ".adm-dlg-sm .adm-dlg-foot{padding:8px 14px 12px;}" +
-   ".adm-radios{display:flex;flex-direction:column;gap:6px;}" +
-   ".adm-radio{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--adm-ink);padding:7px 10px;border:1px solid var(--adm-gold);border-radius:8px;background:#fff;cursor:pointer;}" +
-   ".adm-radio:hover{background:var(--adm-cream);}" +
-   ".adm-radio input{accent-color:var(--adm-ember);margin:0;}" +
-   ".adm-radio:has(input:checked){border-color:var(--adm-ember);background:var(--adm-cream);box-shadow:0 0 0 2px rgba(201,164,92,.25);}" +
-   ".adm-tb-status{cursor:pointer;}" +
-   ".adm-tb-status:hover .adm-chip{filter:brightness(.96);}" +
-   ".adm-toolbar-main{display:flex;flex-wrap:nowrap;gap:10px;align-items:center;flex:1 1 auto;min-width:0;}" +
-   ".adm-reup-on .adm-toolbar-main{display:none;}" +
-   ".adm-tb-back{display:none;flex:1 1 auto;gap:12px;align-items:center;flex-wrap:wrap;}" +
-   ".adm-reup-on .adm-tb-back{display:flex;}" +
-   //phones: search takes its own full-width line, then the status select + the two
-   //buttons share the next line (select grows; Re-Up/Profl keep their icons and size)
-   "@media(max-width:640px){" +
-   ".adm-toolbar-main{flex-wrap:wrap;gap:8px;}" +
-   ".adm-search{flex:1 1 100%;padding:0 10px;}" +
-   ".adm-toolbar-rt{flex:1 1 100%;min-width:0;gap:6px;}" +
-   ".adm-sel{flex:1 1 auto;max-width:none;padding:0 10px;font-size:13px;}" +
-   "}" +
-   ".adm-reup-title{font-size:15.5px;font-weight:700;color:#fff;}" +
-   ".adm-reup-hint{font-size:12.5px;color:var(--adm-mut);margin:0 0 10px;}" +
-   ".adm-reup{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;}" +
-   ".adm-ru{background:#fff;border:1px solid var(--adm-line);border-top:3px solid var(--adm-ember);border-radius:14px;padding:14px;box-shadow:0 3px 12px rgba(110,23,51,.07);display:flex;flex-direction:column;gap:10px;}" +
-   ".adm-ru-top{display:flex;align-items:center;gap:10px;}" +
-   ".adm-ru-top img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid var(--adm-gold);flex:0 0 auto;}" +
-   ".adm-ru-id{min-width:0;flex:1 1 auto;}" +
-   ".adm-ru-when{font-size:12px;color:var(--adm-mut);white-space:nowrap;}" +
-   ".adm-ru-sec{font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--adm-mut);}" +
-   ".adm-ru-hero{width:100%;height:150px;border-radius:10px;object-fit:cover;border:1px solid var(--adm-line);background:#f5f0e2;display:block;margin-top:3px;}" +
-   ".adm-ru-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;margin-top:3px;}" +
-   ".adm-ru-gal img{width:100%;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--adm-line);}" +
-   ".adm-ru-empty{font-size:12.5px;color:var(--adm-mut);}" +
-   ".adm-ru-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;flex-wrap:nowrap;}" +
-   ".adm-ru-foot>.adm-chip{flex:0 0 auto;}" +
-   ".adm-ru-foot>.adm-btn{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;padding:8px 12px;font-size:12.5px;}" +
-   "@media(max-width:560px){.adm-head-title h1{font-size:18px;}.adm-reup-title{font-size:14px;}.adm-ru-foot{gap:6px;}.adm-ru-foot>.adm-chip{font-size:11px;padding:2px 7px;}.adm-ru-foot>.adm-btn{flex:1 1 0;justify-content:center;padding:7px 8px;font-size:11.5px;gap:5px;}}" +
-   "@media(max-width:380px){.adm-ru-foot{gap:5px;}.adm-ru-foot>.adm-chip{font-size:10.5px;padding:2px 6px;}.adm-ru-foot>.adm-btn{padding:7px 5px;font-size:11px;gap:4px;}.adm-ru-foot>.adm-btn i{display:none;}}" +
-   ".adm-cardsview{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:20px;padding:7px 13px;font-size:12.5px;cursor:pointer;user-select:none;white-space:nowrap;}" +
-   ".adm-cardsview input{width:15px;height:15px;accent-color:var(--adm-gold);cursor:pointer;margin:0;}" +
-   
-   /* Card view CSS */
-   ".adm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;}" +
-   ".adm-pc{background:#fff;border:1px solid var(--adm-line);border-top:3px solid var(--adm-ember);border-radius:14px;padding:16px;box-shadow:0 3px 12px rgba(110,23,51,.07);display:flex;gap:14px;align-items:flex-start;}" +
-   ".adm-pc-img{flex:0 0 auto;}" +
-   ".adm-pc-img img{width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid var(--adm-gold);display:block;}" +
-   ".adm-pc-img .adm-av{width:60px;height:60px;font-size:22px;}" +
-   ".adm-pc-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;}" +
-   ".adm-pc-idrow{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:2px;}" +
-   ".adm-pc-idrow .id{color:var(--adm-mut);font-size:12.5px;}" +
-   ".adm-pc-idrow .uid{color:var(--adm-mut);font-size:12.5px;}" +
-   ".adm-pc-name{font-weight:700;font-size:15px;color:var(--adm-ink);margin-bottom:2px;}" +
-   ".adm-pc-counts{font-size:13px;font-weight:600;color:var(--adm-ink);}" +
-   ".adm-pc-counts span{font-weight:400;color:var(--adm-mut);}" +
-   ".adm-pc-mob{font-size:13px;color:var(--adm-ink);margin-top:2px;}" +
-   ".adm-pc-statusrow{display:flex;align-items:center;gap:10px;margin-top:4px;}" +
-   ".adm-pc-date{font-size:12px;color:var(--adm-mut);}" +
-   ".adm-pc-acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;}" +
-   ".adm-pc-acts button{border:none;cursor:pointer;border-radius:6px;padding:5px 10px;font-size:12px;display:inline-flex;align-items:center;gap:4px;background:#f5f0e2;color:var(--adm-ink);}" +
-   ".adm-pc-acts .adm-act-view{background:#eef4ee;color:#2e7d32;}" +
-   ".adm-pc-acts .adm-act-edit{background:#fdf3e2;color:#9a6b12;}" +
-   ".adm-pc-acts .adm-act-del{background:#fbe9e7;color:#b3261e;}" +
-   ".adm-pc-acts button:hover{filter:brightness(.95);}";
-  var head = document.head || document.documentElement;
-  head.appendChild(st);
- }
-
- function admClear() {
+ {
   try { ["x1", "x2", "x3", "la", "vw", "drml", "cd"].forEach(function (k) { delete payload0[k]; }); } catch (eC) { }
  }
 
@@ -455,7 +287,7 @@
    payload0.gt = 2;
    payload0.la = await maxDate([{ tb: "c" }, { tb: "mr" }, { tb: "mq" }, { tb: "ma" }, { tb: "mu" }]);
    var r = await fnj4(null, payload0, 1, 1, null, 20000, 1, 1);
-   //var r = await fnj3("https://my1.in/2/e.php", payload0, 1, true, null, 20000, 0, 1, 1, 1);
+   //var r = await fnj4("https://my1.in/2/e.php", payload0, 1, true, null, 20000, 0, 1, 1, 1);
    admClear();
    if (r && r.su == 1) {
     try {
@@ -501,7 +333,7 @@
    payload0.gt = 2;
    payload0.la = await maxDate([{ tb: "mp" }]);
    var r = await fnj4(null, payload0, 1, 1, null, 20000, 1, 1);
-   //var r = await fnj3("https://my1.in/2/g.php", payload0, 1, true, null, 20000, 0, 1, 1, 1);
+   //var r = await fnj4("https://my1.in/2/g.php", payload0, 1, true, null, 20000, 0, 1, 1, 1);
    admClear();
    if (r && r.su == 1) {
     try {
@@ -720,7 +552,6 @@
    return;
   }
   open_ = 1;
-  ensureCss();
   loadCardsPref();
   savedScrollY_ = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
   document.body.classList.add("mr-admin-locked");
@@ -746,7 +577,7 @@
    "<div class='adm-body'>" +
    "<section class='adm-panel' id='admPanelProfiles'>" +
    "<div class='adm-toolbar'>" +
-   "<div class='adm-tb-back'><button type='button' class='adm-btn adm-btn-ghost' data-act='reupback'><i class='fa-solid fa-arrow-left'></i> Back to profiles</button><select id='admReUpStatus' class='adm-sel' aria-label='Re-Up status'><option value=''>All</option><option value='0' selected>Pending</option><option value='1'>Accepted</option><option value='-1'>Rejected</option><option value='-3'>Blocked</option></select></div>" +
+   "<div class='adm-tb-back'><button type='button' class='adm-btn adm-btn-ghost' data-act='reupback' aria-label='Back to profiles' title='Back to profiles'><i class='fa-solid fa-arrow-left'></i></button><select id='admReUpStatus' class='adm-sel' aria-label='Re-Up status'><option value=''>All</option><option value='0' selected>Pending</option><option value='1'>Accepted</option><option value='-1'>Rejected</option><option value='-3'>Blocked</option></select></div>" +
    "<div class='adm-toolbar-main' id='admToolbarMain'>" +
    "<div class='adm-search'><i class='fa-solid fa-magnifying-glass'></i><input type='search' id='admSearch' placeholder='Search name, father, mobile or ID...'></div>" +
    "<div class='adm-toolbar-rt'>" +
@@ -944,7 +775,7 @@
    if (ov) { ov.style.zIndex = "3200"; }
   }
   try {
-   loadExe2Fn(14, [id, { admin: true }], [1]);
+   loadExe2Fn("regis.js", [id, { admin: true }], [1]);
    setTimeout(bump, 400);
    return;
   } catch (eL) { }
@@ -1001,7 +832,7 @@
    payload0.ul = "2/h.php";
    payload0.gt = 2;
    var r = await fnj4(null, payload0, 1, 1, null, 20000, 1, 1);
-   //var r = await fnj3("https://my1.in/2/h.php", payload0, 1, true, null, 20000, 0, 1, 1, 1);
+   //var r = await fnj4("https://my1.in/2/h.php", payload0, 1, true, null, 20000, 0, 1, 1, 1);
    admClear();
    if (r && (r.su == 1 || (r.cd != null && Number(r.cd) > 0))) {
     toast("Profile removed.", "success");
@@ -1051,7 +882,7 @@
    payload0.ul = "2/0f.php";
    payload0.gt = 2;
    var r = await fnj4(null, payload0, 1, 1, null, 20000, 1, 1);
-   //var r = await fnj3("https://my1.in/2/f.php", payload0, 1, true, null, 20000, 0, 1, 1, 1);
+   //var r = await fnj4("https://my1.in/2/f.php", payload0, 1, true, null, 20000, 0, 1, 1, 1);
    admClear();
    if (r && r.su == 1) {
     toast("Status updated.", "success");
@@ -1139,7 +970,7 @@
    payload0.ul = "2/e.php";
    payload0.gt = 2;
    var r = await fnj4(null, payload0, 1, 1, null, 20000, 1, 1);
-   //var r = await fnj3("https://my1.in/2/e.php", payload0, 1, true, null, 20000, 0, 1, 1, 1);
+   //var r = await fnj4("https://my1.in/2/e.php", payload0, 1, true, null, 20000, 0, 1, 1, 1);
    admClear();
    if (r && r.su == 1) {
     toast("Plan updated.", "success");
@@ -1324,7 +1155,7 @@
    payload0.gt = 2;
    payload0.la = await dbDexieManager.getMaxDateRecords(dbnm, [{ tb: "mq" }]);
    var resp = await fnj4(null, payload0, 1, 1, null, 20000, 1, 1);
-   //var resp = await fnj3("https://my1.in/2/u.php", payload0, 1, true, null, 20000, 0, 1, 1, 1);
+   //var resp = await fnj4("https://my1.in/2/u.php", payload0, 1, true, null, 20000, 0, 1, 1, 1);
    admClear();
    if (resp && (resp.su == 1 || (resp.cd != null && Number(resp.cd) > 0))) {
     toast(accepting

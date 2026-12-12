@@ -277,7 +277,7 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
 
      // ✅ Empty or missing → proceed with registration
      (async () => {
-      await loadExe2Fn(14, [0], [1]);
+      await loadExe2Fn("regis.js", [0], [1]);
      })();
      return;
     }
@@ -285,7 +285,7 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
     // ✅ Profile exists → "Update Profile" always proceeds as-is
     const recordId = self.a;
     (async () => {
-     await loadExe2Fn(14, [recordId], [1]);
+     await loadExe2Fn("regis.js", [recordId], [1]);
     })();
    }
   },
@@ -313,8 +313,9 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
      p0.ul = '3/0d.php';
      p0.gt = 3;
      const resp = await fnj4(null, p0, 1, 1, null, 20000, 2, 1);
-     if (resp && resp.su == 1 && typeof window.hndlRspo70 === 'function') {
-      await window.hndlRspo70(resp);
+     const responseHandler = window.hndlRspo70;
+     if (resp && resp.su == 1 && typeof responseHandler === 'function') {
+      await responseHandler(resp);
      }
     } catch (err) {
      console.warn('Profile refresh failed:', err);
@@ -332,7 +333,7 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
    color: '#6c757d', // Grey color
    onClick: () => {
     (async () => {
-     await loadExe2Fn(17, [], [1]);
+     await loadExe2Fn("plans.js", [], [1]);
     })();
    }
   },
@@ -342,7 +343,7 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
    color: '#6c757d',
    onClick: () => {
     (async () => {
-     await loadExe2Fn(20, [window[my1uzr.worknOnPg].appInfo], [1]);
+     await loadExe2Fn("abot.js", [window[my1uzr.worknOnPg].appInfo], [1]);
     })();
    }
   },
@@ -353,7 +354,7 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
    color: '#6c757d',
    onClick: () => {
     (async () => {
-     await loadExe2Fn(24, [window[my1uzr.worknOnPg].appInfo], [1]);
+     await loadExe2Fn("chldpol.js", [window[my1uzr.worknOnPg].appInfo], [1]);
     })();
    }
   },
@@ -394,7 +395,7 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
    color: '#43bb33ea',
    onClick: () => {
     (async () => {
-     await loadExe2Fn(23, [window[my1uzr.worknOnPg].clientConfig?.unlockWitchKey, window[my1uzr.worknOnPg].clientConfig?.unlockMsg], [1]);
+     await loadExe2Fn("unlkInf.js", [window[my1uzr.worknOnPg].clientConfig?.unlockWitchKey, window[my1uzr.worknOnPg].clientConfig?.unlockMsg], [1]);
     })();
    }
   },

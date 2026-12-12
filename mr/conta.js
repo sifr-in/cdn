@@ -3,14 +3,14 @@ function set_conta_us_innerHTML(...args) {
  const data = args[0] || {};
 
  // Create unique class for scoping
- const uniqueClass = 'contus-scope-' + Date.now();
+ const uniqueClass = 'contus-scope';
 
  // Check if modal exists, create if not
  let modalId = 'conta_us';
  let modalResult;
 
  if (!document.getElementById(modalId)) {
-  modalResult = create_modal_dynamically(modalId);
+  modalResult = create_modal_dynamically(modalId, { inlineBodyStyle: false });
   modalResult.modalElement.classList.add(uniqueClass);
  } else {
   const existingModal = document.getElementById(modalId);
@@ -23,342 +23,7 @@ function set_conta_us_innerHTML(...args) {
   };
  }
 
- // Add scoped CSS
- const styleId = `${uniqueClass}-styles`;
- if (!document.getElementById(styleId)) {
-  const style = document.createElement('style');
-  style.id = styleId;
-  style.textContent = `
-            .${uniqueClass} .modal-dialog {
-                max-width: 600px;
-            }
-            
-            .${uniqueClass} .modal-content {
-                border: none;
-                border-radius: 20px;
-                overflow: hidden;
-                box-shadow: 0 30px 60px -15px rgba(111, 24, 77, 0.3);
-                border: 1px solid rgba(111, 24, 77, 0.1);
-            }
-            
-            .${uniqueClass} .modal-header {
-                background: linear-gradient(135deg, var(--primary-color, #6f184d), var(--primary-dark, #4d1035));
-                color: white;
-                padding: 1.35rem 1.75rem;
-                border-bottom: none;
-                position: relative;
-            }
-            
-            .${uniqueClass} .modal-header::after {
-                content: '';
-                position: absolute;
-                bottom: -5px;
-                left: 0;
-                right: 0;
-                height: 10px;
-                background: linear-gradient(90deg, var(--accent-color, #FFB300), transparent);
-                border-radius: 0 0 10px 10px;
-            }
-            
-            .${uniqueClass} .modal-title {
-                font-weight: 700;
-                letter-spacing: 0.5px;
-                font-size: 1.4rem;
-                display: flex;
-                align-items: center;
-                gap: 12px;
-            }
-            
-            .${uniqueClass} .modal-title i {
-                color: var(--accent-color, #FFB300);
-                filter: drop-shadow(0 2px 5px rgba(0,0,0,0.2));
-            }
-            
-            .${uniqueClass} .btn-back {
-                background: rgba(255, 255, 255, 0.2);
-                border: 1px solid rgba(255, 255, 255, 0.3);
-                color: white;
-                border-radius: 50px;
-                padding: 0.5rem 1.35rem;
-                font-weight: 600;
-                font-size: 0.9rem;
-                transition: all 0.3s ease;
-                display: flex;
-                align-items: center;
-                gap: 10px;
-                margin-right: 15px;
-                backdrop-filter: blur(5px);
-            }
-            
-            .${uniqueClass} .btn-back:hover {
-                background: rgba(255, 255, 255, 0.35);
-                transform: translateX(-5px);
-                border-color: rgba(255, 255, 255, 0.5);
-            }
-            
-            .${uniqueClass} .btn-back i {
-                font-size: 0.85rem;
-            }
-            
-            .${uniqueClass} .modal-body {
-                padding: 0px !important;
-                background: linear-gradient(135deg, #ffffff 0%, #faf5f9 100%);
-            }
-            
-            .${uniqueClass} .company-info-card {
-                background: linear-gradient(135deg, rgba(111, 24, 77, 0.03), rgba(0, 191, 165, 0.03));
-                border-radius: 16px;
-                padding: 1.5rem;
-                margin-bottom: 2rem;
-                border: 1px solid rgba(111, 24, 77, 0.1);
-                box-shadow: 0 6px 15px rgba(111, 24, 77, 0.05);
-                position: relative;
-                overflow: hidden;
-            }
-            
-            .${uniqueClass} .company-info-card::before {
-                content: '';
-                position: absolute;
-                top: 0;
-                left: 0;
-                width: 6px;
-                height: 100%;
-                background: linear-gradient(135deg, var(--primary-color, #6f184d), var(--accent-color, #FFB300));
-                border-radius: 6px 0 0 6px;
-            }
-            
-            .${uniqueClass} .company-name {
-                font-size: 1.4rem;
-                font-weight: 800;
-                color: var(--primary-color, #6f184d);
-                margin-bottom: 0.5rem;
-                letter-spacing: 0.5px;
-                text-transform: uppercase;
-            }
-            
-            .${uniqueClass} .company-tagline {
-                font-size: 1rem;
-                color: var(--primary-dark, #4d1035);
-                font-style: italic;
-                margin-bottom: 1.25rem;
-                padding-bottom: 1rem;
-                border-bottom: 2px dashed rgba(111, 24, 77, 0.2);
-                display: flex;
-                align-items: center;
-                gap: 8px;
-            }
-            
-            .${uniqueClass} .company-tagline i {
-                color: #ff4d4d;
-            }
-            
-            .${uniqueClass} .company-contact-details {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 1.25rem;
-            }
-            
-            .${uniqueClass} .contact-item {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-                background: white;
-                padding: 0.6rem 1.2rem;
-                border-radius: 50px;
-                box-shadow: 0 4px 10px rgba(111, 24, 77, 0.08);
-                border: 1px solid rgba(111, 24, 77, 0.1);
-                transition: all 0.3s ease;
-            }
-            
-            .${uniqueClass} .contact-item:hover {
-                transform: translateY(-2px);
-                box-shadow: 0 8px 20px rgba(111, 24, 77, 0.15);
-                border-color: var(--primary-color, #6f184d);
-            }
-            
-            .${uniqueClass} .contact-item i {
-                color: var(--primary-color, #6f184d);
-                font-size: 1.1rem;
-                width: 20px;
-                text-align: center;
-            }
-            
-            .${uniqueClass} .contact-item span {
-                font-weight: 600;
-                color: #333;
-                font-size: 0.95rem;
-            }
-            
-            .${uniqueClass} .contact-item .contact-value {
-                color: var(--secondary-color, #00BFA5);
-                font-weight: 700;
-            }
-            
-            .${uniqueClass} .form-title {
-                font-size: 1.2rem;
-                font-weight: 700;
-                color: var(--primary-dark, #4d1035);
-                margin-bottom: 1.5rem;
-                display: flex;
-                align-items: center;
-                gap: 12px;
-                padding-bottom: 0.75rem;
-                border-bottom: 3px solid rgba(111, 24, 77, 0.2);
-            }
-            
-            .${uniqueClass} .form-title i {
-                color: var(--accent-color, #FFB300);
-                background: rgba(111, 24, 77, 0.1);
-                padding: 8px;
-                border-radius: 50%;
-            }
-            
-            .${uniqueClass} .contact-form {
-                background: white;
-                border-radius: 16px;
-                padding: 1.75rem;
-                box-shadow: 0 8px 25px rgba(111, 24, 77, 0.08);
-            }
-            
-            .${uniqueClass} .form-group {
-                margin-bottom: 1.5rem;
-            }
-            
-            .${uniqueClass} .form-group label {
-                font-weight: 600;
-                color: #555;
-                font-size: 0.9rem;
-                text-transform: uppercase;
-                letter-spacing: 0.8px;
-                display: flex;
-                align-items: center;
-                gap: 8px;
-                margin-bottom: 0.5rem;
-            }
-            
-            .${uniqueClass} .form-group label i {
-                color: var(--primary-color, #6f184d);
-                width: 18px;
-            }
-            
-            .${uniqueClass} .form-group label .required-star {
-                color: #dc3545;
-                margin-left: 4px;
-            }
-            
-            .${uniqueClass} .form-control {
-                border: 2px solid #f0e6ed;
-                border-radius: 12px;
-                padding: 0.8rem 1.2rem;
-                font-size: 0.95rem;
-                transition: all 0.3s ease;
-                background: #fff;
-                box-shadow: inset 0 2px 5px rgba(0,0,0,0.02);
-            }
-            
-            .${uniqueClass} .form-control:focus {
-                border-color: var(--primary-color, #6f184d);
-                box-shadow: 0 0 0 4px rgba(111, 24, 77, 0.1);
-                background: white;
-            }
-            
-            .${uniqueClass} .form-control::placeholder {
-                color: #bbb;
-                font-size: 0.9rem;
-                font-style: italic;
-            }
-            
-            .${uniqueClass} textarea.form-control {
-                resize: vertical;
-                min-height: 120px;
-            }
-            
-            .${uniqueClass} .btn-submit {
-                background: linear-gradient(135deg, var(--primary-color, #6f184d), var(--primary-dark, #4d1035));
-                border: none;
-                color: white;
-                border-radius: 50px;
-                padding: 0.9rem 2rem;
-                font-weight: 700;
-                font-size: 1rem;
-                letter-spacing: 1px;
-                transition: all 0.3s ease;
-                box-shadow: 0 8px 20px rgba(111, 24, 77, 0.3);
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                gap: 12px;
-                width: 100%;
-                margin-top: 1rem;
-                border: 1px solid rgba(255,255,255,0.2);
-            }
-            
-            .${uniqueClass} .btn-submit:hover {
-                transform: translateY(-3px);
-                box-shadow: 0 12px 30px rgba(111, 24, 77, 0.4);
-                background: linear-gradient(135deg, var(--primary-dark, #4d1035), var(--primary-color, #6f184d));
-            }
-            
-            .${uniqueClass} .btn-submit:active {
-                transform: translateY(0);
-            }
-            
-            .${uniqueClass} .btn-submit i {
-                font-size: 1.1rem;
-                transition: transform 0.3s ease;
-            }
-            
-            .${uniqueClass} .btn-submit:hover i {
-                transform: translateX(5px);
-            }
-            
-            .${uniqueClass} .form-footer-text {
-                text-align: center;
-                margin-top: 1.25rem;
-                color: #777;
-                font-size: 0.8rem;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                gap: 8px;
-            }
-            
-            .${uniqueClass} .form-footer-text i {
-                color: var(--accent-color, #FFB300);
-                font-size: 0.7rem;
-            }
-            
-            .${uniqueClass} .validation-feedback {
-                font-size: 0.8rem;
-                margin-top: 0.4rem;
-                color: #dc3545;
-                display: none;
-            }
-            
-            @media (max-width: 576px) {
-                .${uniqueClass} .modal-body {
-                    padding: 1.5rem;
-                }
-                
-                .${uniqueClass} .company-contact-details {
-                    flex-direction: column;
-                }
-                
-                .${uniqueClass} .contact-item {
-                    width: 100%;
-                }
-                
-                .${uniqueClass} .modal-header {
-                    padding: 1rem;
-                }
-                
-                .${uniqueClass} .modal-title {
-                    font-size: 1.2rem;
-                }
-            }
-        `;
-  document.head.appendChild(style);
- }
+
 
  // Format data for display
  const formatBusinessName = (str) => {
@@ -395,8 +60,8 @@ function set_conta_us_innerHTML(...args) {
  // Build the modal content
  const modalContent = `
         <div class="modal-header d-flex align-items-center">
-            <button type="button" class="btn-back" onclick="handleUniversalBackButton()">
-                <i class="fas fa-arrow-left"></i> Back
+            <button type="button" class="btn-back" onclick="handleUniversalBackButton()" aria-label="Back" title="Back">
+                <i class="fas fa-arrow-left"></i>
             </button>
             <h5 class="modal-title">
                 <i class="fas fa-envelope"></i> Contact Us
@@ -494,8 +159,9 @@ function set_conta_us_innerHTML(...args) {
         </div>
     `;
 
- // Set the content
- modalResult.contentElement.innerHTML = modalContent;
+ //build header/body as direct children of .modal-content via the shared helper
+ if (modalResult.contentHost) modalResult.contentHost.style.border = '';
+ set_dynamic_modal_content(modalResult, modalContent);
 
  // Store the original data in the modal for future updates
  modalResult.modalElement.setAttribute('data-contact-data', JSON.stringify(data));
@@ -669,7 +335,7 @@ function prefill_conta_us_form(formData) {
   return false;
  }
 
- const uniqueClass = Array.from(modal.classList).find(cls => cls.startsWith('contus-scope-'));
+ const uniqueClass = Array.from(modal.classList).find(cls => cls === 'contus-scope');
  if (uniqueClass) {
   const nameInput = modal.querySelector(`.${uniqueClass} input[placeholder*="full name"]`);
   const emailInput = modal.querySelector(`.${uniqueClass} input[type="email"]`);
@@ -684,3 +350,10 @@ function prefill_conta_us_form(formData) {
 
  return false;
 }
+
+//the csh row registers "showContactModal" as both check and run function;
+//this alias makes that name available to loadExe2Fn and the drawer menu
+window.showContactModal = function () {
+ var P = window[my1uzr.worknOnPg] || {};
+ return set_conta_us_innerHTML(P.appInfo || P.clientConfig || {});
+};

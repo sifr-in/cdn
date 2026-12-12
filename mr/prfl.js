@@ -1,29 +1,9 @@
-/* ==========================================================================================
- * git/prfl.js - View Profile detail modal + unlock system (new design).
- * Ported from the old app's showProfileDtls / confirmUnlockProfile / useOrSetAsideProfile /
- * chkMyCount (git/mr.js), rebuilt on the regis.js (rg-) design and the new mr.da key layout.
- *
- * Server contract (new mr key layout):
- *   - fn 70 (chkMyCount)      -> response.mr.l[0] is the caller's own profile;
- *                                .d1 = paid profile count, .d2 = free profile count (totals);
- *                                -1 = unlimited. Persisted to localStorage "<tn>_myEinMR".
- *   - fn 66 (unlock)          -> x1 = {a:<proflId>}, x2 = "mu"; response.mr.l carries the full
- *                                row which is written to the Dexie "mr" table.
- *   - Dexie "mr" table        -> holds ONLY full rows (own profile + unlocked profiles), so a
- *                                profile is "unlocked" when it is found there.
- *
- * Count rule (mr.da adjustD1D2Locally = 1):
- *   used = "mr" rows - own row; free (d2) is spent first, then paid (d1).
- *   remaining = max(0, d2 - used) + max(0, d1 - max(0, used - d2))
- *   adjustD1D2Locally = 0 keeps the server-only behaviour (d1 + d2 as usable).
- * ========================================================================================== */
 (function () {
     "use strict";
 
     //var API = "https://my1.in/3/d.php";
     var MODAL_ID = "mrProfileDtlsModal";
     var IMGVIEW_ID = "mrImageViewer";
-    var CSS_ID = "mrPrflCss";
 
     /* ---- unlock state (mirrors the old public app) -------------------------------- */
     var proflFullData = null;
@@ -322,42 +302,16 @@
     //prfl.js can be reached before the registration modal was ever opened, so this makes
     //the detail view carry the same design instead of falling back to unstyled markup.
     async function ensureRegis() {
-        if (typeof window.mrRenderProfileReadonly === "function" && typeof window.mrRegisEnsureCss === "function") return;
+        if (typeof window.mrRenderProfileReadonly === "function") return;
         try {
             var conf = P();
-            var row = (Array.isArray(conf.csh) ? conf.csh : []).find(function (r) { return r && r.a === 14; });
+            var row = (Array.isArray(conf.csh) ? conf.csh : []).find(function (r) {
+                return r && /(^|\/)regis(\.min)?\.js$/i.test(String(r.u || ""));
+            });
             if (row && row.u && typeof window.loadPromiseScript === "function") await window.loadPromiseScript(row.u);
         } catch (e) { console.warn("prfl: could not load regis.js", e); }
     }
 
-    function ensureCss() {
-        if (typeof window.mrRegisEnsureCss === "function") window.mrRegisEnsureCss();
-        if (document.getElementById(CSS_ID)) return;
-        var css = [
-            ".mrd-hero{position:relative;border-radius:14px;overflow:hidden;background:var(--rg-cream,#faf4e6);}",
-            ".mrd-hero img{width:100%;height:220px;object-fit:cover;object-position:top;display:block;cursor:pointer;}",
-            ".mrd-hero--empty{height:150px;display:flex;align-items:center;justify-content:center;color:var(--rg-muted,#6f6656);font-size:34px;}",
-            ".mrd-badges{position:absolute;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap;}",
-            ".mrd-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;background:rgba(36,29,18,.62);}",
-            ".mrd-badge--v{background:linear-gradient(135deg,#2e7d5b,#1f5a41);}",
-            ".mrd-badge--p{background:linear-gradient(135deg,#c9a45c,#b8914b);}",
-            ".mrd-badge--id{background:linear-gradient(135deg,#8B1E3F,#6E1733);}",
-            ".mrd-lock{margin-top:14px;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--rg-cream,#faf4e6);border:1px solid rgba(201,164,92,.5);color:var(--rg-ink,#241d12);font-size:13px;line-height:1.45;}",
-            ".mrd-lock i{color:var(--rg-ember,#8B1E3F);font-size:18px;margin-top:1px;}",
-            ".mrd-section{margin:16px 0 10px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--rg-muted,#6f6656);}",
-            ".mrd-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;margin-top:8px;}",
-            ".mrd-gallery img{width:100%;height:64px;object-fit:cover;border-radius:10px;border:1px solid rgba(201,164,92,.45);cursor:pointer;}",
-            ".mrd-viewer{position:fixed;inset:0;z-index:3400;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(12,9,4,.88);opacity:0;transition:opacity .22s ease;box-sizing:border-box;}",
-            ".mrd-viewer.open{opacity:1;}",
-            ".mrd-viewer img{max-width:94vw;max-height:88vh;border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.5);display:block;}",
-            ".mrd-viewer .mrd-viewer-x{position:absolute;top:14px;right:16px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;}",
-            ".mrd-viewer .mrd-viewer-x:hover{background:rgba(255,255,255,.3);}"
-        ].join("");
-        var s = document.createElement("style");
-        s.id = CSS_ID;
-        s.textContent = css;
-        document.head.appendChild(s);
-    }
 
     /* ---- modal plumbing ------------------------------------------------------------ */
     function closeModalById(id) {
@@ -371,7 +325,6 @@
 
     function openImageViewer(src) {
         if (!src) return;
-        ensureCss();
         closeImageViewer();
         var ov = el('<div class="mrd-viewer" id="' + IMGVIEW_ID + '">' +
             '<button type="button" class="mrd-viewer-x" data-vclose aria-label="Close"><i class="fas fa-xmark"></i></button>' +
@@ -435,7 +388,6 @@
 
     async function openDetailModal(profileData, unlocked) {
         await ensureRegis();
-        ensureCss();
         closeDetail();
         //remember which profile this modal shows (the unlock flow falls back to it)
         currentProfileId = profileData.a;
@@ -509,7 +461,7 @@
         var ub = box.querySelector("[data-unlock]");
         if (ub) ub.addEventListener("click", function () { requestUnlock(profileData.a); });
         var eb = box.querySelector("[data-edit]");
-        if (eb) eb.addEventListener("click", function () { closeDetail(); if (typeof window.mrOpenRegistration === "function") { window.mrOpenRegistration(profileData.a); } else { window.loadExe2Fn(14, [profileData.a], [1]); } });
+        if (eb) eb.addEventListener("click", function () { closeDetail(); if (typeof window.mrOpenRegistration === "function") { window.mrOpenRegistration(profileData.a); } else { window.loadExe2Fn("regis.js", [profileData.a], [1]); } });
 
         Array.prototype.forEach.call(box.querySelectorAll(".mrd-gallery img"), function (im) {
             im.addEventListener("click", function () {
@@ -523,14 +475,40 @@
 
     /* ---- unlock flow ---------------------------------------------------------------- */
     //counts may be missing or stale in the stored login row (the quick-result row does
-    //not reliably carry d1/d2): fetch the latest own row (fn 70 chkMyCount) before
-    //deciding anything, so the paid (d1) + free (d2) allowance is real
+    //not reliably carry d1/d2). The local mr table already holds the member's own row:
+    //mr.e is the registering mobile and mr.f the constraint (mr.da fieldNameMap), so
+    //match those against my1uzr before falling back to fn 70.
     var lastCountsAt = 0;
+    function findLocalSelfRow() {
+        var mo = window.my1uzr && window.my1uzr.mo;
+        var mc = window.my1uzr && window.my1uzr.mc;
+        if (mo == null || mo === "" || mc == null || mc === "") return null;
+        var rows = proflFullData || [];
+        for (var i = 0; i < rows.length; i++) {
+            var r = rows[i];
+            if (r && String(r.e) === String(mo) && String(r.f) === String(mc)) return r;
+        }
+        return null;
+    }
     async function refreshCounts() {
+        //prefer the local self row; only ask fn 70 when it is missing or both
+        //paid (d1) and free (d2) counts are zero
+        if (!proflFullData) { try { await getFullData(); } catch (eL) { } }
+        var local = findLocalSelfRow();
+        if (local) {
+            var d1 = Number(local.d1) || 0;
+            var d2 = Number(local.d2) || 0;
+            if (!(d1 === 0 && d2 === 0)) {
+                persistMyEinMR(local);
+                //persistMyEinMR clears this on purpose; a local row needs no refetch
+                lastCountsAt = Date.now();
+                return await computeCounts();
+            }
+        }
         var ok = false;
         try {
             var resp = await fnj4(null, buildPayload(70), 1, 1, null, 20000, 1, 1);
-            //var resp = await window.fnj3(API, buildPayload(70), 1, true, null, 20000, 0, 1, 1, 1);
+            //var resp = await window.fnj4(API, buildPayload(70), 1, true, null, 20000, 0, 1, 1, 1);
             if (resp && resp.su == 1) {
                 ok = true;
                 if (resp.mr && resp.mr.l && resp.mr.l.length) {
@@ -585,7 +563,7 @@
     }
 
     //unlock confirmation: ask once with window.showConfirmModal, then spend a count.
-    //The fnj3 (fn 66) endpoint call itself lives in doUnlock below.
+    //The fnj4 unlock endpoint (fn/ul from 0.da) call itself lives in doUnlock below.
     async function requestUnlock(profileId) {
         if (profileId == null || profileId === "") profileId = currentProfileId;
         if (profileId == null || profileId === "") { toast("Profile not found", "error"); return; }
@@ -615,11 +593,12 @@
 
         if (typeof window.showConfirmModal !== "function") { toast("Confirm modal is unavailable", "error"); return; }
 
-        //decide from the stored own row (d1 paid + d2 free). No network refresh just to
-        //open the plans modal: only the login "quick result" row can miss both keys, and
-        //only then is fn 70 read once to learn the allowance. doUnlock still re-checks
-        //right before spending.
-        var countsKnown = !!(myEinMR && (myEinMR.d1 !== undefined || myEinMR.d2 !== undefined));
+        //decide from the stored own row (d1 paid + d2 free). Missing counts OR both
+        //zero trigger refreshCounts: it reads the local mr self row first and only
+        //falls back to fn 70 when that row is missing or also has no counts.
+        var d1Known = Number(myEinMR && myEinMR.d1) || 0;
+        var d2Known = Number(myEinMR && myEinMR.d2) || 0;
+        var countsKnown = !!(myEinMR && (d1Known !== 0 || d2Known !== 0));
         if (!countsKnown) await ensureCounts();
         var c = await computeCounts();
         if (!c || !c.canUnlock) { openPlansModal(0); return; }
@@ -634,13 +613,17 @@
     }
 
     async function doUnlock(profileId) {
-        //defensive: never let a guest reach fn 66 (loginRequired=1) and its reload
+        //defensive: never let a guest reach the unlock endpoint (loginRequired=1)
         if (!isLoggedIn() || !isRegisteredMember()) { openPlansModal(0); return; }
+        //0.da chooses the unlock endpoint: "3/0g.php~129" or "3/0d.php~66"
+        var info = typeof window.mrUnlockFnInfo === "function" ? window.mrUnlockFnInfo() : null;
+        if (!info) { toast("Profile unlock function is not configured", "error"); return; }
         await ensureCounts();
         var c = await computeCounts();
         if (!c || !c.canUnlock) { openPlansModal(0); return; }
         try {
-            var p = buildPayload(66);
+            var p = buildPayload(info.fn);
+            p.ul = info.ul;
             p.x1 = { a: profileId };
             p.x2 = "mu";
             //last-access cursor for the mu table, so the server only sends the delta
@@ -649,7 +632,7 @@
                 try { p.la = await dbDexieManager.getMaxDateRecords(window.dbnm, [{ tb: "mu" }]); } catch (eL) { }
             }
             var resp = await fnj4(null, p, 1, 1, null, 20000, 2, 1);
-            //var resp = await window.fnj3(API, p, 1, true, null, 20000, 0, 2, 1, 1);
+            //var resp = await window.fnj4(API, p, 1, true, null, 20000, 0, 2, 1, 1);
             hndlRspo66(resp, profileId);
         } catch (e) {
             console.error("prfl: unlock failed", e);
@@ -660,14 +643,14 @@
     //offer the paid plans (git/plans.js, csh 17) - used when an unlock consumes the last count
     function openPlansModal(needed) {
         if (typeof window.loadExe2Fn === "function") {
-            try { window.loadExe2Fn(17, [needed], []); return; } catch (e) { }
+            try { window.loadExe2Fn("plans.js", [needed], []); return; } catch (e) { }
         }
         if (typeof window.showMarriagePlans === "function") window.showMarriagePlans(needed);
     }
 
     /* shared fn-66 response handler.
      * Called two ways:
-     *   - hndlRspo66(resp, id)  from doUnlock (the unlock flow) -> persist + re-render to view + unlock UI
+     *   - hndlRspo66(resp, id)  from doUnlock (the configured unlock flow) -> persist + re-render to view + unlock UI
      *   - hndlRspo66(resp)      from my1lo after login ("quick result") -> persist + refresh list, NO unlock UI
      * The unlock-only side effects (detail re-render, subscribe confirm, plans modal, success toast)
      * are gated on an explicit id so the login call is never disturbed. */
@@ -710,7 +693,6 @@
 
     /* ---- entry point --------------------------------------------------------------- */
     async function showProfileDtls(profileId) {
-        ensureCss();
         if (myEinMR === undefined || !Object.keys(myEinMR).length) loadStoredMyEinMR();
         await getFullData(true);
         //prime the sync used-count cache for the unlock sound
@@ -730,7 +712,7 @@
     loadStoredMyEinMR();
 
     /* re-expose on window: real showProfileDtls replaces the mr.js lazy stub, and the
-     * loader row (csh a:55) uses mrPrflReady / mrShowProfileDtlsLazy to know when to run. */
+     * loader row (prfl.js) uses mrPrflReady / mrShowProfileDtlsLazy to know when to run. */
     window.showProfileDtls = showProfileDtls;
     window.mrShowProfileDtlsLazy = showProfileDtls;
     window.mrPrflReady = function () { return true; };

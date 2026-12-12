@@ -2,7 +2,6 @@
  "use strict";
 
  var MODAL_ID = "mrPlansModal";
- var CSS_ID = "mrPlansCss";
 
  function P() {
   try { return window[window.my1uzr.worknOnPg] || {}; } catch (e) { return {}; }
@@ -41,92 +40,28 @@
   var cc = (window[my1uzr.worknOnPg]?.clientConfigByAdm?.cust_da_const) || (cfg().cust_da_const || {});
   return Number(cc.paymentGatewayIntegrated) === 1;
  }
+ function isLoggedIn() {
+  try {
+   if (window.my1uzr && (window.my1uzr.jk || window.my1uzr.mk)) return true;
+   return !!(window.payload0 && (window.payload0.jk || window.payload0.mk));
+  } catch (e) { return false; }
+ }
+ //handleAlreadyRegistered is created by showRegistrationModal, not by merely
+ //evaluating regis.js: use the project's named loader so the modal (and its
+ //handler) is actually initialised, like the other mr modules do
+ async function ensureAlreadyHandler() {
+  if (typeof window.handleAlreadyRegistered === "function") return true;
+  try {
+   if (typeof window.showRegistrationModal === "function") {
+    await window.showRegistrationModal();
+   } else if (typeof window.loadExe2Fn === "function") {
+    await window.loadExe2Fn("regis.js", [], [1]);
+   }
+  } catch (e) { console.warn("plans: regis init failed", e); }
+  return typeof window.handleAlreadyRegistered === "function";
+ }
 
  /* ---- styles (self-contained: matches the rg- modal look, own tokens) --------------- */
- function ensureCss() {
-  if (document.getElementById(CSS_ID)) return;
-  var css = [
-   ".mrp-overlay{",
-   "--mrp-ember:#8B1E3F;--mrp-ember-deep:#6E1733;--mrp-gold:#c9a45c;--mrp-gold-light:#e6cf9b;",
-   "--mrp-ink:#241d12;--mrp-muted:#6f6656;--mrp-surface:#fffdf6;--mrp-cream:#faf4e6;",
-   "position:fixed;inset:0;z-index:1047;display:flex;align-items:center;justify-content:center;",
-   "padding:16px;background:rgba(30,24,12,.55);backdrop-filter:blur(3px);",
-   "opacity:0;transition:opacity .26s ease;box-sizing:border-box;}",
-   ".mrp-overlay.open{opacity:1;}",
-   ".mrp-box{position:relative;width:100%;max-width:460px;background:var(--mrp-surface);",
-   "border:1px solid rgba(201,164,92,.5);border-radius:20px;overflow:hidden;",
-   "box-shadow:0 24px 60px rgba(0,0,0,.35);transform:translateY(16px);",
-   "transition:transform .26s ease;max-height:92vh;overflow-y:auto;box-sizing:border-box;}",
-   ".mrp-overlay.open .mrp-box{transform:translateY(0);}",
-   ".mrp-head{display:flex;align-items:center;gap:12px;padding:18px 20px 16px;color:#fff;",
-   "background-image:linear-gradient(135deg,var(--mrp-ember),var(--mrp-ember-deep));}",
-   ".mrp-ic{flex:0 0 auto;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;",
-   "justify-content:center;font-size:18px;color:#2a2010;",
-   "background:linear-gradient(135deg,var(--mrp-gold-light),var(--mrp-gold));",
-   "box-shadow:0 6px 16px rgba(201,164,92,.45);}",
-   ".mrp-titles{flex:1 1 auto;min-width:0;}",
-   ".mrp-titles h3{margin:0;font-size:19px;line-height:1.25;color:#fff;}",
-   ".mrp-titles p{margin:2px 0 0;font-size:12.5px;line-height:1.45;color:rgba(255,255,255,.82);}",
-   ".mrp-x{flex:0 0 auto;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;",
-   "justify-content:center;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);",
-   "color:#fff;font-size:16px;cursor:pointer;transition:background .2s ease,transform .2s ease;}",
-   ".mrp-x:hover{background:rgba(255,255,255,.28);transform:rotate(90deg);}",
-   ".mrp-body{padding:18px 20px 20px;}",
-   ".mrp-note{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:11px 13px;",
-   "border-radius:12px;background:var(--mrp-cream);border:1px solid rgba(201,164,92,.5);",
-   "color:var(--mrp-ink);font-size:13px;line-height:1.45;}",
-   ".mrp-note i{color:var(--mrp-ember);font-size:16px;margin-top:1px;}",
-   ".mrp-list{display:flex;flex-direction:column;gap:12px;}",
-   ".mrp-plan{position:relative;border:1px solid rgba(201,164,92,.6);border-radius:14px;",
-   "background:#fff;padding:14px 15px;display:flex;flex-direction:column;gap:12px;",
-   "transition:border-color .2s ease,box-shadow .2s ease;}",
-   ".mrp-plan:hover{border-color:var(--mrp-gold);box-shadow:0 10px 26px rgba(110,23,51,.12);}",
-   ".mrp-plan--rec{border-color:var(--mrp-ember);box-shadow:0 10px 26px rgba(110,23,51,.16);}",
-   ".mrp-rec{position:absolute;top:-10px;right:12px;padding:3px 10px;border-radius:999px;",
-   "font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#2a2010;",
-   "background:linear-gradient(135deg,var(--mrp-gold-light),var(--mrp-gold));",
-   "box-shadow:0 4px 12px rgba(201,164,92,.5);}",
-   ".mrp-plan-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}",
-   ".mrp-plan-name{margin:0;font-size:15.5px;font-weight:700;color:var(--mrp-ink);line-height:1.3;}",
-   ".mrp-plan-perks{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;}",
-   ".mrp-perk{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;",
-   "font-size:12px;font-weight:600;color:var(--mrp-ember-deep);background:var(--mrp-cream);",
-   "border:1px solid rgba(201,164,92,.5);}",
-   ".mrp-perk i{font-size:11px;}",
-   ".mrp-plan-price{flex:0 0 auto;font-size:26px;font-weight:800;color:var(--mrp-ember);white-space:nowrap;}",
-   ".mrp-plan-price small{display:block;font-size:10px;font-weight:600;letter-spacing:.8px;",
-   "text-transform:uppercase;color:var(--mrp-muted);}",
-   ".mrp-buy{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;",
-   "border-radius:999px;border:1px solid transparent;font-size:14.5px;font-weight:600;cursor:pointer;",
-   "color:#fff;background-image:linear-gradient(135deg,var(--mrp-ember),var(--mrp-ember-deep));",
-   "box-shadow:0 10px 24px rgba(110,23,51,.3);transition:filter .2s ease,transform .18s ease;}",
-   ".mrp-buy:hover{filter:brightness(1.08);}",
-   ".mrp-buy:active{transform:scale(.985);}",
-   ".mrp-plan--free{border-color:rgba(34,150,84,.55);background:linear-gradient(180deg,#eefaf2,#ffffff);}",
-   ".mrp-plan--free:hover{border-color:#1f9d55;box-shadow:0 10px 26px rgba(34,150,84,.16);}",
-   ".mrp-plan--free .mrp-plan-price{color:#1f9d55;}",
-   ".mrp-plan--free .mrp-perk{color:#14663a;background:#e7f7ee;border-color:rgba(34,150,84,.4);}",
-   ".mrp-buy--free{background-image:linear-gradient(135deg,#34c26b,#1f9d55);box-shadow:0 10px 24px rgba(34,150,84,.32);color:#fff;}",
-   ".mrp-plan--added{border-color:rgba(224,122,26,.55);background:linear-gradient(180deg,#fff5e9,#ffffff);}",
-   ".mrp-plan--added:hover{border-color:#e07a1a;box-shadow:0 10px 26px rgba(224,122,26,.16);}",
-   ".mrp-plan--added .mrp-plan-price{color:#e07a1a;}",
-   ".mrp-plan--added .mrp-perk{color:#8a4a0b;background:#fdefdd;border-color:rgba(224,122,26,.4);}",
-   ".mrp-buy--added{background-image:linear-gradient(135deg,#f59e42,#e07a1a);box-shadow:0 10px 24px rgba(224,122,26,.32);color:#fff;}",
-   ".mrp-empty{text-align:center;color:var(--mrp-muted);font-size:13.5px;padding:22px 6px;}",
-   "@media (max-width:480px){",
-   ".mrp-overlay{align-items:flex-end;padding:0;}",
-   ".mrp-box{max-width:none;border-radius:20px 20px 0 0;max-height:92vh;",
-   "padding-bottom:env(safe-area-inset-bottom);}",
-   ".mrp-body{padding:16px 16px calc(20px + env(safe-area-inset-bottom));}",
-   ".mrp-head{padding:16px 16px 14px;}",
-   ".mrp-titles h3{font-size:18px;}",
-   "}"
-  ].join("");
-  var s = document.createElement("style");
-  s.id = CSS_ID;
-  s.textContent = css;
-  document.head.appendChild(s);
- }
 
  /* ---- modal plumbing --------------------------------------------------------------- */
  function close() {
@@ -213,7 +148,6 @@
  }
 
  function showMarriagePlans(needed) {
-  ensureCss();
   close();
 
   var list = plans();
@@ -224,6 +158,10 @@
    '</b> more profile unlock' + (needed === 1 ? "" : "s") +
    '. Choose a plan below to continue viewing full profiles.</div></div>'
    : '';
+  //logged-out visitors may already own a profile: same flow as rgAlrdyRegMem
+  var alreadyBtn = isLoggedIn() ? '' :
+   '<button type="button" class="mrp-already" id="mrpAlreadyCount">' +
+   '<i class="fas fa-user-check"></i><span>I already have count</span></button>';
 
   var body;
   if (!list.length) {
@@ -258,7 +196,7 @@
    '<p>Buy a plan to unlock more full profiles</p></div>' +
    '<button type="button" class="mrp-x" data-close aria-label="Close"><i class="fas fa-xmark"></i></button>' +
    '</div>' +
-   '<div class="mrp-body">' + note + body + '</div>' +
+   '<div class="mrp-body">' + alreadyBtn + note + body + '</div>' +
    '</div>'
   );
   ov.appendChild(box);
@@ -277,6 +215,20 @@
 
   ov.addEventListener("click", function (e) { if (e.target === ov) close(); });
   box.querySelector("[data-close]").addEventListener("click", close);
+
+  var alreadyEl = box.querySelector("#mrpAlreadyCount");
+  if (alreadyEl) {
+   alreadyEl.addEventListener("click", async function () {
+    if (isLoggedIn()) return;
+    close();
+    if (!(await ensureAlreadyHandler())) {
+     toast("Profile refresh is unavailable.", "error");
+     return;
+    }
+    try { await window.handleAlreadyRegistered(); }
+    catch (e) { console.warn("plans: already-count failed", e); }
+   });
+  }
 
   Array.prototype.forEach.call(box.querySelectorAll("[data-buy]"), function (btn) {
    btn.addEventListener("click", async function () {
@@ -388,9 +340,9 @@
    }
 
    try {
-    console.info("[plans] refresh.call", { fn: 70, pid: 0, flow: oid });
+    console.info("[plans] refresh.call", { fn: window[my1uzr.worknOnPg]?.clientConfigByAdm?.cust_da_const?.fn2unlockProfile, pid: 0, flow: oid });
     await window.beCheckPlan_fn(0);
-    console.info("[plans] refresh.done", { fn: 70, pid: 0, flow: oid });
+    console.info("[plans] refresh.done", { fn: window[my1uzr.worknOnPg]?.clientConfigByAdm?.cust_da_const?.fn2unlockProfile, pid: 0, flow: oid });
    } catch (eRefresh) {
     console.warn("[plans] refresh.failed", eRefresh);
    }
@@ -409,21 +361,31 @@
 
  async function beCheckPlan_fn(plan) {
   try {
+   var info = typeof window.mrUnlockFnInfo === "function" ? window.mrUnlockFnInfo() : null;
+   if (!info) {
+    window.showelsemodal("Profile unlock function is not configured.");
+    return;
+   }
    var checkPid = (plan && plan.a != null) ? plan.a : 0;
-   console.info("[plans] fn70.start", { fn: 70, cd: 2, pid: checkPid });
+   console.info("[plans] profile-check.start", { fn: info.fn, ul: info.ul, cd: 2, pid: checkPid });
    if (typeof clearPayload0 === "function") clearPayload0();
-   payload0.fn = 70;
+   payload0.fn = info.fn;
    payload0.cd = 2;
    payload0.pid = checkPid;
-   payload0.ul = "3/0d.php";
+   payload0.ul = info.ul;
    payload0.gt = 3;
    var resp = await fnj4(null, payload0, 1, 1, null, 20000, 2, 1);
-   console.info("[plans] fn70.response", { fn: 70, pid: checkPid, su: resp && resp.su, ms: (resp && (resp.ms || resp.m)) || "" });
-   //var resp = await fnj3("https://my1.in/3/d.php", payload0, 1, true, null, 20000, 0, 2, 1, 1);
+   console.info("[plans] profile-check.response", { fn: info.fn, pid: checkPid, su: resp && resp.su, ms: (resp && (resp.ms || resp.m)) || "" });
+   if (!resp || resp.su != 1) {
+    window.showelsemodal((resp && (resp.ms || resp.m)) || "Profile check failed. Please try again.");
+    return;
+   }
+   //var resp = await fnj4("https://my1.in/3/d.php", payload0, 1, true, null, 20000, 0, 2, 1, 1);
    //hndlRspo70 (git/mr.js) normalises both response shapes, stores the row and returns it.
    var myRow = null;
-   if (typeof window.hndlRspo70 === "function") {
-    myRow = await window.hndlRspo70(resp);
+   var responseHandler = window.hndlRspo70;
+   if (typeof responseHandler === "function") {
+    myRow = await responseHandler(resp);
    }
    //  else if (resp && resp.su == 1) {
    //   myRow = (resp.mr && resp.mr.l && resp.mr.l[0]) || (Array.isArray(resp.l) && resp.l[0]) || null;

@@ -234,9 +234,6 @@ modalContentEl.insertAdjacentHTML('beforeend', `
 </div>
 `);
 
- // Add custom CSS for better styling
- addFilterModalStyles();
-
  // Paint the three place pickers
  initPlacePickers();
 
@@ -434,161 +431,12 @@ async function applyFilters() {
  }
 }
 
-function addFilterModalStyles() {
- if (!document.getElementById('filterModalStyles')) {
-  const style = document.createElement('style');
-  style.id = 'filterModalStyles';
-  style.textContent = `
-.filter-modal .modal-dialog {
-    margin: 5vh auto 1.75rem;
-    max-width: 500px; /* limits width */
-}
-.filter-modal .modal-content {
-    display: flex;
-    flex-direction: column;
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
-    box-shadow: 0 10px 30px rgba(78, 12, 35, 0.18);
-    max-height: 80vh; /* Minimized height */
-    overflow: hidden;
-}
-.filter-modal .modal-body {
-    flex: 1 1 auto;
-    padding: 12px !important;
-    max-height: none !important;
-    overflow-y: auto !important;
-}
-.filter-section {
-    background: #f8f9fa;
-    border: 1px solid #e9ecef;
-    border-radius: 8px;
-    padding: 10px 12px;
-}
-.filter-group {
-    margin-bottom: 8px;
-}
-.filter-label {
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: #495057;
-    margin-bottom: 4px;
-    display: flex;
-    align-items: center;
-}
-.filter-dropdown {
-    border: 1px solid var(--primary-dark) !important;
-    color: var(--primary-color) !important;
-    background: #fff !important;
-    border-radius: 8px !important;
-    padding: 8px 12px !important;
-    font-weight: 500;
-    font-size: 0.9rem;
-    transition: all 0.2s ease;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
-}
-.filter-dropdown:hover {
-    background: rgba(139, 30, 63, 0.06) !important;
-    border-color: var(--primary-dark) !important;
-    color: var(--primary-dark) !important;
-}
-.filter-dropdown:focus {
-    box-shadow: 0 0 0 3px rgba(201, 164, 92, 0.35) !important;
-}
-.filter-dropdown-menu {
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    box-shadow: 0 5px 15px rgba(36, 29, 18, 0.14);
-    margin-top: 5px !important;
-    max-height: 200px;
-    overflow-y: auto;
-}
-.filter-dropdown-menu .dropdown-item {
-    padding: 0;
-    border-radius: 6px;
-    margin: 1px 0;
-    background: transparent;
-}
-.filter-dropdown-menu .dropdown-item:hover,
-.filter-dropdown-menu .dropdown-item:focus {
-    background: rgba(139, 30, 63, 0.06);
-}
-.filter-dropdown-menu .form-check {
-    padding-left: 2.1em;
-    min-height: 30px;
-}
-.filter-dropdown-menu .form-check-label {
-    cursor: pointer;
-    font-size: 0.9rem;
-    color: var(--text-dark);
-    padding: 6px 10px 6px 2px;
-    min-height: 30px;
-    width: 100%;
-    border-radius: 6px;
-}
-.filter-input {
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    padding: 6px 10px;
-    font-size: 0.875rem;
-    transition: all 0.2s ease;
-}
-.filter-modal .filter-input {
-    border-color: var(--primary-dark) !important;
-}
-.filter-input:focus {
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 0.2rem rgba(201, 164, 92, 0.25);
-    outline: none;
-}
-.filter-dropdown-menu .filter-search-li {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    background: var(--bs-body-bg, #fff);
-    border-bottom: 1px solid var(--border-color);
-}
-#degreeSearch {
-    border: none;
-    border-radius: 0;
-    box-shadow: none !important;
-}
-.filter-modal .flt-place-box {
-    border-color: var(--primary-dark);
-    border-radius: 6px;
-    padding: 6px 10px;
-    font-size: 0.875rem;
-    min-height: 34px;
-    display: flex;
-    align-items: center;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-.tooltip.filter-tooltip .tooltip-inner {
-  background: #ffffff;
-  color: #c0392b;
-  border: 1px solid #c0392b;
-  font-weight: 600;
-}
-.tooltip.filter-tooltip.bs-tooltip-top .tooltip-arrow::before {
-  border-top-color: #c0392b;
-}
-@media (max-width: 576px) {
-    .filter-modal .modal-dialog {
-        margin: 5vh 0.5rem 0.5rem;
-    }
-    .filter-modal .modal-content {
-        max-height: 90vh;
-    }
-}
-`;
-  document.head.appendChild(style);
- }
+
 
  const modalElement = document.getElementById('filterModal');
  if (modalElement) {
   modalElement.classList.add('filter-modal');
  }
-}
 
 function setupCitySearchFocus() {
  [['degreeDropdown', 'degreeSearch']].forEach(([dropdownId, searchId]) => {
@@ -632,7 +480,7 @@ function initializeOccupationSelection() {
    window.OccupationButtonRef = occupationBtn;
    window.OccupationTextRef = occupationText;
 
-   await loadExe2Fn(33, [prepOccupationData, shoOccupationModal, "callBackfn_set_Occupations", current_Occupations, "selectedOccupations", "occupationText", 32], [1]);
+   await loadExe2Fn("occu.da", [prepOccupationData, shoOccupationModal, "callBackfn_set_Occupations", current_Occupations, "selectedOccupations", "occupationText", 32], [1]);
   });
  }
 }
@@ -650,7 +498,7 @@ function initializeDegreeSelection() {
    window.degreeButtonRef = degreeBtn;
    window.degreeTextRef = degreeText;
 
-   await loadExe2Fn(31, [prepDegData, shoDegModal, "callBackfn_set_degrees", current_degrees, "selectedDegrees", "degreeText"], [1]);
+   await loadExe2Fn("degs.da", [prepDegData, shoDegModal, "callBackfn_set_degrees", current_degrees, "selectedDegrees", "degreeText"], [1]);
   });
  }
 }
@@ -871,7 +719,7 @@ function ensurePlaceLib() {
   return Promise.resolve(true);
  }
  if (typeof loadExe2Fn !== 'function') return Promise.resolve(false);
- return Promise.resolve(loadExe2Fn(47, [null, null, null, null, null], [1]))
+ return Promise.resolve(loadExe2Fn("slCoTal.js", [null, null, null, null, null], [1]))
   .then(function () { return typeof window.setValByPrprtyDepthToElm === 'function'; })
   .catch(function () { return false; });
 }

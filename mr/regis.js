@@ -2,7 +2,6 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
 (function () {
  "use strict";
 
- var CSS_ID = "rgRegisCss";
  var MODAL_ID = "rgRegistrationModal";
  var rgAdmOpen = 0;
  var rgAudioOn = 1;
@@ -11,232 +10,7 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
  var activeClose = null;
  //fn 69 delete reasons: the server reads x1 as the negative status code
 
- var CSS = [
-  ".rg-overlay{",
-  "--rg-ember:#8B1E3F;--rg-ember-deep:#6E1733;--rg-gold:#c9a45c;--rg-gold-light:#e6cf9b;",
-  "--rg-ink:#241d12;--rg-muted:#6f6656;--rg-surface:#fffdf6;--rg-cream:#faf4e6;",
-  "--rg-err:#a33120;--rg-ok:#2e7d5b;",
-  "position:fixed;inset:0;z-index:1045;display:flex;align-items:center;justify-content:center;",
-  "padding:16px;background:rgba(30,24,12,.55);backdrop-filter:blur(3px);",
-  "opacity:0;transition:opacity .26s ease;box-sizing:border-box;overflow-x:hidden;",
-  "}",
-  ".rg-overlay.open{opacity:1;}",
-  //every form child sizes inside its own box: padding/borders can never add
-  //extra width and push a row past the screen edge
-  ".rg-overlay,.rg-overlay *{box-sizing:border-box;}",
-  ".rg-box{position:relative;width:100%;max-width:440px;background:var(--rg-surface);",
-  "border:1px solid rgba(201,164,92,.5);border-radius:20px;overflow:hidden;",
-  "box-shadow:0 24px 60px rgba(0,0,0,.35);transform:translateY(16px);",
-  "transition:transform .26s ease;max-height:92vh;overflow-y:auto;box-sizing:border-box;}",
-  ".rg-overlay.open .rg-box{transform:translateY(0);}",
-  ".rg-head{display:flex;align-items:center;gap:12px;padding:18px 20px 16px;color:#fff;",
-  "background-image:linear-gradient(135deg,var(--rg-ember),var(--rg-ember-deep));}",
-  ".rg-ic{flex:0 0 auto;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;",
-  "justify-content:center;font-size:18px;color:#2a2010;",
-  "background:linear-gradient(135deg,var(--rg-gold-light),var(--rg-gold));",
-  "box-shadow:0 6px 16px rgba(201,164,92,.45);}",
-  ".rg-titles{flex:1 1 auto;min-width:0;}",
-  ".rg-titles h3{margin:0;font-size:19px;line-height:1.25;color:#fff;}",
-  ".rg-titles p{margin:2px 0 0;font-size:12.5px;line-height:1.45;color:rgba(255,255,255,.82);}",
-  ".rg-x{flex:0 0 auto;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;",
-  "justify-content:center;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);",
-  "color:#fff;font-size:16px;cursor:pointer;transition:background .2s ease,transform .2s ease;}",
-  ".rg-x:hover{background:rgba(255,255,255,.28);transform:rotate(90deg);}",
-  ".rg-body{padding:18px 20px 20px;}",
-  ".rg-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;min-width:0;}",
-  ".rg-field{display:flex;flex-direction:column;gap:5px;min-width:0;overflow-wrap:anywhere;}",
-  ".rg-field.full{grid-column:1 / -1;}",
-  ".rg-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1.1px;",
-  "color:var(--rg-muted);}",
-  ".rg-label .rg-req{color:var(--rg-err);margin-left:3px;font-weight:700;}",
-  ".rg-inwrap{display:flex;align-items:stretch;border:1px solid var(--rg-ember-deep);",
-  "border-radius:12px;background:#fff;overflow:hidden;transition:border-color .2s ease,box-shadow .2s ease;",
-  "max-width:100%;min-width:0;}",
-  ".rg-inwrap:focus-within{border-color:var(--rg-gold);box-shadow:0 0 0 3px rgba(201,164,92,.22);}",
-  ".rg-prefix{display:flex;align-items:center;padding:0 10px;font-size:13.5px;font-weight:600;",
-  "color:var(--rg-muted);background:var(--rg-cream);border-right:1px solid rgba(150,120,70,.35);",
-  "user-select:none;}",
-  ".rg-in{flex:1 1 auto;min-width:0;height:46px;padding:0 12px;font-size:15px;color:var(--rg-ink);",
-  "background:transparent;border:0;outline:none;font-family:inherit;}",
-  ".rg-in::placeholder{color:#9c937f;}",
-  ".rg-selbox{min-height:46px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;cursor:pointer;",
-  "border:1px solid var(--rg-ember-deep);border-radius:12px;background:#fff;padding:7px 10px;",
-  "transition:border-color .2s ease,box-shadow .2s ease;max-width:100%;min-width:0;}",
-  ".rg-selbox:focus-within{border-color:var(--rg-gold);box-shadow:0 0 0 3px rgba(201,164,92,.22);}",
-  ".rg-selbox p{margin:0;color:#9c937f;font-size:14px;}",
-  ".rg-selbox>div{margin-top:0 !important;max-width:100%;min-width:0;}",
-  //value badges are built by slkt.js with inline styles; override them here so
-  //an older cached copy of that file can't reintroduce the nowrap overflow
-  ".rg-selbox .mra_-relation-badge{white-space:normal !important;overflow-wrap:anywhere;word-break:break-word;max-width:100%;line-height:1.3;}",
-  ".rg-selbox .rg-selopen{min-height:32px;padding:4px 14px;border-radius:999px;",
-  "border:1px dashed var(--rg-ember-deep);background:var(--rg-cream);color:var(--rg-muted);",
-  "font-size:13.5px;font-weight:600;cursor:pointer;}",
-  ".rg-selbox .rg-selopen:hover{border-color:var(--rg-gold);color:var(--rg-ink);}",
-  ".rg-selbox[data-locked=\"1\"]{cursor:default;background:#f4efe3;}",
-  ".rg-selbox[data-locked=\"1\"] button{display:none;}",
-  ".rg-date-wrap{position:relative;cursor:pointer;}",
-  ".rg-date-wrap .rg-in{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2;}",
-  ".rg-date-disp{display:flex;align-items:center;min-height:46px;padding:0 12px;font-size:15px;color:var(--rg-ink);",
-  "min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
-   ".rg-date-disp:empty::before{content:\"DD-MM-YYYY\";color:#9c937f;}",
-   ".rg-dt-row{display:flex;gap:10px;flex-wrap:wrap;min-width:0;}",
-   ".rg-dt-row .rg-inwrap{flex:1 1 130px;min-width:0;}",
-   "[id^=\"rgtime-\"]:empty::before{content:\"HH:MM\";color:#9c937f;}",
-  ".rg-cal{margin-left:auto;display:flex;align-items:center;padding:0 12px;color:var(--rg-muted);}",
-  "body .tempus-dominus-widget.show{z-index:100002 !important;}",
-  ".rg-snd{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));right:12px;z-index:6;",
-  "width:46px;height:46px;border-radius:50%;border:1px solid rgba(201,164,92,.6);",
-  "display:flex;align-items:center;justify-content:center;cursor:pointer;",
-  "background-image:linear-gradient(135deg,var(--rg-gold-light),var(--rg-gold));",
-  "color:#2a2010;font-size:18px;box-shadow:0 8px 20px rgba(0,0,0,.28);",
-  "transition:transform .18s ease,filter .2s ease;}",
-  ".rg-snd:hover{filter:brightness(1.07);}",
-  ".rg-snd:active{transform:scale(.94);}",
-  ".rg-snd.rg-snd-play{animation:rg-snd-pulse .9s ease-in-out infinite;}",
-  "@keyframes rg-snd-pulse{0%,100%{box-shadow:0 0 0 0 rgba(201,164,92,.55);}",
-  "50%{box-shadow:0 0 0 10px rgba(201,164,92,0);}}",
-  ".rg-in.rg-ta{height:auto;min-height:78px;padding:10px 12px;line-height:1.45;resize:vertical;}",
-  ".rg-dp{display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:100%;min-width:0;}",
-  ".rg-dp-thumb{width:clamp(104px,30vw,200px);height:clamp(104px,30vw,200px);min-height:0;border-radius:14px;",
-  "border:1px dashed var(--rg-ember-deep);",
-  "background:var(--rg-cream);display:flex;align-items:center;justify-content:center;overflow:hidden;",
-  "flex:0 0 auto;color:var(--rg-muted);font-size:32px;}",
-  ".rg-dp-thumb img{width:100%;height:100%;object-fit:cover;}",
-  ".rg-dp-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex:1 1 140px;min-width:0;}",
-  ".rg-dp-actions .rg-btn{height:44px;padding:0 12px;font-size:13px;white-space:nowrap;flex:0 0 auto;}",
-  ".rg-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;}",
-  ".rg-gal-item{position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;cursor:pointer;",
-  "border:1px solid rgba(201,164,92,.55);background:var(--rg-cream);}",
-  ".rg-gal-item:hover{border-color:var(--rg-gold);box-shadow:0 0 0 2px rgba(201,164,92,.35);}",
-  ".rg-gal-item img{width:100%;height:100%;object-fit:cover;display:block;}",
-  ".rg-gal-x{position:absolute;top:3px;right:3px;width:22px;height:22px;padding:0;border:none;",
-  "border-radius:50%;background:rgba(36,29,18,.68);color:#fff;font-size:12px;line-height:1;",
-  "display:flex;align-items:center;justify-content:center;cursor:pointer;}",
-  ".rg-gal-x:hover{background:var(--rg-err);}",
-  ".rg-gal-add{aspect-ratio:1/1;border:1px dashed var(--rg-ember-deep);border-radius:12px;",
-  "background:var(--rg-cream);color:var(--rg-muted);display:flex;flex-direction:column;gap:4px;",
-  "align-items:center;justify-content:center;cursor:pointer;font-size:11px;font-weight:600;}",
-  ".rg-gal-add i{font-size:20px;}",
-  ".rg-gal-add:hover{border-color:var(--rg-gold);color:var(--rg-ink);background:#fff;}",
-  ".rg-gal-add[disabled]{opacity:.5;cursor:not-allowed;}",
-  ".rg-msg{display:none;margin-top:14px;border-radius:12px;padding:10px 13px;font-size:13.5px;",
-  "line-height:1.45;}",
-  ".rg-msg.show{display:block;}",
-  ".rg-msg.err{color:var(--rg-err);background:rgba(163,49,32,.08);border:1px solid rgba(163,49,32,.28);}",
-  ".rg-msg.ok{color:var(--rg-ok);background:rgba(46,125,91,.09);border:1px solid rgba(46,125,91,.3);}",
-  ".rg-err{display:none;font-size:12px;font-weight:600;color:var(--rg-err);}",
-  ".rg-field.bad .rg-inwrap{border:4px solid var(--rg-err);box-shadow:0 0 0 2px rgba(163,49,32,.22);}",
-  ".rg-field.bad .rg-selbox{border:4px solid var(--rg-err);box-shadow:0 0 0 2px rgba(163,49,32,.22);}",
-  ".rg-field.bad .rg-dp-thumb{border:4px solid var(--rg-err) !important;box-shadow:0 0 0 2px rgba(163,49,32,.22);}",
-  ".rg-field.bad .rg-dp-actions .rg-btn{border-color:var(--rg-err);color:var(--rg-err);}",
-  ".rg-field.bad .rg-gal{outline:2px solid rgba(163,49,32,.35);outline-offset:2px;border-radius:12px;}",
-  ".rg-field.bad .rg-gal-add{border:4px solid var(--rg-err);box-shadow:0 0 0 2px rgba(163,49,32,.22);}",
-  ".rg-field.bad .rg-err{display:block;}",
-  ".rg-actions{display:flex;flex-direction:column;gap:10px;margin-top:18px;}",
-  ".rg-actions-row{flex-direction:row;align-items:stretch;}",
-  ".rg-actions-row #rgRegSend{flex:1 1 auto;min-width:0;}",
-  ".rg-reason{position:fixed;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;",
-  "padding:16px;background:rgba(30,24,12,.5);backdrop-filter:blur(2px);opacity:0;",
-  "transition:opacity .18s ease;}",
-  ".rg-reason.open{opacity:1;}",
-  ".rg-reason-box{width:100%;max-width:360px;max-height:90vh;overflow:auto;padding:18px 16px;",
-  "background:var(--rg-surface);border:1px solid rgba(201,164,92,.55);border-radius:16px;",
-  "box-shadow:0 18px 44px rgba(0,0,0,.32);transform:translateY(8px);transition:transform .18s ease;}",
-  ".rg-reason.open .rg-reason-box{transform:translateY(0);}",
-  ".rg-reason-title{font-size:16.5px;font-weight:700;color:var(--rg-ink);margin:0 0 4px;}",
-  ".rg-reason-sub{font-size:13px;line-height:1.45;color:var(--rg-muted);margin:0 0 10px;}",
-  ".rg-reason-opt{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;padding:11px 12px;",
-  "text-align:left;background:var(--rg-cream);border:1px solid rgba(201,164,92,.45);border-radius:10px;",
-  "font-family:inherit;font-size:14px;font-weight:600;color:var(--rg-ink);cursor:pointer;}",
-  ".rg-reason-opt:hover{background:#fff;border-color:var(--rg-gold);}",
-  ".rg-reason-num{flex:0 0 24px;height:24px;border-radius:50%;background:rgba(139,30,63,.1);",
-  "color:var(--rg-ember);display:inline-flex;align-items:center;justify-content:center;",
-  "font-size:12px;font-weight:700;}",
-  ".rg-reason-cancel{width:100%;height:42px;margin-top:12px;}",
-  ".rg-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;",
-  "border-radius:999px;border:1px solid transparent;font-size:15px;font-weight:600;cursor:pointer;",
-  "transition:filter .2s ease,transform .18s ease;}",
-  ".rg-btn:active{transform:scale(.985);}",
-  ".rg-btn:disabled{opacity:.6;cursor:not-allowed;}",
-  ".rg-btn[hidden]{display:none;}",
-  ".rg-btn-main{background-image:linear-gradient(135deg,var(--rg-ember),var(--rg-ember-deep));",
-  "color:#fff;box-shadow:0 10px 24px rgba(110,23,51,.3);}",
-  ".rg-btn-main:hover:not(:disabled){filter:brightness(1.08);}",
-  ".rg-btn-add{background-image:linear-gradient(135deg,#2e7d5b,#14402b);color:#fff;",
-  "box-shadow:0 10px 24px rgba(20,64,43,.3);}",
-  ".rg-btn-update{background-image:linear-gradient(135deg,#cf7b2a,#8a4708);color:#fff;",
-  "box-shadow:0 10px 24px rgba(138,71,8,.3);}",
-  ".rg-btn-ghost{background:transparent;color:var(--rg-muted);border-color:rgba(201,164,92,.55);}",
-  ".rg-btn-ghost:hover{background:var(--rg-cream);color:var(--rg-ink);}",
-  ".rg-btn-danger{flex:0 0 auto;padding:0 18px;background:transparent;color:var(--rg-err);",
-  "border-color:rgba(163,49,32,.55);white-space:nowrap;}",
-  ".rg-btn-danger:hover:not(:disabled){background:rgba(163,49,32,.08);}",
-  ".rgAlrdyRegMem{background:linear-gradient(135deg,var(--rg-gold-light),var(--rg-gold));color:var(--rg-ember-deep);border-color:var(--rg-gold);width:auto;margin:4px auto 0;padding:0 18px;height:42px;font-size:13.5px;}",
-  ".rg-view{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:11px 14px;}",
-  ".rg-view-item{display:flex;flex-direction:column;gap:3px;min-width:0;padding:8px 10px;",
-  "border:1px solid rgba(119,79,1,.9);border-radius:8px;background:var(--rg-surface,#fffdf6);}",
-  ".rg-view-item.full{grid-column:1 / -1;}",
-  ".rg-view-key{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--rg-muted);}",
-  ".rg-view-val{font-size:14.5px;line-height:1.4;color:var(--rg-ink);word-break:break-word;min-width:0;}",
-  ".rg-view-val:empty::before{content:\"\\2014\";color:#b9b1a2;}",
-  ".rg-view-val .rg-casc-tree{min-width:0;}",
-  ".rg-view-val .rg-casc-node{white-space:normal;overflow-wrap:anywhere;}",
-  ".rg-view-val .rg-casc-node.rg-casc-dash{color:var(--rg-muted);}",
-  //place values a2/b2/c3 read larger than the religion tree, without touching labels
-  ".rg-view-item.rg-view-place .rg-casc-node.lv0{font-size:16px;}",
-  ".rg-view-item.rg-view-place .rg-casc-node.lv1{font-size:15px;}",
-  ".rg-view-item.rg-view-place .rg-casc-node.lv2,",
-  ".rg-view-item.rg-view-place .rg-casc-node.lv3,",
-  ".rg-view-item.rg-view-place .rg-casc-node.lv4{font-size:14.5px;}",
-   ".rg-more{flex:0 0 auto;align-self:center;height:30px;min-width:58px;margin:0 8px 0 4px;",
-   "padding:0 12px;border-radius:999px;border:1px solid var(--rg-ember-deep);",
-   "background:var(--rg-cream);color:var(--rg-muted);font-size:12.5px;font-weight:700;",
-   "cursor:pointer;transition:border-color .2s ease,color .2s ease,background .2s ease;}",
-   ".rg-more:hover{border-color:var(--rg-gold);color:var(--rg-ink);background:#fff;}",
-   ".rg-more.rg-more-on{background:linear-gradient(135deg,var(--rg-gold-light),var(--rg-gold));color:var(--rg-ember-deep);border-color:var(--rg-gold);}",
-   ".rg-more.rg-more-on:hover{background:linear-gradient(135deg,var(--rg-gold),var(--rg-gold-light));color:var(--rg-ember-deep);border-color:var(--rg-ember-deep);}",
-   ".rg-morebtn{width:auto;height:34px;padding:0 18px;font-size:13px;border-radius:24px;grid-column:1 / -1;justify-self:center;margin:2px 0 10px;}",
-   ".rg-morepane{display:none;}",
-   ".rg-morepane.open{display:block;}",
-   ".rg-morepane-grid{grid-template-columns:1fr;}",
-   ".rg-morefold{grid-column:1 / -1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;min-width:0;}",
-   ".rg-cascbox{justify-content:space-between;align-items:flex-start;max-width:100%;min-width:0;}",
-   ".rg-cascbox-val{font-size:15px;color:var(--rg-ink);min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
-   ".rg-cascbox-val.empty{color:#9c937f;}",
-   ".rg-casc-tree{display:flex;flex-direction:column;gap:1px;min-width:0;max-width:100%;}",
-   ".rg-casc-node{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
-   ".rg-casc-node.lv0{font-size:.9rem;font-weight:600;color:#8B1E3F;}",
-   ".rg-casc-node.lv1{font-size:.85rem;color:#6E1733;padding-left:16px;}",
-   ".rg-casc-node.lv2{font-size:.8rem;color:#212529;padding-left:32px;}",
-   ".rg-casc-node.lv3{font-size:.78rem;color:#212529;padding-left:48px;}",
-   ".rg-casc-node.lv4{font-size:.76rem;color:#212529;padding-left:64px;}",
-   ".rg-casc-node.lv1::before,.rg-casc-node.lv2::before,.rg-casc-node.lv3::before,.rg-casc-node.lv4::before{content:\"⤵ \";color:#c9a45c;font-size:.7rem;}",
-   ".rg-cascbox[data-locked=\"1\"]{cursor:pointer;background:#fff;}",
-   ".rg-cascbox[data-locked=\"1\"] .rg-selopen{display:inline-flex !important;}",
-  "@media (max-width:480px){",
-  ".rg-overlay{align-items:flex-end;padding:0;}",
-  ".rg-box{max-width:none;border-radius:20px 20px 0 0;max-height:92vh;",
-  "padding-bottom:env(safe-area-inset-bottom);}",
-  ".rg-overlay.open .rg-box{transform:translateY(0);}",
-  ".rg-body{padding:16px 16px calc(20px + env(safe-area-inset-bottom));}",
-  ".rg-head{padding:16px 16px 14px;}",
-  ".rg-titles h3{font-size:18px;}",
-  ".rg-actions-row{gap:8px;}",
-  ".rg-actions-row .rg-btn{font-size:14px;gap:6px;}",
-  ".rg-actions-row .rg-btn-danger{padding:0 12px;}",
-  "}",
-  "@media (prefers-reduced-motion:reduce){",
-  ".rg-overlay,.rg-box,.rg-x,.rg-btn{transition:none !important;}",
-  "}"
- ].join("");
 
- function ensureCss() {
-  if (document.getElementById(CSS_ID)) return;
-  var s = document.createElement("style");
-  s.id = CSS_ID;
-  s.textContent = CSS;
-  document.head.appendChild(s);
- }
 
  function esc(v) {
   if (v === null || v === undefined) return "";
@@ -319,18 +93,18 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
  //config-driven select specs from mr.da (selectFields); built-ins are the fallback
  function selFieldsCfg() {
   var out = {};
-Object.keys(BUILTIN_SEL_FIELDS).forEach(function (k) {
-    var c = BUILTIN_SEL_FIELDS[k];
+  Object.keys(BUILTIN_SEL_FIELDS).forEach(function (k) {
+   var c = BUILTIN_SEL_FIELDS[k];
+   out[k] = { arr: c.arr, multi: c.multi, parent: c.parent, canAdd: c.canAdd, depth: c.depth, show: c.show };
+  });
+  var cfg = rgCfg().selectFields;
+  if (cfg && typeof cfg === "object") {
+   Object.keys(cfg).forEach(function (k) {
+    var c = cfg[k] || {};
+    if (!c.arr) return;
     out[k] = { arr: c.arr, multi: c.multi, parent: c.parent, canAdd: c.canAdd, depth: c.depth, show: c.show };
    });
-   var cfg = rgCfg().selectFields;
-   if (cfg && typeof cfg === "object") {
-    Object.keys(cfg).forEach(function (k) {
-     var c = cfg[k] || {};
-     if (!c.arr) return;
-     out[k] = { arr: c.arr, multi: c.multi, parent: c.parent, canAdd: c.canAdd, depth: c.depth, show: c.show };
-    });
-   }
+  }
   return out;
  }
 
@@ -782,8 +556,8 @@ Object.keys(BUILTIN_SEL_FIELDS).forEach(function (k) {
   //a country in the first slot with its city in the last slot is a flat-country
   //picker row (Germany + Aach), not country + state
   if (filled.length === 2 && filled[0].key === grp[0] &&
-      filled[1].key === grp[grp.length - 1] &&
-      viewPlaceCountry(filled[0].ids[0]) && filled[1].ids.length === 1) {
+   filled[1].key === grp[grp.length - 1] &&
+   viewPlaceCountry(filled[0].ids[0]) && filled[1].ids.length === 1) {
    add([filled[0].ids[0], filled[1].ids[0]], true);
   }
   //new rows: the stored level order already starts with the country
@@ -808,7 +582,7 @@ Object.keys(BUILTIN_SEL_FIELDS).forEach(function (k) {
    //city - otherwise a real country id (108 = Japan) is misread as the India city with
    //the same id (108 = Basti). A lone city id keeps the old default-country reading.
    if (firstLegacyCity && filled[0].key === grp[0] && ids.length > 1 &&
-       viewPlaceCountry(filled[0].ids[0])) firstLegacyCity = false;
+    viewPlaceCountry(filled[0].ids[0])) firstLegacyCity = false;
    var addDefault = firstLegacyCity;
    if (!addDefault) {
     var hasCountry = false;
@@ -1124,51 +898,51 @@ Object.keys(BUILTIN_SEL_FIELDS).forEach(function (k) {
   return "";
  }
 
-  // Resolve a comma path ("countryId,stateId,districtId,talukaId") against a
-  // nested hierarchy list ("var_ctco,@ctry,x,x") into "Country / State / ...".
-  // The shared resolver in git/mr.js understands the "@ctry" country level
-  // (children come from the country's own var_<iso2>tal list); the local loop
-  // below is the plain-nesting fallback.
-  function rgDepthNameFromList(listName, path) {
-   if (!listName || path === null || path === undefined || path === "") return "";
-   if (typeof window.__mrPathName === "function") {
-    try { return window.__mrPathName(listName, path) || ""; } catch (ePN) { }
-   }
-   var parts = String(listName).split(",").map(function (p) { return p.trim(); });
-   var top = window[parts[0]];
-   if (!Array.isArray(top)) return "";
-   var childKeys = parts.slice(1);
-   var ids = String(path).split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-   var names = [];
-   var arr = top;
-   for (var i = 0; i < ids.length; i++) {
-    var found = null;
-    for (var j = 0; j < arr.length; j++) {
-     if (arr[j] && String(arr[j].a) === ids[i]) { found = arr[j]; break; }
-    }
-    if (!found) break;
-    names.push(found.e != null ? String(found.e) : "");
-    arr = (i < childKeys.length) ? (found[childKeys[i]] || []) : [];
-   }
-   return names.filter(Boolean).join(" / ");
+ // Resolve a comma path ("countryId,stateId,districtId,talukaId") against a
+ // nested hierarchy list ("var_ctco,@ctry,x,x") into "Country / State / ...".
+ // The shared resolver in git/mr.js understands the "@ctry" country level
+ // (children come from the country's own var_<iso2>tal list); the local loop
+ // below is the plain-nesting fallback.
+ function rgDepthNameFromList(listName, path) {
+  if (!listName || path === null || path === undefined || path === "") return "";
+  if (typeof window.__mrPathName === "function") {
+   try { return window.__mrPathName(listName, path) || ""; } catch (ePN) { }
   }
-
-  // Format one field's stored value for read-only display (dates/phone/select lookups).
-  function rgFieldValue(key, base) {
-   var raw = baseVal(base, key);
-   if (raw === "") return "";
-   if (key === "g") return fmtDdMmYyyy(raw) || raw;
-   if (key === "l") return toDisplayPhone(raw);
-   //height: show the same feet.inches form the form/pattern uses ("5.50" -> "5.5")
-   if (key === "h") return rgNormalizeHeight(raw);
-   var cfg = selCfg(key);
-   if (!cfg) return raw;
-   if (isTreeField(key)) {
-    //address picker roots store their five level ids apart; resolve the joined path
-    if (PLACE_GROUPS[key]) raw = placePathFromBase(base, key);
-    return rgDepthNameFromList(cfg.arr, raw) || raw;
+  var parts = String(listName).split(",").map(function (p) { return p.trim(); });
+  var top = window[parts[0]];
+  if (!Array.isArray(top)) return "";
+  var childKeys = parts.slice(1);
+  var ids = String(path).split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+  var names = [];
+  var arr = top;
+  for (var i = 0; i < ids.length; i++) {
+   var found = null;
+   for (var j = 0; j < arr.length; j++) {
+    if (arr[j] && String(arr[j].a) === ids[i]) { found = arr[j]; break; }
    }
-   if (cfg.multi) {
+   if (!found) break;
+   names.push(found.e != null ? String(found.e) : "");
+   arr = (i < childKeys.length) ? (found[childKeys[i]] || []) : [];
+  }
+  return names.filter(Boolean).join(" / ");
+ }
+
+ // Format one field's stored value for read-only display (dates/phone/select lookups).
+ function rgFieldValue(key, base) {
+  var raw = baseVal(base, key);
+  if (raw === "") return "";
+  if (key === "g") return fmtDdMmYyyy(raw) || raw;
+  if (key === "l") return toDisplayPhone(raw);
+  //height: show the same feet.inches form the form/pattern uses ("5.50" -> "5.5")
+  if (key === "h") return rgNormalizeHeight(raw);
+  var cfg = selCfg(key);
+  if (!cfg) return raw;
+  if (isTreeField(key)) {
+   //address picker roots store their five level ids apart; resolve the joined path
+   if (PLACE_GROUPS[key]) raw = placePathFromBase(base, key);
+   return rgDepthNameFromList(cfg.arr, raw) || raw;
+  }
+  if (cfg.multi) {
    return String(raw).split(",").map(function (v) {
     var t = v.trim();
     return rgNameFromList(cfg.arr, t) || t;
@@ -1177,226 +951,225 @@ Object.keys(BUILTIN_SEL_FIELDS).forEach(function (k) {
   return rgNameFromList(cfg.arr, raw) || raw;
  }
 
-  // Read-only label/value grid reusing the registration (rg-) design.
-  // Exposed so the profile-details module can render another member's data.
-  // The rows come strictly from config colsToDispOnCard (no fallback, no
-  // auto-append); colsToDispOnCardOnMoreBtn holds the extra rows revealed by the
-  // detail "more" button. The "u" token is not a row - it toggles the hero DP
-  // and is read by mrDetailShowDp.
-  function mrDetailSeq() {
-   return splitCsv(rgCfg().colsToDispOnCard || "");
-  }
+ // Read-only label/value grid reusing the registration (rg-) design.
+ // Exposed so the profile-details module can render another member's data.
+ // The rows come strictly from config colsToDispOnCard (no fallback, no
+ // auto-append); colsToDispOnCardOnMoreBtn holds the extra rows revealed by the
+ // detail "more" button. The "u" token is not a row - it toggles the hero DP
+ // and is read by mrDetailShowDp.
+ function mrDetailSeq() {
+  return splitCsv(rgCfg().colsToDispOnCard || "");
+ }
 
-  function mrDetailMoreSeq() {
-   return splitCsv(rgCfg().colsToDispOnCardOnMoreBtn || "");
-  }
+ function mrDetailMoreSeq() {
+  return splitCsv(rgCfg().colsToDispOnCardOnMoreBtn || "");
+ }
 
-  function mrDetailHideSet(hiddenKeys) {
-   var hideSet = {};
-   if (Array.isArray(hiddenKeys)) hiddenKeys.forEach(function (k) { hideSet[k] = 1; });
-   else splitCsv(hiddenKeys).forEach(function (k) { hideSet[k] = 1; });
-   return hideSet;
-  }
+ function mrDetailHideSet(hiddenKeys) {
+  var hideSet = {};
+  if (Array.isArray(hiddenKeys)) hiddenKeys.forEach(function (k) { hideSet[k] = 1; });
+  else splitCsv(hiddenKeys).forEach(function (k) { hideSet[k] = 1; });
+  return hideSet;
+ }
 
-  //true when the hero DP should render: "u" is in the detail sequence and not hidden
-  function mrDetailShowDp(hiddenKeys) {
-   if (mrDetailSeq().indexOf("u") < 0) return false;
-   return !mrDetailHideSet(hiddenKeys).u;
-  }
+ //true when the hero DP should render: "u" is in the detail sequence and not hidden
+ function mrDetailShowDp(hiddenKeys) {
+  if (mrDetailSeq().indexOf("u") < 0) return false;
+  return !mrDetailHideSet(hiddenKeys).u;
+ }
 
-  //display names for a nested select field (e.g. k -> var_caste_rlgns,x,x), walking
-  //the field's own arr path and the field chain (root -> child by parent). Works
-  //without any moreinfo declaration, so it is the primary religion-chain resolver.
-  function treeChainNames(profile, rootKey) {
-   var cfg = selCfg(rootKey);
-   if (!cfg) return [];
-   var parts = String(cfg.arr || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-   if (parts.length < 2) return [];
-   var arrName = parts[0];
-   var segs = parts.slice(1);
-   var keys = [rootKey];
-   var cur = rootKey;
-   for (var d = 0; d < segs.length; d++) {
-    var kids = childKeysOf(cur);
-    if (!kids.length) break;
-    keys.push(kids[0]);
-    cur = kids[0];
+ //display names for a nested select field (e.g. k -> var_caste_rlgns,x,x), walking
+ //the field's own arr path and the field chain (root -> child by parent). Works
+ //without any moreinfo declaration, so it is the primary religion-chain resolver.
+ function treeChainNames(profile, rootKey) {
+  var cfg = selCfg(rootKey);
+  if (!cfg) return [];
+  var parts = String(cfg.arr || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+  if (parts.length < 2) return [];
+  var arrName = parts[0];
+  var segs = parts.slice(1);
+  var keys = [rootKey];
+  var cur = rootKey;
+  for (var d = 0; d < segs.length; d++) {
+   var kids = childKeysOf(cur);
+   if (!kids.length) break;
+   keys.push(kids[0]);
+   cur = kids[0];
+  }
+  var names = [];
+  var list = Array.isArray(window[arrName]) ? window[arrName] : [];
+  for (var i = 0; i < keys.length; i++) {
+   var id = baseVal(profile, keys[i]);
+   if (!id || id === "0") break;
+   var found = null;
+   for (var j = 0; j < list.length; j++) {
+    if (list[j] && String(list[j].a) === String(id)) { found = list[j]; break; }
    }
-   var names = [];
-   var list = Array.isArray(window[arrName]) ? window[arrName] : [];
-   for (var i = 0; i < keys.length; i++) {
-    var id = baseVal(profile, keys[i]);
-    if (!id || id === "0") break;
-    var found = null;
-    for (var j = 0; j < list.length; j++) {
-     if (list[j] && String(list[j].a) === String(id)) { found = list[j]; break; }
-    }
-    if (!found) break;
-    names.push(found.e != null ? String(found.e) : "");
-    var seg = (i < segs.length) ? segs[i] : "x";
-    list = (found && Array.isArray(found[seg])) ? found[seg] : [];
+   if (!found) break;
+   names.push(found.e != null ? String(found.e) : "");
+   var seg = (i < segs.length) ? segs[i] : "x";
+   list = (found && Array.isArray(found[seg])) ? found[seg] : [];
+  }
+  return names.filter(Boolean);
+ }
+
+ //religion -> caste -> sub caste display names for a profile, walking the nested
+ //caste.da arrays (var_caste_rlgns -> .x -> .x). Empty when nothing is set.
+ function cascChainNames(profile, rootKey) {
+  //prefer the field's own nested selectFields path (no moreinfo needed)
+  var viaFields = treeChainNames(profile, rootKey);
+  if (viaFields.length) return viaFields;
+  var levels = cascadeLevels(rootKey);
+  var names = [];
+  var item = null;
+  for (var i = 0; i < levels.length; i++) {
+   var id = baseVal(profile, levels[i].key);
+   if (!id) break;
+   var list;
+   if (i === 0) list = Array.isArray(window[levels[0].arr]) ? window[levels[0].arr] : [];
+   else if (levels[i].nested) list = (item && Array.isArray(item[levels[i].prop])) ? item[levels[i].prop] : [];
+   else list = Array.isArray(window[levels[i].arr]) ? window[levels[i].arr] : [];
+   var found = null;
+   for (var j = 0; j < list.length; j++) {
+    if (list[j] && String(list[j].a) === String(id)) { found = list[j]; break; }
    }
-   return names.filter(Boolean);
+   if (!found) break;
+   names.push(found.e != null ? String(found.e) : "");
+   item = found;
   }
+  return names.filter(Boolean);
+ }
 
-  //religion -> caste -> sub caste display names for a profile, walking the nested
-  //caste.da arrays (var_caste_rlgns -> .x -> .x). Empty when nothing is set.
-  function cascChainNames(profile, rootKey) {
-   //prefer the field's own nested selectFields path (no moreinfo needed)
-   var viaFields = treeChainNames(profile, rootKey);
-   if (viaFields.length) return viaFields;
-   var levels = cascadeLevels(rootKey);
-   var names = [];
-   var item = null;
-   for (var i = 0; i < levels.length; i++) {
-    var id = baseVal(profile, levels[i].key);
-    if (!id) break;
-    var list;
-    if (i === 0) list = Array.isArray(window[levels[0].arr]) ? window[levels[0].arr] : [];
-    else if (levels[i].nested) list = (item && Array.isArray(item[levels[i].prop])) ? item[levels[i].prop] : [];
-    else list = Array.isArray(window[levels[i].arr]) ? window[levels[i].arr] : [];
-    var found = null;
-    for (var j = 0; j < list.length; j++) {
-     if (list[j] && String(list[j].a) === String(id)) { found = list[j]; break; }
-    }
-    if (!found) break;
-    names.push(found.e != null ? String(found.e) : "");
-    item = found;
-   }
-   return names.filter(Boolean);
+ //the cascade chain rendered like the selection box (indented tree nodes)
+ function cascTreeHtml(names) {
+  return '<div class="rg-casc-tree">' + names.map(function (nm, i) {
+   var dash = (nm === "-" || nm === "\u2014") ? " rg-casc-dash" : "";
+   return '<div class="rg-casc-node lv' + i + dash + '">' + esc(nm) + "</div>";
+  }).join("") + "</div>";
+ }
+
+ //numeric zero placeholders (Education "0", Package Lk "0.00") and an unset
+ //select id ("0") mean "not provided" in the read-only view: print a dash
+ function mrZeroText(v) {
+  if (v === null || v === undefined) return false;
+  return /^[+-]?0+(?:\.0+)?$/.test(String(v).trim().replace(/,/g, ""));
+ }
+
+ function mrRenderProfileReadonly(profile, hiddenKeys, galleryHtmlStr) {
+  profile = profile || {};
+  ensureSelLists();
+  var map = rgCfg().fieldNameMap || rgP().fieldNameMap || {};
+  var hideSet = mrDetailHideSet(hiddenKeys);
+  var seq = mrDetailSeq();
+  if (!seq.length) return "";
+  var fullSet = sepRowCardSet();
+  //when the k cascade tree is shown its child rows (k1/k2) are redundant
+  var kTreeOn = cascChainNames(profile, "k").length > 0;
+  var out = "";
+  var rows = "";
+  var headDone = false;
+  var galDone = false;
+  function flushRows() {
+   if (rows === "") return;
+   if (!headDone) { out += '<div class="mrd-section">Details</div>'; headDone = true; }
+   out += '<div class="rg-view">' + rows + '</div>';
+   rows = "";
   }
-
-  //the cascade chain rendered like the selection box (indented tree nodes)
-  function cascTreeHtml(names) {
-   return '<div class="rg-casc-tree">' + names.map(function (nm, i) {
-    var dash = (nm === "-" || nm === "\u2014") ? " rg-casc-dash" : "";
-    return '<div class="rg-casc-node lv' + i + dash + '">' + esc(nm) + "</div>";
-   }).join("") + "</div>";
-  }
-
-  //numeric zero placeholders (Education "0", Package Lk "0.00") and an unset
-  //select id ("0") mean "not provided" in the read-only view: print a dash
-  function mrZeroText(v) {
-   if (v === null || v === undefined) return false;
-   return /^[+-]?0+(?:\.0+)?$/.test(String(v).trim().replace(/,/g, ""));
-  }
-
-function mrRenderProfileReadonly(profile, hiddenKeys, galleryHtmlStr) {
-    profile = profile || {};
-    ensureSelLists();
-    var map = rgCfg().fieldNameMap || rgP().fieldNameMap || {};
-    var hideSet = mrDetailHideSet(hiddenKeys);
-    var seq = mrDetailSeq();
-    if (!seq.length) return "";
-    var fullSet = sepRowCardSet();
-    //when the k cascade tree is shown its child rows (k1/k2) are redundant
-    var kTreeOn = cascChainNames(profile, "k").length > 0;
-    var out = "";
-    var rows = "";
-    var headDone = false;
-    var galDone = false;
-    function flushRows() {
-     if (rows === "") return;
-     if (!headDone) { out += '<div class="mrd-section">Details</div>'; headDone = true; }
-     out += '<div class="rg-view">' + rows + '</div>';
-     rows = "";
-    }
-    //value + label for one detail key; null = nothing to print
-    function detailRow(k) {
-     if (!k || k === "u" || k === "u1") return null;
-     if (hideSet[k] || SKIP_UI[k]) return null;
-     var v;
-     var keyLabel;
-     if (k === "age") {
-      //synthetic row: age computed from the "g" birth date via calculateAge (mr.js)
-      keyLabel = "Age";
-      var ag = (typeof window.calculateAge === "function" && profile && profile.g)
-       ? window.calculateAge(profile.g) : "";
-      v = (ag !== null && ag !== "" && ag !== "Unknown") ? (ag + " yrs") : "-";
-     } else {
-      if (map[k] === undefined) return null;
-      keyLabel = labelText(map, k);
-      //religion -> caste -> sub caste: show the cascade chain (tree when k is a
-      //"showTreeView" field, flat "a / b / c" otherwise)
-      if (k === "k") {
-       var kNames = cascChainNames(profile, "k");
-       if (kNames.length) {
-        return { label: keyLabel, val: kNames.join(" / "), valHtml: isTreeField("k") ? cascTreeHtml(kNames) : null };
-       }
-      }
-      //place picker roots (a2/b2/c3): resolve the stored levels (new rows and
-      //the old country+city pairs) into names for display only
-      if (PLACE_GROUPS[k]) {
-       var pRes = viewResolvePlace(profile, k);
-       if (!pRes.ids.length) return null;
-       if (!pRes.names.length) return { label: keyLabel, val: "\u2014" };
-       return { label: keyLabel, val: pRes.levels.join(" / "), valHtml: isTreeField(k) ? cascTreeHtml(pRes.levels) : null };
-      }
-      v = rgFieldValue(k, profile);
+  //value + label for one detail key; null = nothing to print
+  function detailRow(k) {
+   if (!k || k === "u" || k === "u1") return null;
+   if (hideSet[k] || SKIP_UI[k]) return null;
+   var v;
+   var keyLabel;
+   if (k === "age") {
+    //synthetic row: age computed from the "g" birth date via calculateAge (mr.js)
+    keyLabel = "Age";
+    var ag = (typeof window.calculateAge === "function" && profile && profile.g)
+     ? window.calculateAge(profile.g) : "";
+    v = (ag !== null && ag !== "" && ag !== "Unknown") ? (ag + " yrs") : "-";
+   } else {
+    if (map[k] === undefined) return null;
+    keyLabel = labelText(map, k);
+    //religion -> caste -> sub caste: show the cascade chain (tree when k is a
+    //"showTreeView" field, flat "a / b / c" otherwise)
+    if (k === "k") {
+     var kNames = cascChainNames(profile, "k");
+     if (kNames.length) {
+      return { label: keyLabel, val: kNames.join(" / "), valHtml: isTreeField("k") ? cascTreeHtml(kNames) : null };
      }
-     //0 / 0.00 / 0.0 from numeric inputs, and a select id with no matching
-     //list entry (e.g. Business "0"), read as "not provided" -> show "-"
-     if (mrZeroText(v)) v = "-";
-     //skip fields that resolved to nothing, so blank columns don't print empty rows
-     if (v === null || v === undefined || String(v).trim() === "") return null;
-     return { label: keyLabel, val: String(v) };
     }
-    function rowHtml(k, r) {
-     var valHtml = r.valHtml || esc(r.val);
-     var cls = "rg-view-item" +
-      (fullSet[k] ? " full" : "") +
-      (PLACE_GROUPS[k] ? " rg-view-place" : "");
-     return '<div class="' + cls + '">' +
-      '<span class="rg-view-key">' + esc(r.label) + '</span>' +
-      '<span class="rg-view-val">' + valHtml + '</span></div>';
+    //place picker roots (a2/b2/c3): resolve the stored levels (new rows and
+    //the old country+city pairs) into names for display only
+    if (PLACE_GROUPS[k]) {
+     var pRes = viewResolvePlace(profile, k);
+     if (!pRes.ids.length) return null;
+     if (!pRes.names.length) return { label: keyLabel, val: "\u2014" };
+     return { label: keyLabel, val: pRes.levels.join(" / "), valHtml: isTreeField(k) ? cascTreeHtml(pRes.levels) : null };
     }
-    seq.forEach(function (k) {
-     if (!k || k === "u") return;
-     if (kTreeOn && (k === "k1" || k === "k2")) return;
-     if (k === "u1") {
-      //gallery sits at the "u1" position of colsToDispOnCard
-      if (!hideSet.u1 && !galDone && galleryHtmlStr) { flushRows(); out += galleryHtmlStr; galDone = true; }
-      return;
-     }
-     var r = detailRow(k);
-     if (r) rows += rowHtml(k, r);
-    });
-    flushRows();
-    //extra rows behind the "more" button: colsToDispOnCardOnMoreBtn minus colsToDispOnCard
-    var moreRows = "";
-    mrDetailMoreSeq().forEach(function (k) {
-     if (!k || seq.indexOf(k) >= 0) return;
-     if (kTreeOn && (k === "k1" || k === "k2")) return;
-     var r = detailRow(k);
-     if (r) moreRows += rowHtml(k, r);
-    });
-    if (moreRows) {
-     if (!headDone) { out += '<div class="mrd-section">Details</div>'; headDone = true; }
-     out += '<div class="rg-view mrd-more" data-more hidden>' + moreRows + '</div>' +
-      '<button type="button" class="rg-btn rg-morebtn mrd-morebtn" data-more-btn ' +
-      'onclick="mrDetailMoreToggle(this)">' +
-      '<i class="fa-solid fa-chevron-down"></i><span>more</span></button>';
-    }
-    return out;
+    v = rgFieldValue(k, profile);
    }
+   //0 / 0.00 / 0.0 from numeric inputs, and a select id with no matching
+   //list entry (e.g. Business "0"), read as "not provided" -> show "-"
+   if (mrZeroText(v)) v = "-";
+   //skip fields that resolved to nothing, so blank columns don't print empty rows
+   if (v === null || v === undefined || String(v).trim() === "") return null;
+   return { label: keyLabel, val: String(v) };
+  }
+  function rowHtml(k, r) {
+   var valHtml = r.valHtml || esc(r.val);
+   var cls = "rg-view-item" +
+    (fullSet[k] ? " full" : "") +
+    (PLACE_GROUPS[k] ? " rg-view-place" : "");
+   return '<div class="' + cls + '">' +
+    '<span class="rg-view-key">' + esc(r.label) + '</span>' +
+    '<span class="rg-view-val">' + valHtml + '</span></div>';
+  }
+  seq.forEach(function (k) {
+   if (!k || k === "u") return;
+   if (kTreeOn && (k === "k1" || k === "k2")) return;
+   if (k === "u1") {
+    //gallery sits at the "u1" position of colsToDispOnCard
+    if (!hideSet.u1 && !galDone && galleryHtmlStr) { flushRows(); out += galleryHtmlStr; galDone = true; }
+    return;
+   }
+   var r = detailRow(k);
+   if (r) rows += rowHtml(k, r);
+  });
+  flushRows();
+  //extra rows behind the "more" button: colsToDispOnCardOnMoreBtn minus colsToDispOnCard
+  var moreRows = "";
+  mrDetailMoreSeq().forEach(function (k) {
+   if (!k || seq.indexOf(k) >= 0) return;
+   if (kTreeOn && (k === "k1" || k === "k2")) return;
+   var r = detailRow(k);
+   if (r) moreRows += rowHtml(k, r);
+  });
+  if (moreRows) {
+   if (!headDone) { out += '<div class="mrd-section">Details</div>'; headDone = true; }
+   out += '<div class="rg-view mrd-more" data-more hidden>' + moreRows + '</div>' +
+    '<button type="button" class="rg-btn rg-morebtn mrd-morebtn" data-more-btn ' +
+    'onclick="mrDetailMoreToggle(this)">' +
+    '<i class="fa-solid fa-chevron-down"></i><span>more</span></button>';
+  }
+  return out;
+ }
 
-  //toggle for the detail "more" block (reveals colsToDispOnCardOnMoreBtn rows)
-  window.mrDetailMoreToggle = function (btn) {
-   try {
-    var wrap = btn && btn.parentNode ? btn.parentNode : null;
-    var box = wrap ? wrap.querySelector(".mrd-more") : null;
-    if (!box) return;
-    var open = box.hasAttribute("hidden");
-    if (open) box.removeAttribute("hidden"); else box.setAttribute("hidden", "");
-    btn.innerHTML = open
-     ? '<i class="fa-solid fa-chevron-up"></i><span>less</span>'
-     : '<i class="fa-solid fa-chevron-down"></i><span>more</span>';
-   } catch (e) { }
-  };
+ //toggle for the detail "more" block (reveals colsToDispOnCardOnMoreBtn rows)
+ window.mrDetailMoreToggle = function (btn) {
+  try {
+   var wrap = btn && btn.parentNode ? btn.parentNode : null;
+   var box = wrap ? wrap.querySelector(".mrd-more") : null;
+   if (!box) return;
+   var open = box.hasAttribute("hidden");
+   if (open) box.removeAttribute("hidden"); else box.setAttribute("hidden", "");
+   btn.innerHTML = open
+    ? '<i class="fa-solid fa-chevron-up"></i><span>less</span>'
+    : '<i class="fa-solid fa-chevron-down"></i><span>more</span>';
+  } catch (e) { }
+ };
 
-  window.mrRegisEnsureCss = ensureCss;
-  window.mrRenderProfileReadonly = mrRenderProfileReadonly;
-  window.mrDetailShowDp = mrDetailShowDp;
+ window.mrRenderProfileReadonly = mrRenderProfileReadonly;
+ window.mrDetailShowDp = mrDetailShowDp;
 
  function sanitizeTel(el) {
   var d = el.value.replace(/\D/g, ""); if (d.length > 10 && d.slice(0, 2) === "91") d = d.slice(2);
@@ -1422,9 +1195,9 @@ function mrRenderProfileReadonly(profile, hiddenKeys, galleryHtmlStr) {
   el.value = i + (dot >= 0 ? "." + d : "");
  }
 
-  function maskEducation(el) {
-   el.value = el.value.replace(/\D/g, "").slice(0, 2);
-  }
+ function maskEducation(el) {
+  el.value = el.value.replace(/\D/g, "").slice(0, 2);
+ }
 
  function normalizeDecimal2(el) {
   var name = el.getAttribute ? el.getAttribute("data-name") : "";
@@ -2122,7 +1895,7 @@ function mrRenderProfileReadonly(profile, hiddenKeys, galleryHtmlStr) {
 
  async function findProfile(id) {
   try {
-    const profilesData = await dbDexieManager.getAllRecords(dbnm, 'mr');
+   const profilesData = await dbDexieManager.getAllRecords(dbnm, 'mr');
    if (typeof profilesData !== "undefined" && Array.isArray(profilesData)) {
     for (var i = 0; i < profilesData.length; i++) {
      if (profilesData[i] && String(profilesData[i].a) === String(id)) return profilesData[i];
@@ -2216,7 +1989,6 @@ function mrRenderProfileReadonly(profile, hiddenKeys, galleryHtmlStr) {
  }
 
  window.showRegistrationModal = async function (recordId, opts) {
-  ensureCss();
   bindSelGuards();
   selOverlayOpen = false;
   var prev = document.getElementById(MODAL_ID);
@@ -2240,36 +2012,36 @@ function mrRenderProfileReadonly(profile, hiddenKeys, galleryHtmlStr) {
   var isUpdate = recordId != null && recordId !== "" && Number(recordId) > 0;
   var hideSet = {};
   var seqOrder = isUpdate ? (C.colsToShowOnProfileUpdate || P.colsToShowOnProfileUpdate || "")
-                          : (C.colsToShowOnProfileSave || P.colsToShowOnProfileSave || "");
+   : (C.colsToShowOnProfileSave || P.colsToShowOnProfileSave || "");
   var reqKeys = splitCsv(isUpdate
    ? (C.colsRequiredOnProfileUpdate || P.colsRequiredOnProfileUpdate || "")
    : (C.colsRequiredOnProfileSave || P.colsRequiredOnProfileSave || ""));
   //the show list is the visible set; required-but-not-shown keys (e.g. "a" on update)
   //are submitted as hidden carry inputs so their stored values survive the save
   var submitKeys = splitCsv(seqOrder).concat(reqKeys);
-   //image-gallery cap; config-driven with a safe default so a missing key never blocks uploads
-   var galleryMax = parseInt(C.cust_da_const?.imageGalleryMax || P.cust_da_const?.imageGalleryMax || 12, 10);
-   if (!(galleryMax > 0)) galleryMax = 12;
-   //server-vs-local image handling: mr.da "getDirectIdFromServer" (1=server fn:118, 0=local)
-   var imageServerFlag = (C.cust_da_const?.getDirectIdFromServer != null) ? C.cust_da_const?.getDirectIdFromServer
-    : (P.cust_da_const?.getDirectIdFromServer != null ? P.cust_da_const?.getDirectIdFromServer : 1);
-var reqStar = {};
-   reqKeys.forEach(function (k) { reqStar[k] = 1; });
-   var lockSet = {};
-   if (dfltTreeLockLevels().length) lockSet.k = 1;
-   if (dfltCasteLock()) lockSet.k1 = 1;
-   var moreMap = moreInfoMap(C, P);
-   //entries whose children are all selects drive the root's cascade modal, not
-   //a "more" pane, so they must not hide those child fields.
-   Object.keys(moreMap).forEach(function (tr) {
-    if (cascadeChain(tr).length) delete moreMap[tr];
-   });
-   var moreHide = {};
-   Object.keys(moreMap).forEach(function (tr) {
-    (moreMap[tr] || []).forEach(function (k) { moreHide[k] = 1; });
-   });
-   var vis = visibleKeys(map, hideSet, seqOrder).filter(function (k) { return !moreHide[k]; });
-   var carryKeys = submitKeys.filter(function (k) { return vis.indexOf(k) < 0 && !moreHide[k]; });
+  //image-gallery cap; config-driven with a safe default so a missing key never blocks uploads
+  var galleryMax = parseInt(C.cust_da_const?.imageGalleryMax || P.cust_da_const?.imageGalleryMax || 12, 10);
+  if (!(galleryMax > 0)) galleryMax = 12;
+  //server-vs-local image handling: mr.da "getDirectIdFromServer" (1=server fn:118, 0=local)
+  var imageServerFlag = (C.cust_da_const?.getDirectIdFromServer != null) ? C.cust_da_const?.getDirectIdFromServer
+   : (P.cust_da_const?.getDirectIdFromServer != null ? P.cust_da_const?.getDirectIdFromServer : 1);
+  var reqStar = {};
+  reqKeys.forEach(function (k) { reqStar[k] = 1; });
+  var lockSet = {};
+  if (dfltTreeLockLevels().length) lockSet.k = 1;
+  if (dfltCasteLock()) lockSet.k1 = 1;
+  var moreMap = moreInfoMap(C, P);
+  //entries whose children are all selects drive the root's cascade modal, not
+  //a "more" pane, so they must not hide those child fields.
+  Object.keys(moreMap).forEach(function (tr) {
+   if (cascadeChain(tr).length) delete moreMap[tr];
+  });
+  var moreHide = {};
+  Object.keys(moreMap).forEach(function (tr) {
+   (moreMap[tr] || []).forEach(function (k) { moreHide[k] = 1; });
+  });
+  var vis = visibleKeys(map, hideSet, seqOrder).filter(function (k) { return !moreHide[k]; });
+  var carryKeys = submitKeys.filter(function (k) { return vis.indexOf(k) < 0 && !moreHide[k]; });
 
   var base;
   if (isUpdate) {
@@ -2324,9 +2096,10 @@ var reqStar = {};
    rules = orderedRules;
   }
   var sendLabel = isUpdate ? "Update profile" : "Save profile";
-  //owner delete (fn 69) only exists on the member's own update form and only while
-  //the profile is still live (d < 0 means it is already submitted for deletion)
-  var showRemove = !!(isUpdate && !adminMode && base && base.d >= 0 && base.w);
+  var deleted = isDeletedProfile(base);
+  //owner delete (fn 69) belongs to the member's own live profile only; a deleted
+  //profile (d < 0) is read-only and must not offer Remove or Update
+  var showRemove = !!(isUpdate && !adminMode && base && !deleted);
   var pickerOpen = false;
   //>= 0 while the image picker is replacing the gallery photo at that slot
   //(clicking an existing rg-gal-item instead of the "+" add button)
@@ -2375,26 +2148,37 @@ var reqStar = {};
    '<button type="button" class="rg-x" data-close title="Close" aria-label="Close">' +
    '<i class="fa-solid fa-xmark"></i></button>' +
    "</div>" +
-   '<div class="rg-body rg-alrdy' + (adminMode ? ' d-none' : '') + '">' +
-   '<button type="button" class="rg-btn rgAlrdyRegMem' + (isDeletedProfile(base) ? ' rg-btn-danger' : '') + '" id="rgAlrdyRegMem"' +
-    (isDeletedProfile(base) ? ' style="background-image:linear-gradient(135deg,#a33120,#7a1f14);color:#fff;border-color:#a33120;"' : '') + '>' +
-   '<i class="fa-solid ' + (isDeletedProfile(base) ? 'fa-user-xmark"></i><span>Profile deleted' : isUpdate ? 'fa-rotate"></i><span>Refresh' : 'fa-user-check"></i><span>Already Registered') + '</span></button>' +
+   '<div class="rg-body rg-alrdy' + (adminMode && !deleted ? ' d-none' : '') + '">' +
+   (deleted
+    ? '<div class="rg-alrdy-note" role="status"><i class="fa-solid fa-user-xmark"></i><span>Profile already deleted</span></div>'
+    : '<button type="button" class="rg-btn rgAlrdyRegMem" id="rgAlrdyRegMem">' +
+      '<i class="fa-solid ' + (isUpdate ? 'fa-rotate' : 'fa-user-check') + '"></i><span>' +
+      (isUpdate ? 'Refresh' : 'Already Registered') + '</span></button>') +
    '</div>' +
    '<div class="rg-body">' +
    '<form id="rgRegForm" novalidate>' +
    '<div class="rg-fields">' + fieldsHtml + carryHtml + "</div>" +
    '<div class="rg-msg" id="rgRegMsg"></div>' +
-   '<div class="rg-actions' + (showRemove ? ' rg-actions-row' : '') + '">' +
-   (showRemove ? '<button type="button" class="rg-btn rg-btn-white bg-danger text-white '+ (base && base.a ? '' : 'd-none') +'" id="rgRegRemove">' +
-    '<i class="fa-solid fa-trash"></i><span>Remove</span></button>' : '') +
-   '<button type="submit" class="rg-btn rg-btn-main ' + (isUpdate ? 'rg-btn-update' : 'rg-btn-add') +'" id="rgRegSend">' +
-   '<i class="fa-solid fa-check"></i><span>' + sendLabel + "</span></button>" +
-   "</div>" +
+   (deleted ? '' :
+    '<div class="rg-actions' + (showRemove ? ' rg-actions-row' : '') + '">' +
+    (showRemove ? '<button type="button" class="rg-btn rg-btn-white bg-danger text-white" id="rgRegRemove">' +
+     '<i class="fa-solid fa-trash"></i><span>Remove</span></button>' : '') +
+    '<button type="submit" class="rg-btn rg-btn-main ' + (isUpdate ? 'rg-btn-update' : 'rg-btn-add') + '" id="rgRegSend">' +
+    '<i class="fa-solid fa-check"></i><span>' + sendLabel + "</span></button>" +
+    "</div>") +
    "</form>" +
    "</div>" +
    "</div>";
 
   document.body.appendChild(ov);
+
+  //deleted profiles are view-only: disable every form control so no picker,
+  //input or button can change the record (the header close button stays usable)
+  if (deleted) {
+   ov.querySelectorAll("#rgRegForm input,#rgRegForm textarea,#rgRegForm select,#rgRegForm button").forEach(function (el) {
+    el.disabled = true;
+   });
+  }
 
   var wjList = C.wajiw || P.wajiw || [];
   var sndMap = {}, sndFmMap = {};
@@ -2474,66 +2258,68 @@ var reqStar = {};
   //"Already Registered Member" -> fn 70 (chkMyCount): fetch my own profile by my mobile
   //number, then store it in the Dexie "mr" table and in localStorage "<tn>_myEinMR".
   var handleAlreadyRegistered = async function (opts) {
-    if (sending) return;
-    if (typeof fnj4 !== "function") { showMsg("err", "Network helper unavailable."); return; }
-    hideMsg();
-    setSending(true);
-    var p0 = null;
-    var reopenId = null;   //set once fn 70 returns a row: re-render below
-    try {
-     if (typeof clearPayload0 === "function") clearPayload0();
-     if (!window.payload0) window.payload0 = {};
-     p0 = window.payload0;
-     p0.fn = 70; //fn 70 = chkMyCount (my own profile)
-     p0.ul = "3/0d.php";
-     p0.gt = 3;
-     var resp = await fnj4(null, p0, 1, 1, null, 20000, 2, 1);
-     //var resp = await fnj3("https://my1.in/3/d.php", p0, 1, true, null, 20000, 0, 2, 1, 1);
-     if (resp && resp.su == 1) {
-      var myRow = null;
-      if (typeof window.hndlRspo70 === "function") {
-       myRow = await window.hndlRspo70(resp);   //stores rows + persists own row
-      }
-      //fn 70 closes this modal (activeClose) and refreshes the list. Re-open it in
-      //UPDATE mode from the row that was just stored so every field, select, place
-      //picker, image and hidden "a" re-renders (instead of keeping stale values) and
-      //the button/remove/deleted state matches the fresh row.
-      if (myRow && myRow.a != null) reopenId = myRow.a;
-      //yza may be missing/unknown: fall back to the member's own persisted row (not an
-      //unlocked other) so the modal can still be rebuilt in UPDATE mode
-      else if (window.myEinMR && window.myEinMR.a != null) reopenId = window.myEinMR.a;
-     } else {
-      showMsg("err", (resp && (resp.ms || resp.m)) || "No registered profile found for this number.");
-      if (typeof window.showelsemodal === "function") {
-       window.showelsemodal((resp && (resp.ms || resp.m)) || "No registered profile found for this number.");
-      }
+   if (sending) return;
+   if (typeof fnj4 !== "function") { showMsg("err", "Network helper unavailable."); return; }
+   hideMsg();
+   setSending(true);
+   var p0 = null;
+   var reopenId = null;   //set once fn 70 returns a row: re-render below
+   try {
+    //refreshing the member's own row always uses fn 70 (chkMyCount)
+    if (typeof clearPayload0 === "function") clearPayload0();
+    if (!window.payload0) window.payload0 = {};
+    p0 = window.payload0;
+    p0.fn = 70;
+    p0.ul = "3/0d.php";
+    p0.gt = 3;
+    var resp = await fnj4(null, p0, 1, 1, null, 20000, 2, 1);
+    //var resp = await fnj4("https://my1.in/3/d.php", p0, 1, true, null, 20000, 0, 2, 1, 1);
+    if (resp && resp.su == 1) {
+     var myRow = null;
+     var responseHandler = window.hndlRspo70;
+     if (typeof responseHandler === "function") {
+      myRow = await responseHandler(resp);   //stores rows + persists own row
      }
-    } catch (err) {
-     showMsg("err", "Failed to load profile: " + ((err && err.message) || err));
-    } finally {
-     try { if (p0) { delete p0.x1; delete p0.x2; delete p0.la; delete p0.drml; } } catch (eX) { }
-     setSending(false);
-     if (opts && opts.reopen === false) {
-      //refresh-only callers (e.g. the drawer menu) do not want the modal reopened
-     } else if (reopenId != null && typeof window.showRegistrationModal === "function") {
-      //hndlRspo70 may already have rebuilt this modal from that row via
-      //window.mrRegisRefresh; only rebuild manually if the open modal is not it yet
-      var _cur = document.getElementById(MODAL_ID);
-      var _already = !!(_cur && _cur.getAttribute("data-rg-record") === String(reopenId));
-      if (!_already) {
-       //tear the stale modal down cleanly, then rebuild from the fresh row
-       try { if (typeof close === 'function') close(); } catch (eC) { }
-       try {
-        var _ov = document.getElementById(MODAL_ID);
-        if (_ov && _ov.parentNode) _ov.parentNode.removeChild(_ov);
-       } catch (eC2) { }
-       try { document.body.style.overflow = ''; } catch (eC3) { }
-       try {
-        await window.showRegistrationModal(reopenId, adminMode ? { admin: true } : undefined);
-       } catch (eRe) { console.error(eRe); }
-      }
+     //fn 70 closes this modal (activeClose) and refreshes the list. Re-open it in
+     //UPDATE mode from the row that was just stored so every field, select, place
+     //picker, image and hidden "a" re-renders (instead of keeping stale values) and
+     //the button/remove/deleted state matches the fresh row.
+     if (myRow && myRow.a != null) reopenId = myRow.a;
+     //yza may be missing/unknown: fall back to the member's own persisted row (not an
+     //unlocked other) so the modal can still be rebuilt in UPDATE mode
+     else if (window.myEinMR && window.myEinMR.a != null) reopenId = window.myEinMR.a;
+    } else {
+     showMsg("err", (resp && (resp.ms || resp.m)) || "No registered profile found for this number.");
+     if (typeof window.showelsemodal === "function") {
+      window.showelsemodal((resp && (resp.ms || resp.m)) || "No registered profile found for this number.");
      }
     }
+   } catch (err) {
+    showMsg("err", "Failed to load profile: " + ((err && err.message) || err));
+   } finally {
+    try { if (p0) { delete p0.x1; delete p0.x2; delete p0.la; delete p0.drml; } } catch (eX) { }
+    setSending(false);
+    if (opts && opts.reopen === false) {
+     //refresh-only callers (e.g. the drawer menu) do not want the modal reopened
+    } else if (reopenId != null && typeof window.showRegistrationModal === "function") {
+     //hndlRspo70 may already have rebuilt this modal from that row via
+     //window.mrRegisRefresh; only rebuild manually if the open modal is not it yet
+     var _cur = document.getElementById(MODAL_ID);
+     var _already = !!(_cur && _cur.getAttribute("data-rg-record") === String(reopenId));
+     if (!_already) {
+      //tear the stale modal down cleanly, then rebuild from the fresh row
+      try { if (typeof close === 'function') close(); } catch (eC) { }
+      try {
+       var _ov = document.getElementById(MODAL_ID);
+       if (_ov && _ov.parentNode) _ov.parentNode.removeChild(_ov);
+      } catch (eC2) { }
+      try { document.body.style.overflow = ''; } catch (eC3) { }
+      try {
+       await window.showRegistrationModal(reopenId, adminMode ? { admin: true } : undefined);
+      } catch (eRe) { console.error(eRe); }
+     }
+    }
+   }
   };
   if (allreadyBtn) allreadyBtn.addEventListener("click", handleAlreadyRegistered);
   //exposed for callers outside this module (e.g. the drawer menu)
@@ -2554,7 +2340,7 @@ var reqStar = {};
     var sure = await window.showConfirmModal("You can not undo this delete. Do you want to proceed?");
     if (!sure) return;
     if (!base || base.a == null) { showMsg("err", "Profile not found."); return; }
-    if (typeof fnj3 !== "function") { showMsg("err", "Network helper unavailable."); return; }
+    if (typeof fnj4 !== "function") { showMsg("err", "Network helper unavailable."); return; }
     setRemoveBusy(true);
     try {
      if (typeof clearPayload0 === "function") clearPayload0();
@@ -2565,19 +2351,19 @@ var reqStar = {};
      payload0.ul = "3/0d.php";
      payload0.gt = 3;
      var resp = await fnj4(null, payload0, 1, 1, null, 20000, 2, 1);
-     //var resp = await fnj3("https://my1.in/3/d.php", payload0, 1, true, null, 20000, 0, 2, 1, 1);
+     //var resp = await fnj4("https://my1.in/3/d.php", payload0, 1, true, null, 20000, 0, 2, 1, 1);
      if (resp && (resp.su == 1 || Number(resp.cd) > 0)) {
-       try {
-         var myRow = (resp.mr && Array.isArray(resp.mr.l) && resp.mr.l.length) ? resp.mr.l[0] : null;
-         if ((!myRow || myRow.a == null) && typeof payload0 !== "undefined" && payload0) {
-           var pv = payload0.x2;
-           if (pv && pv.a != null) myRow = { a: pv.a };
-         }
-         if (myRow && myRow.a != null && typeof window.mrPersistMyEinMR === "function") {
-           window.mrPersistMyEinMR(myRow);
-         }
-       } catch (eP) { console.error(eP); }
-       if (typeof showToast === "function") {
+      try {
+       var myRow = (resp.mr && Array.isArray(resp.mr.l) && resp.mr.l.length) ? resp.mr.l[0] : null;
+       if ((!myRow || myRow.a == null) && typeof payload0 !== "undefined" && payload0) {
+        var pv = payload0.x2;
+        if (pv && pv.a != null) myRow = { a: pv.a };
+       }
+       if (myRow && myRow.a != null && typeof window.mrPersistMyEinMR === "function") {
+        window.mrPersistMyEinMR(myRow);
+       }
+      } catch (eP) { console.error(eP); }
+      if (typeof showToast === "function") {
        showToast("Profile removed successfully.", { type: "success", duration: 3000, position: "top" });
       }
       //re-fetch the profile directly from local (Dexie/localStorage) by id so
@@ -2631,11 +2417,11 @@ var reqStar = {};
   }
 
   //true only for the owner-delete codes configured in RG_REMOVE_REASONS (-11/-12/-13)
-   function isDeletedProfile(p) {
-    var d = Number(p && p.d);
-    if (!(d < 0)) return false;
-    return true;
-   }
+  function isDeletedProfile(p) {
+   var d = Number(p && p.d);
+   if (!(d < 0)) return false;
+   return true;
+  }
 
   //second confirmation step: pick a delete reason (configured in mr.da)
   function askRemoveReason() {
@@ -2940,52 +2726,6 @@ var reqStar = {};
    return null;
   }
 
-  function cascStyles(cls) {
-   var p = "." + cls;
-   return [
-    p + " .modal-content{border:1px solid rgba(201,164,92,.5) !important;border-radius:16px !important;overflow:hidden;}",
-    p + " .modal-dialog{max-width:520px;margin:1.75rem auto;}",
-    p + " .rg-casc-head{display:flex;align-items:center;gap:10px;padding:12px 14px;color:#fff;",
-    "background-image:linear-gradient(135deg,#8B1E3F,#6E1733);}",
-    p + " .rg-casc-title{flex:1 1 auto;margin:0;font-size:16px;font-weight:600;color:#fff;text-align:center;}",
-    p + " .rg-casc-back{flex:0 0 auto;width:34px;height:34px;border-radius:50%;",
-    "border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);color:#fff;cursor:pointer;",
-    "display:flex;align-items:center;justify-content:center;font-size:14px;}",
-    p + " .rg-casc-x{flex:0 0 auto;width:34px;height:34px;border-radius:50%;",
-    "border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);color:#fff;cursor:pointer;",
-    "display:flex;align-items:center;justify-content:center;font-size:14px;}",
-    p + " .rg-casc-back:disabled{opacity:.35;cursor:not-allowed;}",
-    p + " .rg-casc-x:hover{background:rgba(255,255,255,.28);}",
-    p + " .rg-casc-body{padding:14px;}",
-    p + " .rg-casc-info{background:#faf4e6;border-radius:8px;padding:8px 10px;margin-bottom:10px;",
-    "font-size:12.5px;font-weight:600;color:#8B1E3F;text-align:center;}",
-    p + " .rg-casc-search{width:100%;height:40px;padding:0 14px;border:1px solid #e0d6bf;border-radius:999px;",
-    "font-size:14px;outline:none;margin-bottom:10px;box-sizing:border-box;}",
-    p + " .rg-casc-search:focus{border-color:#8B1E3F;box-shadow:0 0 0 3px rgba(139,30,63,.12);}",
-    p + " .rg-casc-crumbs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}",
-    p + " .rg-casc-crumb{border:1px solid rgba(201,164,92,.6);background:#fff;color:#6f6656;",
-    "border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:600;cursor:pointer;max-width:100%;",
-    "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
-    p + " .rg-casc-crumb-on{background-image:linear-gradient(135deg,#c9a45c,#e6cf9b);color:#6E1733;border-color:#c9a45c;}",
-    p + " .rg-casc-crumb-done{background:#faf4e6;color:#8B1E3F;border-color:#c9a45c;}",
-    p + " .rg-casc-crumb-fixed{cursor:default;}",
-    p + " .rg-casc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;",
-    "max-height:52vh;overflow-y:auto;}",
-    p + " .rg-casc-item{padding:11px 12px;border:1px solid rgba(201,164,92,.5);border-radius:10px;",
-    "background:#fff;font-size:14px;color:#241d12;text-align:left;cursor:pointer;transition:border-color .18s ease,background .18s ease;}",
-    p + " .rg-casc-item:hover{border-color:#8B1E3F;background:#faf4e6;}",
-    p + " .rg-casc-item.on{background-image:linear-gradient(135deg,#c9a45c,#e6cf9b);color:#6E1733;border-color:#c9a45c;font-weight:600;}",
-    p + " .rg-casc-none{grid-column:1 / -1;padding:22px;text-align:center;color:#9c937f;font-size:13.5px;}",
-    p + " .rg-casc-foot{display:flex;justify-content:center;gap:10px;padding-top:12px;}",
-    p + " .rg-casc-clear{height:38px;padding:0 20px;border-radius:999px;border:1px solid #6c757d;",
-    "background:#6c757d;color:#fff;font-size:13.5px;font-weight:600;cursor:pointer;}",
-    p + " .rg-casc-clear:hover{background:#5c636a;border-color:#5c636a;color:#fff;}",
-    p + " .rg-casc-done{height:38px;padding:0 22px;border-radius:999px;border:1px solid #8B1E3F;",
-    "background-image:linear-gradient(135deg,#8B1E3F,#6E1733);color:#fff;font-size:13.5px;font-weight:600;cursor:pointer;}",
-    p + " .rg-casc-done:hover{filter:brightness(1.08);}",
-    p + " .rg-casc-done:disabled{opacity:.4;cursor:not-allowed;filter:none;}"
-   ].join("");
-  }
 
   function openMrCascadeModal(rootKey) {
    var levels = cascadeLevels(rootKey);
@@ -3011,11 +2751,7 @@ var reqStar = {};
    var obj = create_modal_dynamically(modalId);
    var inst = obj.modalInstance;
    var el = obj.modalElement;
-   var cls = "rg-casc-" + Date.now();
-   el.classList.add(cls, "rg-casc-modal");
-   var st = document.createElement("style");
-   st.textContent = cascStyles(cls);
-   document.head.appendChild(st);
+   el.classList.add("rg-casc-modal");
 
    var content = el.querySelector(".modal-content");
    content.innerHTML =
@@ -3164,7 +2900,7 @@ var reqStar = {};
      showMsg("err", "Selection list is unavailable.");
      return;
     }
-    Promise.resolve(loadExe2Fn(47, [null, null, null, null, null], [1]))
+    Promise.resolve(loadExe2Fn("slCoTal.js", [null, null, null, null, null], [1]))
      .then(function () {
       paintSelField(k);
       if (typeof openDepthSelectionModal === "function" &&
@@ -3192,7 +2928,7 @@ var reqStar = {};
     showMsg("err", "Selection list is unavailable.");
     return;
    }
-   Promise.resolve(loadExe2Fn(39, [input.id, input.value, box.id, k, mo], [1]))
+   Promise.resolve(loadExe2Fn("slRlgn.js", [input.id, input.value, box.id, k, mo], [1]))
     .then(function () {
      paintSelField(k);
      if (typeof openCommonSelectionModal === "function" &&
@@ -3211,10 +2947,10 @@ var reqStar = {};
    });
    var jobs = [];
    if (typeof setValByProprtyToElm !== "function" && typeof loadExe2Fn === "function") {
-    jobs.push(Promise.resolve(loadExe2Fn(39, [null, null, null, null, null], [1])).catch(function () { }));
+    jobs.push(Promise.resolve(loadExe2Fn("slRlgn.js", [null, null, null, null, null], [1])).catch(function () { }));
    }
    if (needDepth && typeof setValByPrprtyDepthToElm !== "function" && typeof loadExe2Fn === "function") {
-    jobs.push(Promise.resolve(loadExe2Fn(47, [null, null, null, null, null], [1])).catch(function () { }));
+    jobs.push(Promise.resolve(loadExe2Fn("slCoTal.js", [null, null, null, null, null], [1])).catch(function () { }));
    }
    if (!jobs.length) {
     var ready = (typeof setValByProprtyToElm === "function");
@@ -3310,12 +3046,12 @@ var reqStar = {};
    btn.className = "rg-more";
    btn.setAttribute("aria-expanded", "false");
    var open = pane.getAttribute("data-moreopen") === "1";
-    function paintMore() {
-     pane.classList.toggle("open", open);
-     btn.setAttribute("aria-expanded", open ? "true" : "false");
-     btn.classList.toggle("rg-more-on", !open);
-     btn.textContent = open ? "less" : "more";
-    }
+   function paintMore() {
+    pane.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    btn.classList.toggle("rg-more-on", !open);
+    btn.textContent = open ? "less" : "more";
+   }
    btn.addEventListener("click", function (e) {
     e.preventDefault();
     e.stopPropagation();
@@ -3394,6 +3130,7 @@ var reqStar = {};
 
   function setSending(on) {
    sending = on;
+   if (!sendBtn) return;
    sendBtn.disabled = on;
    if (removeBtn) removeBtn.disabled = on;
    sendBtn.innerHTML = on
@@ -3404,7 +3141,7 @@ var reqStar = {};
   //delete in flight: keep both buttons locked, but label only the Remove button
   function setRemoveBusy(on) {
    removeBusy = on;
-   sendBtn.disabled = on;
+   if (sendBtn) sendBtn.disabled = on;
    if (removeBtn) {
     removeBtn.disabled = on;
     removeBtn.innerHTML = on
@@ -3430,6 +3167,9 @@ var reqStar = {};
    }
    var fd = f.closest ? f.closest(".rg-morefold") : null;
    if (fd && !moreOpen) setFold(true);
+   //clearBad() and this call land in the same tick; force layout while .bad is
+   //still off so a repeated rejected submit restarts the glow animation
+   void f.offsetWidth;
    f.classList.add("bad");
    var err = f.querySelector(".rg-err");
    if (err) err.textContent = ms || "";
@@ -3699,25 +3439,25 @@ var reqStar = {};
    var act = e.target.closest ? e.target.closest("[data-act]") : null;
    if (act && ov.contains(act)) {
     var a = act.getAttribute("data-act");
-     if (a === "dp-pick") {
-      openDpPicker();
-     } else if (a === "dp-rm") {
-      uInput.value = "";
-      renderDp();
-      hideMsg();
-     } else if (a === "gal-pick") {
-      //items carry data-idx (replace that photo); the "+" button has none (add)
-      var gidx = act.getAttribute("data-idx");
-      openGalPicker(gidx !== null && gidx !== "" ? parseInt(gidx, 10) : -1);
-     } else if (a === "gal-rm") {
-      var gi = parseInt(act.getAttribute("data-idx"), 10);
-      var ga = galArray();
-      if (gi >= 0 && gi < ga.length) {
-       ga.splice(gi, 1);
-       setGalArray(ga);
-      }
-      hideMsg();
+    if (a === "dp-pick") {
+     openDpPicker();
+    } else if (a === "dp-rm") {
+     uInput.value = "";
+     renderDp();
+     hideMsg();
+    } else if (a === "gal-pick") {
+     //items carry data-idx (replace that photo); the "+" button has none (add)
+     var gidx = act.getAttribute("data-idx");
+     openGalPicker(gidx !== null && gidx !== "" ? parseInt(gidx, 10) : -1);
+    } else if (a === "gal-rm") {
+     var gi = parseInt(act.getAttribute("data-idx"), 10);
+     var ga = galArray();
+     if (gi >= 0 && gi < ga.length) {
+      ga.splice(gi, 1);
+      setGalArray(ga);
      }
+     hideMsg();
+    }
     return;
    }
    var sb = e.target.closest ? e.target.closest(".rg-selbox") : null;
@@ -3801,11 +3541,11 @@ var reqStar = {};
     payload0.x2 = out;
     if (C.drml) payload0.drml = C.drml;
     payload0.ul = payload0.fn === 68
-      ? "3/0e.php"
-      : `2/${adminMode && !isUpdate ? "0f" : "0c"}.php`;
+     ? "3/0e.php"
+     : `2/${adminMode && !isUpdate ? "0f" : "0c"}.php`;
     payload0.gt = payload0.fn === 68 ? 3 : 2;
     var resp = await fnj4(null, payload0, 1, 1, null, 20000, 2, 1);
-    //var resp = await fnj3(endpoint, payload0, 1, true, null, 20000, 0, 2, 1, 1);
+    //var resp = await fnj4(endpoint, payload0, 1, true, null, 20000, 0, 2, 1, 1);
     var hRsp = window["hndlRspo" + payload0.fn] || window.hndlRspo68;
     if (typeof hRsp === "function") hRsp(resp);
    } catch (err) {
@@ -3828,55 +3568,55 @@ var reqStar = {};
    suppressInitFocusSound = false;
   });
 
- window.hndlRspo68 = async function (resp) {
-  if (resp && resp.su == 1) {
-   var imgRequestSend = false;
-   var savedMsg = "Profile saved successfully!";
-   if (isUpdate && !adminMode) {
-    var elU = form.querySelector('[data-name="u"]');
-    var elB6 = form.querySelector('[data-name="u1"]');
-    var beforeU = uForSend(baseVal(base, "u"));
-    var beforeB6 = galForSend(baseVal(base, "u1"));
-    var nowU = uForSend(elU ? elU.value : baseVal(base, "u"));
-    var nowB6 = galForSend(elB6 ? elB6.value : baseVal(base, "u1"));
-    imgRequestSend = (nowU !== beforeU) || (nowB6 !== beforeB6);
-    savedMsg = imgRequestSend
-     ? "Profile update successfully! and Image request sent for approval."
-     : "Profile update successfully!";
+  window.hndlRspo68 = async function (resp) {
+   if (resp && resp.su == 1) {
+    var imgRequestSend = false;
+    var savedMsg = "Profile saved successfully!";
+    if (isUpdate && !adminMode) {
+     var elU = form.querySelector('[data-name="u"]');
+     var elB6 = form.querySelector('[data-name="u1"]');
+     var beforeU = uForSend(baseVal(base, "u"));
+     var beforeB6 = galForSend(baseVal(base, "u1"));
+     var nowU = uForSend(elU ? elU.value : baseVal(base, "u"));
+     var nowB6 = galForSend(elB6 ? elB6.value : baseVal(base, "u1"));
+     imgRequestSend = (nowU !== beforeU) || (nowB6 !== beforeB6);
+     savedMsg = imgRequestSend
+      ? "Profile update successfully! and Image request sent for approval."
+      : "Profile update successfully!";
+    }
+    try {
+     if (typeof handl_mr_rspons === "function") await handl_mr_rspons(resp);
+    } catch (eH) { console.error(eH); }
+    //remember the member's own row (id + data) so the modal reopens pre-filled
+    try {
+     var myRow = (resp.mr && Array.isArray(resp.mr.l) && resp.mr.l.length) ? resp.mr.l[0] : null;
+     if ((!myRow || myRow.a == null) && typeof payload0 !== "undefined" && payload0) {
+      var pv = payload0.x2;
+      if (pv && pv.a != null) myRow = { a: pv.a };
+     }
+     if (myRow && myRow.a != null && typeof window.mrPersistMyEinMR === "function") {
+      window.mrPersistMyEinMR(myRow);
+     }
+    } catch (eP) { console.error(eP); }
+    if (typeof showToast === "function") {
+     showToast(savedMsg, { type: "success", duration: 3000, position: "top" });
+    }
+    var hAdm = rgAdmOpen;
+    if (typeof activeClose === "function") { try { activeClose(); } catch (eC) { console.error(eC); } }
+    try {
+     if (hAdm) {
+      if (typeof window.__mrAdminRefresh === "function") { await window.__mrAdminRefresh(); }
+     } else if (typeof mrRenderList === "function") {
+      await mrRenderList(true);
+     }
+    } catch (eR) { console.error(eR); }
+   } else {
+    showMsg("err", (resp && (resp.ms || resp.m)) || "Save failed. Please try again.");
+    window.showelsemodal((resp && (resp.ms || resp.m)) || "Please try again.");
    }
-   try {
-    if (typeof handl_mr_rspons === "function") await handl_mr_rspons(resp);
-   } catch (eH) { console.error(eH); }
-   //remember the member's own row (id + data) so the modal reopens pre-filled
-   try {
-    var myRow = (resp.mr && Array.isArray(resp.mr.l) && resp.mr.l.length) ? resp.mr.l[0] : null;
-    if ((!myRow || myRow.a == null) && typeof payload0 !== "undefined" && payload0) {
-     var pv = payload0.x2;
-     if (pv && pv.a != null) myRow = { a: pv.a };
-    }
-    if (myRow && myRow.a != null && typeof window.mrPersistMyEinMR === "function") {
-     window.mrPersistMyEinMR(myRow);
-    }
-   } catch (eP) { console.error(eP); }
-   if (typeof showToast === "function") {
-    showToast(savedMsg, { type: "success", duration: 3000, position: "top" });
-   }
-   var hAdm = rgAdmOpen;
-   if (typeof activeClose === "function") { try { activeClose(); } catch (eC) { console.error(eC); } }
-   try {
-    if (hAdm) {
-     if (typeof window.__mrAdminRefresh === "function") { await window.__mrAdminRefresh(); }
-    } else if (typeof mrRenderList === "function") {
-     await mrRenderList(true);
-    }
-   } catch (eR) { console.error(eR); }
-  } else {
-   showMsg("err", (resp && (resp.ms || resp.m)) || "Save failed. Please try again.");
-   window.showelsemodal((resp && (resp.ms || resp.m)) || "Please try again.");
-  }
- };
+  };
 
-};
+ };
  window.hndlRspo62 = function (resp) {
   return typeof window.hndlRspo68 === "function" ? window.hndlRspo68(resp) : undefined;
  };

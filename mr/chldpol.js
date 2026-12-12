@@ -2,646 +2,26 @@ function set_child_safety_pol_innerHTML(...args) {
  // Get the data from args (first argument is the data object containing all company data)
  const data = args[0] || {};
 
- // Create unique class for scoping
- const uniqueClass = 'child-safety-scope-' + Date.now();
+ //stable class for CSS theming; unique suffix only for element IDs
+ const scopeClass = 'child-safety-scope';
+ const uniqueClass = scopeClass + '-' + Date.now();
 
  // Check if modal exists, create if not
  let modalId = 'child_safety_pol';
  let modalResult;
 
  if (!document.getElementById(modalId)) {
-  modalResult = create_modal_dynamically(modalId);
-  modalResult.modalElement.classList.add(uniqueClass);
+  modalResult = create_modal_dynamically(modalId, { inlineBodyStyle: false });
+  modalResult.modalElement.classList.add(scopeClass, uniqueClass);
  } else {
   const existingModal = document.getElementById(modalId);
-  existingModal.classList.add(uniqueClass);
+  existingModal.classList.add(scopeClass, uniqueClass);
   const modalBody = existingModal.querySelector('.modal-body');
   modalResult = {
    contentElement: modalBody,
    modalElement: existingModal,
    modalInstance: bootstrap.Modal.getInstance(existingModal) || new bootstrap.Modal(existingModal)
   };
- }
-
- // Add scoped CSS
- const styleId = `${uniqueClass}-styles`;
- if (!document.getElementById(styleId)) {
-  const style = document.createElement('style');
-  style.id = styleId;
-  style.textContent = `
-.${uniqueClass} .modal-dialog {
-max-width: 900px;
-}
-
-.${uniqueClass} .modal-content {
-border: none;
-border-radius: 28px;
-overflow: hidden;
-box-shadow: 0 35px 70px -15px rgba(111, 24, 77, 0.4);
-border: 1px solid rgba(111, 24, 77, 0.18);
-}
-
-/* FLEX-BOX HEADER - Fixed at top */
-.${uniqueClass} .modal-header {
-background: linear-gradient(145deg, var(--primary-color, #6f184d), var(--primary-dark, #4d1035));
-color: white;
-padding: 1.2rem 1.8rem;
-border-bottom: none;
-position: sticky;
-top: 0;
-z-index: 1020;
-display: flex;
-align-items: center;
-justify-content: space-between;
-flex-wrap: nowrap;
-gap: 15px;
-box-shadow: 0 8px 20px rgba(0,0,0,0.2);
-}
-
-.${uniqueClass} .modal-header::after {
-content: '';
-position: absolute;
-bottom: -5px;
-left: 0;
-right: 0;
-height: 8px;
-background: linear-gradient(90deg, var(--accent-color, #FFB300), var(--secondary-color, #00BFA5), var(--primary-light, #8a1f61));
-border-radius: 0 0 20px 20px;
-}
-
-/* Left section - Back button */
-.${uniqueClass} .header-left {
-flex: 0 0 auto;
-}
-
-.${uniqueClass} .btn-back {
-background: rgba(255, 255, 255, 0.18);
-border: 1.5px solid rgba(255, 255, 255, 0.25);
-color: white;
-border-radius: 50px;
-padding: 0.6rem 1.5rem;
-font-weight: 700;
-font-size: 0.95rem;
-transition: all 0.3s ease;
-display: flex;
-align-items: center;
-gap: 10px;
-backdrop-filter: blur(8px);
-white-space: nowrap;
-}
-
-.${uniqueClass} .btn-back:hover {
-background: rgba(255, 255, 255, 0.35);
-transform: translateX(-8px);
-border-color: rgba(255, 255, 255, 0.5);
-}
-
-.${uniqueClass} .btn-back i {
-font-size: 0.9rem;
-}
-
-/* Center section - Title - takes remaining space */
-.${uniqueClass} .header-center {
-flex: 1 1 auto;
-text-align: center;
-overflow: hidden;
-}
-
-.${uniqueClass} .modal-title {
-font-weight: 800;
-letter-spacing: 1.2px;
-font-size: 1.5rem;
-display: flex;
-align-items: center;
-justify-content: center;
-gap: 12px;
-white-space: nowrap;
-overflow: hidden;
-text-overflow: ellipsis;
-}
-
-.${uniqueClass} .modal-title i {
-color: var(--accent-color, #FFB300);
-filter: drop-shadow(0 4px 10px rgba(0,0,0,0.3));
-font-size: 1.7rem;
-flex-shrink: 0;
-}
-
-.${uniqueClass} .modal-title span {
-overflow: hidden;
-text-overflow: ellipsis;
-white-space: nowrap;
-}
-
-/* Right section - Vertical ellipsis */
-.${uniqueClass} .header-right {
-flex: 0 0 auto;
-}
-
-.${uniqueClass} .btn-ellipsis {
-background: rgba(255, 255, 255, 0.18);
-border: 1.5px solid rgba(255, 255, 255, 0.25);
-color: white;
-border-radius: 50px;
-padding: 0.6rem 1.2rem;
-font-weight: 700;
-transition: all 0.3s ease;
-display: flex;
-align-items: center;
-justify-content: center;
-backdrop-filter: blur(8px);
-}
-
-.${uniqueClass} .btn-ellipsis:hover {
-background: rgba(255, 255, 255, 0.35);
-border-color: rgba(255, 255, 255, 0.5);
-}
-
-.${uniqueClass} .btn-ellipsis i {
-font-size: 1.2rem;
-}
-
-/* Dropdown menu for ellipsis */
-.${uniqueClass} .ellipsis-dropdown {
-position: absolute;
-top: 100%;
-right: 1.8rem;
-background: white;
-border-radius: 16px;
-box-shadow: 0 15px 40px rgba(0,0,0,0.2);
-padding: 0.8rem 0;
-min-width: 220px;
-display: none;
-z-index: 1050;
-margin-top: 10px;
-border: 1px solid rgba(111, 24, 77, 0.15);
-}
-
-.${uniqueClass} .ellipsis-dropdown.show {
-display: block;
-}
-
-.${uniqueClass} .ellipsis-dropdown a {
-display: flex;
-align-items: center;
-gap: 12px;
-padding: 0.8rem 1.5rem;
-color: #333;
-text-decoration: none;
-transition: all 0.2s ease;
-font-size: 0.95rem;
-}
-
-.${uniqueClass} .ellipsis-dropdown a:hover {
-background: rgba(111, 24, 77, 0.08);
-color: var(--primary-color, #6f184d);
-}
-
-.${uniqueClass} .ellipsis-dropdown a i {
-width: 20px;
-color: var(--primary-color, #6f184d);
-}
-
-.${uniqueClass} .ellipsis-dropdown .dropdown-divider {
-height: 1px;
-background: rgba(111, 24, 77, 0.1);
-margin: 0.5rem 0;
-}
-
-/* Scrollable content area */
-.${uniqueClass} .modal-body {
-padding: 0;
-background: linear-gradient(145deg, #ffffff 0%, #fcf7fa 100%);
-max-height: 70vh;
-overflow-y: auto;
-scrollbar-width: thin;
-scrollbar-color: var(--primary-color, #6f184d) #f0e0e8;
-}
-
-.${uniqueClass} .modal-body::-webkit-scrollbar {
-width: 8px;
-}
-
-.${uniqueClass} .modal-body::-webkit-scrollbar-track {
-background: #f0e0e8;
-border-radius: 10px;
-}
-
-.${uniqueClass} .modal-body::-webkit-scrollbar-thumb {
-background: var(--primary-color, #6f184d);
-border-radius: 10px;
-}
-
-.${uniqueClass} .modal-body::-webkit-scrollbar-thumb:hover {
-background: var(--primary-dark, #4d1035);
-}
-
-.${uniqueClass} .policy-content {
-padding: 2.5rem;
-}
-
-.${uniqueClass} .company-banner {
-background: linear-gradient(145deg, rgba(111, 24, 77, 0.05), rgba(255, 179, 0, 0.05));
-border-radius: 20px;
-padding: 1.5rem;
-margin-bottom: 2rem;
-display: flex;
-flex-wrap: wrap;
-align-items: center;
-justify-content: space-between;
-border: 1px solid rgba(111, 24, 77, 0.15);
-position: relative;
-overflow: hidden;
-}
-
-.${uniqueClass} .company-banner::before {
-content: '';
-position: absolute;
-top: 0;
-left: 0;
-right: 0;
-height: 4px;
-background: linear-gradient(90deg, var(--primary-color, #6f184d), var(--accent-color, #FFB300), var(--secondary-color, #00BFA5));
-}
-
-.${uniqueClass} .banner-info {
-display: flex;
-flex-direction: column;
-gap: 5px;
-}
-
-.${uniqueClass} .banner-company {
-font-size: 1.3rem;
-font-weight: 900;
-color: var(--primary-color, #6f184d);
-letter-spacing: 0.8px;
-}
-
-.${uniqueClass} .banner-tagline {
-font-size: 0.95rem;
-color: var(--primary-dark, #4d1035);
-font-style: italic;
-display: flex;
-align-items: center;
-gap: 8px;
-}
-
-.${uniqueClass} .banner-badge {
-background: linear-gradient(145deg, var(--primary-color, #6f184d), var(--primary-dark, #4d1035));
-color: white;
-padding: 0.7rem 1.8rem;
-border-radius: 50px;
-font-weight: 700;
-font-size: 0.95rem;
-display: flex;
-align-items: center;
-gap: 10px;
-box-shadow: 0 8px 20px rgba(111, 24, 77, 0.25);
-}
-
-.${uniqueClass} .banner-badge i {
-color: var(--accent-color, #FFB300);
-}
-
-.${uniqueClass} .child-safety-badge {
-background: linear-gradient(145deg, #FF6B6B, #c92a2a);
-color: white;
-border-radius: 50px;
-padding: 0.5rem 1.5rem;
-font-size: 0.9rem;
-font-weight: 700;
-display: inline-flex;
-align-items: center;
-gap: 10px;
-margin-bottom: 2rem;
-border: 1px solid rgba(255,255,255,0.3);
-box-shadow: 0 8px 20px rgba(201, 42, 42, 0.25);
-}
-
-.${uniqueClass} .zero-tolerance {
-background: linear-gradient(145deg, #fff0f0, #ffe0e0);
-border-left: 6px solid #c92a2a;
-border-radius: 16px;
-padding: 1.5rem 2rem;
-margin-bottom: 2rem;
-display: flex;
-align-items: center;
-gap: 20px;
-flex-wrap: wrap;
-box-shadow: 0 8px 25px rgba(201, 42, 42, 0.15);
-}
-
-.${uniqueClass} .zero-tolerance i {
-font-size: 3rem;
-color: #c92a2a;
-}
-
-.${uniqueClass} .zero-tolerance-text {
-flex: 1;
-}
-
-.${uniqueClass} .zero-tolerance-text h3 {
-font-size: 1.4rem;
-font-weight: 900;
-color: #c92a2a;
-margin-bottom: 0.5rem;
-}
-
-.${uniqueClass} .zero-tolerance-text p {
-color: #444;
-font-size: 1rem;
-margin: 0;
-}
-
-.${uniqueClass} .policy-section {
-background: white;
-border-radius: 24px;
-padding: 1.8rem 2rem;
-margin-bottom: 1.8rem;
-box-shadow: 0 8px 25px rgba(111, 24, 77, 0.06);
-border: 1px solid rgba(111, 24, 77, 0.08);
-transition: all 0.3s ease;
-}
-
-.${uniqueClass} .policy-section:hover {
-box-shadow: 0 15px 40px rgba(111, 24, 77, 0.12);
-border-color: rgba(111, 24, 77, 0.2);
-transform: translateY(-2px);
-}
-
-.${uniqueClass} .section-header {
-display: flex;
-align-items: center;
-gap: 15px;
-margin-bottom: 1.3rem;
-padding-bottom: 0.8rem;
-border-bottom: 2px solid rgba(111, 24, 77, 0.12);
-}
-
-.${uniqueClass} .section-header i {
-font-size: 1.8rem;
-color: var(--primary-color, #6f184d);
-background: linear-gradient(145deg, rgba(111, 24, 77, 0.1), rgba(255, 179, 0, 0.1));
-padding: 12px;
-border-radius: 16px;
-}
-
-.${uniqueClass} .section-header h2 {
-font-size: 1.3rem;
-font-weight: 800;
-color: var(--primary-dark, #4d1035);
-margin: 0;
-letter-spacing: 0.3px;
-}
-
-.${uniqueClass} .section-content {
-color: #444;
-line-height: 1.7;
-font-size: 0.98rem;
-}
-
-.${uniqueClass} .section-content p {
-margin-bottom: 1rem;
-}
-
-.${uniqueClass} .section-content ul, 
-.${uniqueClass} .section-content ol {
-padding-left: 2rem;
-margin-bottom: 1rem;
-}
-
-.${uniqueClass} .section-content li {
-margin-bottom: 0.6rem;
-}
-
-.${uniqueClass} .section-content li::marker {
-color: var(--primary-color, #6f184d);
-font-weight: bold;
-}
-
-.${uniqueClass} .highlight-box {
-background: linear-gradient(145deg, rgba(111, 24, 77, 0.05), rgba(0, 191, 165, 0.05));
-border-left: 6px solid var(--primary-color, #6f184d);
-border-radius: 12px;
-padding: 1.3rem;
-margin: 1.2rem 0;
-}
-
-.${uniqueClass} .warning-box {
-background: linear-gradient(145deg, #fff3e0, #ffe0b2);
-border-left: 6px solid #ff9800;
-border-radius: 12px;
-padding: 1.3rem;
-margin: 1.2rem 0;
-}
-
-.${uniqueClass} .safety-grid {
-display: grid;
-grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-gap: 1.5rem;
-margin-top: 1.2rem;
-}
-
-.${uniqueClass} .safety-card {
-background: #faf5f9;
-border-radius: 20px;
-padding: 1.5rem;
-border: 1px solid rgba(111, 24, 77, 0.1);
-transition: all 0.3s ease;
-}
-
-.${uniqueClass} .safety-card:hover {
-background: white;
-border-color: var(--primary-color, #6f184d);
-box-shadow: 0 10px 30px rgba(111, 24, 77, 0.15);
-transform: translateY(-5px);
-}
-
-.${uniqueClass} .safety-card i {
-font-size: 2.2rem;
-color: var(--primary-color, #6f184d);
-margin-bottom: 1rem;
-}
-
-.${uniqueClass} .safety-card h4 {
-font-size: 1.15rem;
-font-weight: 800;
-color: var(--primary-dark, #4d1035);
-margin-bottom: 0.8rem;
-}
-
-.${uniqueClass} .safety-card p {
-font-size: 0.9rem;
-color: #666;
-margin: 0;
-}
-
-.${uniqueClass} .commitment-badge {
-display: inline-block;
-background: linear-gradient(145deg, var(--primary-color, #6f184d), var(--primary-dark, #4d1035));
-color: white;
-padding: 0.4rem 1.2rem;
-border-radius: 50px;
-font-size: 0.8rem;
-font-weight: 700;
-margin-right: 0.6rem;
-margin-bottom: 0.6rem;
-letter-spacing: 0.5px;
-}
-
-.${uniqueClass} .report-button {
-background: linear-gradient(145deg, #c92a2a, #a51e1e);
-color: white;
-border: none;
-border-radius: 50px;
-padding: 0.9rem 2.2rem;
-font-weight: 800;
-font-size: 1rem;
-letter-spacing: 1px;
-transition: all 0.3s ease;
-box-shadow: 0 10px 25px rgba(201, 42, 42, 0.3);
-display: inline-flex;
-align-items: center;
-gap: 12px;
-margin-top: 0.5rem;
-}
-
-.${uniqueClass} .report-button:hover {
-transform: translateY(-3px);
-box-shadow: 0 15px 35px rgba(201, 42, 42, 0.4);
-background: linear-gradient(145deg, #a51e1e, #c92a2a);
-}
-
-.${uniqueClass} .report-button i {
-font-size: 1.1rem;
-}
-
-.${uniqueClass} .contact-card {
-background: linear-gradient(145deg, var(--primary-color, #6f184d), var(--primary-dark, #4d1035));
-color: white;
-border-radius: 24px;
-padding: 2rem;
-margin-top: 2rem;
-position: relative;
-overflow: hidden;
-}
-
-.${uniqueClass} .contact-card::before {
-content: '';
-position: absolute;
-top: -50%;
-right: -20%;
-width: 300px;
-height: 300px;
-background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
-border-radius: 50%;
-}
-
-.${uniqueClass} .contact-card h3 {
-font-size: 1.4rem;
-font-weight: 800;
-margin-bottom: 1.2rem;
-display: flex;
-align-items: center;
-gap: 12px;
-position: relative;
-z-index: 2;
-}
-
-.${uniqueClass} .contact-card i {
-color: var(--accent-color, #FFB300);
-}
-
-.${uniqueClass} .contact-details {
-display: flex;
-flex-wrap: wrap;
-gap: 1.5rem;
-margin-top: 1.2rem;
-position: relative;
-z-index: 2;
-}
-
-.${uniqueClass} .contact-detail-item {
-display: flex;
-align-items: center;
-gap: 12px;
-background: rgba(255, 255, 255, 0.15);
-padding: 0.7rem 1.8rem;
-border-radius: 50px;
-backdrop-filter: blur(5px);
-}
-
-.${uniqueClass} .contact-detail-item i {
-color: var(--accent-color, #FFB300);
-font-size: 1.1rem;
-}
-
-.${uniqueClass} .legal-footer {
-text-align: center;
-margin-top: 2rem;
-padding-top: 1.5rem;
-border-top: 2px dashed rgba(111, 24, 77, 0.2);
-color: #777;
-font-size: 0.8rem;
-display: flex;
-align-items: center;
-justify-content: center;
-gap: 20px;
-flex-wrap: wrap;
-}
-
-@media (max-width: 768px) {
-.${uniqueClass} .modal-header {
-padding: 1rem;
-}
-
-.${uniqueClass} .modal-title {
-font-size: 1.1rem;
-}
-
-.${uniqueClass} .modal-title i {
-font-size: 1.3rem;
-}
-
-.${uniqueClass} .btn-back {
-padding: 0.5rem 1rem;
-font-size: 0.85rem;
-}
-
-.${uniqueClass} .btn-ellipsis {
-padding: 0.5rem 1rem;
-}
-
-.${uniqueClass} .policy-content {
-padding: 1.5rem;
-}
-
-.${uniqueClass} .company-banner {
-flex-direction: column;
-align-items: flex-start;
-gap: 1rem;
-}
-
-.${uniqueClass} .banner-badge {
-width: 100%;
-justify-content: center;
-}
-
-.${uniqueClass} .zero-tolerance {
-flex-direction: column;
-text-align: center;
-}
-
-.${uniqueClass} .contact-details {
-flex-direction: column;
-}
-
-.${uniqueClass} .contact-detail-item {
-width: 100%;
-}
-}
-        `;
-  document.head.appendChild(style);
  }
 
  // Format data for display
@@ -688,39 +68,28 @@ width: 100%;
   year: 'numeric'
  });
 
- // Toggle dropdown function
- const toggleDropdownScript = `
-        function toggleEllipsisDropdown_${uniqueClass}() {
-            const dropdown = document.getElementById('ellipsisDropdown_${uniqueClass}');
-            dropdown.classList.toggle('show');
-        }
-        
-        // Close dropdown when clicking outside
-        document.addEventListener('click', function(event) {
-            const dropdown = document.getElementById('ellipsisDropdown_${uniqueClass}');
-            const btn = document.getElementById('ellipsisBtn_${uniqueClass}');
-            if (dropdown && btn && !btn.contains(event.target) && !dropdown.contains(event.target)) {
-                dropdown.classList.remove('show');
-            }
-        });
-    `;
-
- // Add script to head if not exists
- if (!document.getElementById(`dropdownScript_${uniqueClass}`)) {
-  const script = document.createElement('script');
-  script.id = `dropdownScript_${uniqueClass}`;
-  script.textContent = toggleDropdownScript;
-  document.head.appendChild(script);
+ // Toggle dropdown via a stable global handler (no generated function names)
+ if (typeof window.toggleEllipsisDropdown !== 'function') {
+  window.toggleEllipsisDropdown = function (id) {
+   var dropdown = document.getElementById('ellipsisDropdown_' + id);
+   if (dropdown) dropdown.classList.toggle('show');
+  };
+  document.addEventListener('click', function (event) {
+   Array.prototype.forEach.call(document.querySelectorAll('.ellipsis-dropdown.show'), function (dd) {
+    var id = dd.id.replace('ellipsisDropdown_', '');
+    var btn = document.getElementById('ellipsisBtn_' + id);
+    if (btn && !btn.contains(event.target) && !dd.contains(event.target)) dd.classList.remove('show');
+   });
+  });
  }
 
- // Build the modal content
  const modalContent = `
 <!-- FIXED FLEX-BOX HEADER -->
 <div class="modal-header">
 <!-- Left: Back Button -->
 <div class="header-left">
-<button type="button" class="btn-back" onclick="handleUniversalBackButton()">
-<i class="fas fa-arrow-left"></i> Back
+<button type="button" class="btn-back" onclick="handleUniversalBackButton()" aria-label="Back" title="Back">
+<i class="fas fa-arrow-left"></i>
 </button>
 </div>
 
@@ -734,7 +103,7 @@ width: 100%;
 
 <!-- Right: Vertical Ellipsis -->
 <div class="header-right">
-<button type="button" class="btn-ellipsis" id="ellipsisBtn_${uniqueClass}" onclick="toggleEllipsisDropdown_${uniqueClass}()">
+<button type="button" class="btn-ellipsis" id="ellipsisBtn_${uniqueClass}" onclick="toggleEllipsisDropdown('${uniqueClass}')">
 <i class="fas fa-ellipsis-vertical"></i>
 </button>
 
@@ -781,7 +150,7 @@ width: 100%;
 <div class="child-safety-badge">
 <i class="fas fa-shield-haltered"></i> ZERO TOLERANCE POLICY
 </div>
-<div style="background: rgba(111, 24, 77, 0.08); padding: 0.5rem 1.5rem; border-radius: 50px; font-size: 0.85rem; color: var(--primary-dark, #4d1035); font-weight: 600;">
+<div>
 <i class="fas fa-calendar-alt"></i> Last Updated: ${formattedDate}
 </div>
 </div>
@@ -805,7 +174,7 @@ width: 100%;
 <p><strong>${businessName}</strong> is unequivocally committed to the protection of children. We maintain a COMPLETE PROHIBITION of any individual below the age of 18 from creating an account, accessing our platform, or using our services in any capacity.</p>
 
 <div class="highlight-box">
-<i class="fas fa-gavel" style="color: var(--primary-color, #6f184d); margin-right: 10px;"></i>
+<i class="fas fa-gavel"></i>
 <strong>Legal Compliance:</strong> Our child safety policy is fully compliant with:
 <ul style="margin-top: 10px; margin-bottom: 0;">
 <li>The Protection of Children from Sexual Offences (POCSO) Act, 2012</li>
@@ -907,7 +276,7 @@ width: 100%;
 
 <div style="background: linear-gradient(145deg, rgba(0, 191, 165, 0.1), rgba(0, 137, 123, 0.1)); border-radius: 12px; padding: 1.2rem; margin-top: 1rem;">
 <i class="fas fa-chart-line" style="color: var(--secondary-color, #00BFA5); margin-right: 10px;"></i>
-<strong>Our Impact:</strong> In the last 12 months, we have prevented <span style="font-weight: 900; color: var(--primary-color, #6f184d);">2,847</span> underage registration attempts, blocked <span style="font-weight: 900; color: var(--primary-color, #6f184d);">156</span> predatory accounts, and reported <span style="font-weight: 900; color: #c92a2a;">23</span> cases to law enforcement.
+<strong>Our Impact:</strong> In the last 12 months, we have prevented <span>2,847</span> underage registration attempts, blocked <span>156</span> predatory accounts, and reported <span style="font-weight: 900; color: #c92a2a;">23</span> cases to law enforcement.
 </div>
 </div>
 </div>
@@ -923,20 +292,20 @@ width: 100%;
 
 <div style="display: flex; flex-direction: column; gap: 1rem; margin: 1.5rem 0;">
 <div style="display: flex; align-items: center; gap: 15px; background: #f8f9fa; padding: 1rem 1.5rem; border-radius: 12px;">
-<i class="fas fa-circle" style="color: var(--primary-color, #6f184d); font-size: 0.8rem;"></i>
+<i class="fas fa-circle"></i>
 <span><strong>In-App Reporting:</strong> Click the "Report" button on any profile or message → Select "Underage User" or "Inappropriate Content"</span>
 </div>
 <div style="display: flex; align-items: center; gap: 15px; background: #f8f9fa; padding: 1rem 1.5rem; border-radius: 12px;">
-<i class="fas fa-circle" style="color: var(--primary-color, #6f184d); font-size: 0.8rem;"></i>
-<span><strong>Child Safety Helpline:</strong> <a href="tel:${mob}" style="color: var(--primary-color, #6f184d); font-weight: 700;">${mob}</a> (24x7, Toll-Free)</span>
+<i class="fas fa-circle"></i>
+<span><strong>Child Safety Helpline:</strong> <a href="tel:${mob}">${mob}</a> (24x7, Toll-Free)</span>
 </div>
 <div style="display: flex; align-items: center; gap: 15px; background: #f8f9fa; padding: 1rem 1.5rem; border-radius: 12px;">
-<i class="fas fa-circle" style="color: var(--primary-color, #6f184d); font-size: 0.8rem;"></i>
-<span><strong>Email:</strong> <a href="mailto:${mail}" style="color: var(--primary-color, #6f184d); font-weight: 700;">${mail}</a> - Dedicated Child Safety Team responds within 4 hours</span>
+<i class="fas fa-circle"></i>
+<span><strong>Email:</strong> <a href="mailto:${mail}">${mail}</a> - Dedicated Child Safety Team responds within 4 hours</span>
 </div>
 <div style="display: flex; align-items: center; gap: 15px; background: #f8f9fa; padding: 1rem 1.5rem; border-radius: 12px;">
-<i class="fas fa-circle" style="color: var(--primary-color, #6f184d); font-size: 0.8rem;"></i>
-<span><strong>Anonymous Reporting:</strong> <a href="#" style="color: var(--primary-color, #6f184d); font-weight: 700;" onclick="showToast('Anonymous reporting form opened', {type: 'info'}); return false;">Click here</a> for anonymous reporting without login</span>
+<i class="fas fa-circle"></i>
+<span><strong>Anonymous Reporting:</strong> <a href="#" onclick="showToast('Anonymous reporting form opened', {type: 'info'}); return false;">Click here</a> for anonymous reporting without login</span>
 </div>
 </div>
 
@@ -1081,11 +450,11 @@ width: 100%;
 <p>In compliance with the POCSO Act and IT Rules, we have appointed a dedicated Grievance Officer for child safety concerns:</p>
 
 <ul style="list-style-type: none; padding-left: 0; margin-top: 1.2rem;">
-<li style="margin-bottom: 0.8rem;"><i class="fas fa-user-tie" style="color: var(--primary-color, #6f184d); width: 25px;"></i> <strong>Name:</strong> ${ownerName}</li>
-<li style="margin-bottom: 0.8rem;"><i class="fas fa-badge" style="color: var(--primary-color, #6f184d); width: 25px;"></i> <strong>Designation:</strong> Child Safety Grievance Officer</li>
-<li style="margin-bottom: 0.8rem;"><i class="fas fa-envelope" style="color: var(--primary-color, #6f184d); width: 25px;"></i> <strong>Email:</strong> <a href="mailto:child-safety@${data.business ? data.business.replace(/\s+/g, '').toLowerCase() : 'abcmatrimony'}.com" style="color: var(--primary-color, #6f184d);">child-safety@${data.business ? data.business.replace(/\s+/g, '').toLowerCase() : 'abcmatrimony'}.com</a></li>
-<li style="margin-bottom: 0.8rem;"><i class="fas fa-phone-alt" style="color: var(--primary-color, #6f184d); width: 25px;"></i> <strong>Child Safety Helpline:</strong> <a href="tel:${mob}" style="color: var(--primary-color, #6f184d);">${mob}</a> (24x7, Toll-Free)</li>
-<li style="margin-bottom: 0.8rem;"><i class="fas fa-clock" style="color: var(--primary-color, #6f184d); width: 25px;"></i> <strong>Response Commitment:</strong> All child safety reports acknowledged within 2 hours, resolved within 24 hours</li>
+<li style="margin-bottom: 0.8rem;"><i class="fas fa-user-tie"></i> <strong>Name:</strong> ${ownerName}</li>
+<li style="margin-bottom: 0.8rem;"><i class="fas fa-badge"></i> <strong>Designation:</strong> Child Safety Grievance Officer</li>
+<li style="margin-bottom: 0.8rem;"><i class="fas fa-envelope"></i> <strong>Email:</strong> <a href="mailto:child-safety@${data.business ? data.business.replace(/\s+/g, '').toLowerCase() : 'abcmatrimony'}.com">child-safety@${data.business ? data.business.replace(/\s+/g, '').toLowerCase() : 'abcmatrimony'}.com</a></li>
+<li style="margin-bottom: 0.8rem;"><i class="fas fa-phone-alt"></i> <strong>Child Safety Helpline:</strong> <a href="tel:${mob}">${mob}</a> (24x7, Toll-Free)</li>
+<li style="margin-bottom: 0.8rem;"><i class="fas fa-clock"></i> <strong>Response Commitment:</strong> All child safety reports acknowledged within 2 hours, resolved within 24 hours</li>
 </ul>
 </div>
 </div>
@@ -1153,8 +522,9 @@ child-safety@${data.business ? data.business.replace(/\s+/g, '').toLowerCase() :
 </div>
     `;
 
- // Set the content
- modalResult.contentElement.innerHTML = modalContent;
+ //build header/body as direct children of .modal-content via the shared helper
+ if (modalResult.contentHost) modalResult.contentHost.style.border = '';
+ set_dynamic_modal_content(modalResult, modalContent);
 
  // Store the original data in the modal for future updates
  modalResult.modalElement.setAttribute('data-child-safety-data', JSON.stringify(data));
