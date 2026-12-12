@@ -102,7 +102,7 @@ const CSH_PUSH = [
  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/regis.min.js", c: "showRegistrationModal", r: "showRegistrationModal" },
  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/fltr.min.js", c: "showFilterBox", r: "showFilterBox" },
  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/cmn/conta.min.js", c: "showContactModal", r: "showContactModal" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@ea27627/mr/plans.min.js", c: "showMarriagePlans", r: "showMarriagePlans" },
+ { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@b6f44ff/mr/plans.min.js", c: "showMarriagePlans", r: "showMarriagePlans" },
  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/drwr.min.js", c: "showDrawer", r: "showDrawer" },
  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/prfl.min.js", c: "mrPrflReady", r: "mrShowProfileDtlsLazy" },
  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/slRlgn.min.js", c: "openCommonSelectionModal", r: "openCommonSelectionModal" },
