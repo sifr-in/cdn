@@ -302,7 +302,25 @@
  /* Return leg: PhonePe redirects back with ?pp=OK|ERR. The mp ledger row is
   * credited server-side in phonepe/redirect.php before the browser lands here;
   * planResult=OK|FAIL says whether that call succeeded. On OK we refresh the
-  * member row with beCheckPlan_fn(0) so the paid unlock count reaches the UI. */
+  * member row with fn 70 so the paid unlock count reaches the UI. The 0.da
+  * unlock function must never be called by the buy/payment flow. */
+ //Post-payment refresh: fn 70 returns the member's records (paid count included).
+ //Must NOT use the 0.da unlock function - buying a plan is not an unlock.
+ async function refreshMemberAfterPayment() {
+  if (typeof clearPayload0 === "function") clearPayload0();
+  payload0.fn = 70;
+  payload0.ul = "3/0d.php";
+  payload0.cd = 2;
+  payload0.pid = 0;
+  payload0.gt = 3;
+  var resp = await fnj4(null, payload0, 1, 1, null, 20000, 2, 1);
+  if (resp && resp.su == 1 && typeof window.hndlRspo70 === "function") {
+   await window.hndlRspo70(resp);
+  }
+  return resp;
+ }
+ window.refreshMemberAfterPayment = refreshMemberAfterPayment;
+
  var handledPhonePeReturn = false;
  async function handlePhonePeReturn() {
   if (handledPhonePeReturn) return;
@@ -339,9 +357,9 @@
    }
 
    try {
-    console.info("[plans] refresh.call", { fn: window[my1uzr.worknOnPg]?.clientConfigByAdm?.cust_da_const?.fn2unlockProfile, pid: 0, flow: oid });
-    await window.beCheckPlan_fn(0);
-    console.info("[plans] refresh.done", { fn: window[my1uzr.worknOnPg]?.clientConfigByAdm?.cust_da_const?.fn2unlockProfile, pid: 0, flow: oid });
+    console.info("[plans] refresh.call", { fn: 70, pid: 0, flow: oid });
+    await refreshMemberAfterPayment();
+    console.info("[plans] refresh.done", { fn: 70, pid: 0, flow: oid });
    } catch (eRefresh) {
     console.warn("[plans] refresh.failed", eRefresh);
    }
