@@ -56,7 +56,7 @@ function mrUnlockFnInfo() {
 }
 window.mrUnlockFnInfo = mrUnlockFnInfo;
 
-const tblsRequired = ["f", "fp", "mr", "c", "mp", "mr_h", "mq", "mu"];
+const tblsRequired = ["f", "fp", "mr", "c", "mp", "mr_h", "mq", "mu", "ma"];
 const moduLst = [
  { a: ",60,61,62,63,65,67,", b: "Dashboard", c: "fa-chart-line", d: "aminPnl", e: "#9c6f7fea", cid: 130 }
 ];
@@ -107,7 +107,7 @@ const CSH_PUSH = [
  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/prfl.min.js", c: "mrPrflReady", r: "mrShowProfileDtlsLazy" },
  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/slRlgn.min.js", c: "openCommonSelectionModal", r: "openCommonSelectionModal" },
  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/slCoTal.min.js", c: "setValByPrprtyDepthToElm", r: "setValByPrprtyDepthToElm" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/admr.min.js", c: "openMrAdmin", r: "openMrAdmin" },
+ { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@6a4b10f/mr/admr.min.js", c: "openMrAdmin", r: "openMrAdmin" },
  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@7353e60/cmn/caste.da" },
  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@7353e60/cmn/ctco.da" },
  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@8d9bf3e/mr/abot.min.js", c: "set_abot_us_innerHTML", r: "set_abot_us_innerHTML" },
