@@ -20,6 +20,11 @@
  var reUpOpen_ = 0;
  var reUpStatusFilter_ = "0";   // default: pending only
  var cRows_ = [];       // local "c" table (contacts): c.e is the member's mobile
+
+ //clean temporary payload keys after an admin request (missing in the CDN build)
+ function admClear() {
+  try { ["x1", "x2", "x3", "la", "vw", "drml", "cd"].forEach(function (k) { delete payload0[k]; }); } catch (eC) { }
+ }
  var muRows_ = [];      // local "mu" table (unlock records): used count = rows where mu.e == mr.e
  var cardsView_ = 1;    // admin profile list: 1 = card view, 0 = table view (persisted); default = cards
 
