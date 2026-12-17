@@ -4,6 +4,8 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
 
  var MODAL_ID = "rgRegistrationModal";
  var rgAdmOpen = 0;
+ var rgAdmEntIndId = null;
+ var rgAdmEntIndName = "";
  var rgAudioOn = 1;
  //the live modal's own close(), so hndlRspo68 can dismiss it after a save
  //(a bare close() there resolves to the browser's window.close, which is a no-op).
@@ -2004,6 +2006,7 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
   //colsRequiredOnProfileUpdate when editing. Admin add/update uses the same pair.
   var adminMode = !!(opts && opts.admin);
   rgAdmOpen = adminMode ? 1 : 0;
+  if (adminMode && !isUpdate) { rgAdmEntIndId = null; rgAdmEntIndName = ""; }
   rgAudioOn = adminMode ? 0 : 1;
   if (adminMode && regisLastAudio && typeof regisLastAudio.pause === "function") {
    try { regisLastAudio.pause(); } catch (eP) { }
@@ -2163,6 +2166,7 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
     '<div class="rg-actions' + (showRemove ? ' rg-actions-row' : '') + '">' +
     (showRemove ? '<button type="button" class="rg-btn rg-btn-white bg-danger text-white" id="rgRegRemove">' +
      '<i class="fa-solid fa-trash"></i><span>Remove</span></button>' : '') +
+    (adminMode && !isUpdate ? '<button type="button" class="rg-btn rg-btn-white" id="rgAdmEntIndBtn" onclick="window.mrAdminPickEntInd()"><i class="fa-solid fa-user-tie"></i><span>(create) select ent-ind</span></button>' : '') +
     '<button type="submit" class="rg-btn rg-btn-main ' + (isUpdate ? 'rg-btn-update' : 'rg-btn-add') + '" id="rgRegSend">' +
     '<i class="fa-solid fa-check"></i><span>' + sendLabel + "</span></button>" +
     "</div>") +
@@ -2261,6 +2265,7 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
    if (sending) return;
    if (typeof fnj4 !== "function") { showMsg("err", "Network helper unavailable."); return; }
    hideMsg();
+   if (adminMode && !isUpdate && !rgAdmEntIndId) { showMsg("err", "Please select an ent-ind."); return; }
    setSending(true);
    var p0 = null;
    var reopenId = null;   //set once fn 70 returns a row: re-render below
@@ -3525,11 +3530,13 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
    ["h", "i", "r", "a1", "a8", "b1"].forEach(function (k) {
     if (out[k] !== undefined) out[k] = cleanNumericProperty(out[k], k);
    });
+   if (adminMode && !isUpdate && !rgAdmEntIndId) { showMsg("err", "Please select an ent-ind."); return; }
    setSending(true);
 
    try {
     if (typeof clearPayload0 === "function") clearPayload0();
-    payload0.fn = adminMode ? (isUpdate ? 63 : 62) : 68;
+    payload0.fn = (adminMode && !isUpdate) ? 131 : (adminMode ? 63 : 68);
+    if (payload0.fn === 131) payload0.x3 = rgAdmEntIndId;
     if (typeof dbDexieManager !== "undefined" && dbDexieManager &&
      typeof dbDexieManager.getMaxDateRecords === "function" &&
      typeof dbnm !== "undefined" && dbnm) {
@@ -3542,7 +3549,7 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
     if (C.drml) payload0.drml = C.drml;
     payload0.ul = payload0.fn === 68
      ? "3/0e.php"
-     : `2/${adminMode && !isUpdate ? "0f" : "0c"}.php`;
+     : (payload0.fn === 131 ? "2/0v.php" : `2/${adminMode && !isUpdate ? "0f" : "0c"}.php`);
     payload0.gt = payload0.fn === 68 ? 3 : 2;
     var resp = await fnj4(null, payload0, 1, 1, null, 20000, 2, 1);
     //var resp = await fnj4(endpoint, payload0, 1, true, null, 20000, 0, 2, 1, 1);
@@ -3621,4 +3628,28 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
   return typeof window.hndlRspo68 === "function" ? window.hndlRspo68(resp) : undefined;
  };
  window.hndlRspo63 = window.hndlRspo62;
+ window.hndlRspo131 = window.hndlRspo62;
+
+// Admin-add: pick the ent-ind (owner) for the new profile.
+window.mrAdminPickEntInd = async function () {
+  if (typeof loadExe2Fn === "function") {
+   try { await loadExe2Fn(13, [], []); } catch (e) { }
+  }
+  if (typeof window.open_entind_crud !== "function") {
+   showMsg("err", "Member selector is not available.");
+   return;
+  }
+  window.open_entind_crud(null, null, "rgAdminEntInd", "mrAdminEntIndSelected", null);
+};
+
+window.mrAdminEntIndSelected = function (record) {
+  if (!record) return;
+  rgAdmEntIndId = record.a;
+  rgAdmEntIndName = String(record.h || record.i || "");
+  var btn = document.getElementById("rgAdmEntIndBtn");
+  if (btn) {
+   var sp = btn.querySelector("span");
+   if (sp) sp.textContent = rgAdmEntIndName || ("Ent-ind #" + rgAdmEntIndId);
+  }
+};
 })();
