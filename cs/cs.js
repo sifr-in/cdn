@@ -862,6 +862,9 @@ function renderAppUI() {
   '<button type="button" onclick="handleRowAction(\'setOurParty\')" style="display:flex;width:100%;align-items:center;gap:10px;padding:9px 14px;background:none;border:none;text-align:left;font-size:13px;color:var(--gray-dark);cursor:pointer;" onmouseover="this.style.background=\'var(--gold-bg)\'" onmouseout="this.style.background=\'\'">' +
   '<i class="fas fa-user-check" style="color:var(--gold);width:14px;"></i>Set our party' +
   "</button>" +
+  '<button type="button" onclick="handleRowAction(\'changeAdvocate\')" style="display:flex;width:100%;align-items:center;gap:10px;padding:9px 14px;background:none;border:none;text-align:left;font-size:13px;color:var(--gray-dark);cursor:pointer;" onmouseover="this.style.background=\'var(--gold-bg)\'" onmouseout="this.style.background=\'\'">' +
+  '<i class="fas fa-exchange-alt" style="color:var(--gold);width:14px;"></i>Change advocate' +
+  "</button>" +
   '<button type="button" id="rowActionRecheck" onclick="handleRowAction(\'recheckCase\')" style="display:none;width:100%;align-items:center;gap:10px;padding:9px 14px;background:none;border:none;text-align:left;font-size:13px;color:var(--gray-dark);cursor:pointer;" onmouseover="this.style.background=\'var(--gold-bg)\'" onmouseout="this.style.background=\'\'">' +
   '<i class="fas fa-sync-alt" style="color:var(--gold);width:14px;"></i>re-check this case' +
   "</button>" +
@@ -1243,6 +1246,11 @@ function handleRowAction(action) {
  }
  if (action === "setOurParty") {
   if (typeof changeOurParty === "function") changeOurParty(ctx.rec, ctx);
+ }
+ if (action === "changeAdvocate") {
+  if (typeof window.showShiftAdvocateModal === "function") {
+   window.showShiftAdvocateModal(ctx.rec);
+  }
  }
  if (action === "recheckCase") {
   if (typeof window.sendToRecheck === "function") {

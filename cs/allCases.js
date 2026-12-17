@@ -1407,9 +1407,8 @@ window.toggleAdvFilterMenu = function () {
  menu.style.display = "block";
 };
 
-async function buildAdvFilterMenu() {
- var menu = document.getElementById("advFilterMenu");
- if (!menu) return;
+// Reusable advocate list: cs.da advOnBoard ids resolved against the "c" table.
+window.csGetAdvocateItems = async function () {
  var items = [{ id: null, name: "All Advocates" }];
  try {
   var da = JSON.parse(await (await fetch("cs.da")).text());
@@ -1440,6 +1439,13 @@ async function buildAdvFilterMenu() {
  } catch (e) {
   console.warn("Advocate filter list load failed:", e);
  }
+ return items;
+};
+
+async function buildAdvFilterMenu() {
+ var menu = document.getElementById("advFilterMenu");
+ if (!menu) return;
+ var items = await window.csGetAdvocateItems();
  window._csAdvFilterItems = items;
  var h = "";
  for (var k = 0; k < items.length; k++) {
@@ -1485,6 +1491,78 @@ function setAdvFilterItem(idx) {
  if (menu) menu.style.display = "none";
  renderTable();
 }
+
+window.showShiftAdvocateModal = async function (rec) {
+ var caseId = rec && rec.a != null ? rec.a : rec && rec.f;
+ if (caseId == null || typeof create_modal_dynamically !== "function") {
+  if (typeof showMessageModal === "function") {
+   showMessageModal("Info", "Case or modal helper not available.", false);
+  }
+  return;
+ }
+ var items = (await window.csGetAdvocateItems()).filter(function (it) {
+  return it.id != null;
+ });
+ var mid = "csShiftAdvModal";
+ var old = document.getElementById(mid);
+ if (old) old.remove();
+ var modalObj = create_modal_dynamically(mid);
+ var rows = items
+  .map(function (it) {
+   return (
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-bottom:1px solid var(--gray-light);">' +
+    '<span>' + escHtml(it.name) + '</span>' +
+    '<button type="button" class="btn-premium" onclick="shiftCaseAdvocate(' +
+    Number(caseId) + ',' + Number(it.id) + ')">shift to this adv.</button>' +
+    "</div>"
+   );
+  })
+  .join("");
+ modalObj.contentElement.innerHTML =
+  '<div class="modal-header"><h5 class="modal-title">Change advocate</h5>' +
+  '<button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>' +
+  '<div class="modal-body">' +
+  (rows || '<div class="text-muted">No advocates available.</div>') +
+  "</div>";
+ modalObj.modalInstance.show();
+};
+
+window.shiftCaseAdvocate = async function (caseId, advId) {
+ try {
+  clearPayload0();
+  payload0.x1 = Number(caseId);
+  payload0.p = { k: Number(advId) };
+  payload0.la = await dbDexieManager.getMaxDateRecords(dbnm, [{ tb: "cs" }]);
+  payload0.fn = 130;
+  payload0.ul = "2/0v.php";
+  payload0.gt = 2;
+  var resp = await fnj4(null, payload0, 1, 1, null, 20000, 1, 1);
+  var modal = document.getElementById("csShiftAdvModal");
+  if (modal) {
+   var inst = bootstrap.Modal.getInstance(modal);
+   if (inst) inst.hide();
+  }
+  if (resp && resp.su == 1) {
+   // Apply the records returned by the server before re-rendering.
+   if (typeof handl_ks_rspons === "function") await handl_ks_rspons(resp);
+   if (typeof loadDataFromDB === "function") await loadDataFromDB();
+   renderTable();
+   if (typeof showMessageModal === "function") {
+    showMessageModal("Info", "Advocate shifted.", false);
+   }
+  } else if (typeof showMessageModal === "function") {
+   showMessageModal(
+    "Error",
+    (resp && resp.ms) || "Could not shift advocate.",
+    true,
+   );
+  }
+ } catch (e) {
+  if (typeof showMessageModal === "function") {
+   showMessageModal("Error", e.message || String(e), true);
+  }
+ }
+};
 
 function updateAdvFilterLabel() {
  var lbl = document.getElementById("advFilterLabel");
