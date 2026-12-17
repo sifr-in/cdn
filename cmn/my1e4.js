@@ -49,12 +49,48 @@ function clearPayload0() {
 }
 window.suppressModals = false;
 
+// Generic CDN/local URL resolution. No project-specific paths live here.
+// The core hash comes from this script's own URL; the app hash comes from
+// ?v=<hash>/<folder>/<file>. /local-cdn/... URLs stay local in local mode and
+// are mapped to the matching CDN hash when this core is served from CDN.
+var __mrCoreScriptSrc = (function () {
+ try { return document.currentScript ? document.currentScript.src : ''; } catch (e) { return ''; }
+})();
+var __mrLocalCdnMode = /\/local-cdn\//.test(__mrCoreScriptSrc);
+var __mrCoreHash = (function () {
+ var m = __mrCoreScriptSrc.match(/cdn\.jsdelivr\.net\/gh\/sifr-in\/cdn@([0-9a-f]+)\//i);
+ return m ? m[1] : '';
+})();
+var __mrAppHash = __mrCoreHash;
+var __mrAppFolder = '';
+(function () {
+ var m = __mrCoreScriptSrc.match(/[?&]v=([0-9a-f]+)\/([^\/?]+)\//);
+ if (m) { __mrAppHash = m[1]; __mrAppFolder = m[2]; }
+})();
+function mrCdnBase(hash) {
+ return 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@' + (hash || __mrCoreHash) + '/';
+}
+function mrResolveCdnUrl(u) {
+ if (!u || typeof u !== 'string') return u;
+ var m = u.match(/^\/local-cdn\/(.+)$/);
+ if (!m) return u;
+ if (__mrLocalCdnMode || !__mrCoreHash) return u;
+ var path = m[1];
+ // All CDN resources use the app.js hash from ?v=, including cmn/ files.
+ var hash = __mrAppHash || __mrCoreHash;
+ return mrCdnBase(hash) + path;
+}
+
 window.getGoogleDriveImageUrl = function getGoogleDriveImageUrl(value, thumbnail) {
  if (!value) return '';
  value = String(value).trim();
  var parts = value.split(/\s+/);
  if (parts.length >= 1 && /^[A-Za-z0-9_-]{20,}$/.test(parts[0])) {
-  var fileId = thumbnail && parts[1] ? parts[1] : parts[0];
+  // Space-separated form: "<display/original id> <thumbnail id>".
+  // Cached/list images use the thumbnail by default; the original is only
+  // fetched when the caller explicitly opts in (e.g. full-image view).
+  var wantOriginal = (thumbnail === false || thumbnail === 0 || thumbnail === 'false');
+  var fileId = parts[1] ? (wantOriginal ? parts[0] : parts[1]) : parts[0];
   return 'https://lh3.googleusercontent.com/d/' + fileId + '=s0?authuser=0';
  }
  return value;
@@ -501,47 +537,52 @@ function createDynamicLoader(message = 'Loading...', countdown = null) {
  return loader;
 }
 function loadPromiseScript(url) {
- return new Promise((resolve, reject) => {
-  // Check if it's a CSS file
-  if (url.endsWith('.css') || url.includes('/css/')) {
-   // Check for duplicates
-   const existingLink = document.querySelector(`link[href="${url}"]`);
-   if (existingLink) {
-    resolve();
-    return;
-   }
-
-   const link = document.createElement("link");
-   link.rel = "stylesheet";
-   link.href = url;
-   link.onload = resolve;
-   link.onerror = () => reject(new Error('Failed to load stylesheet: ' + url));
-   document.head.appendChild(link);
-  } else {
-   // It's a JS file
-   // Duplicate handling: a tag in the DOM may still be downloading or have
-   // failed. If we already loaded it, resolve; else remove the stale tag so
-   // the retry actually re-downloads.
-   const existingScript = document.querySelector(`script[src="${url}"]`);
-   if (existingScript) {
-    if (existingScript.dataset.htLoaded === "1") {
-     resolve();
-     return;
+  url = mrResolveCdnUrl(url);
+  // Generic fallback: a failed .min.js / .min.css is retried once with the
+  // non-minified file at the same location.
+  var nonMinUrl = function (u) { return u.replace(/\.min\.(js|css)$/i, '.$1'); };
+  return new Promise((resolve, reject) => {
+   if (url.endsWith('.css') || url.includes('/css/')) {
+    var existingLink = document.querySelector(`link[href="${url}"]`);
+    if (existingLink) {
+     if (existingLink.dataset.htLoaded === '1') { resolve(); return; }
+     existingLink.remove();
     }
-    existingScript.remove();
+    var tryLink = function (href, canFallback) {
+     var link = document.createElement('link');
+     link.rel = 'stylesheet';
+     link.href = href;
+     link.onload = function () { link.dataset.htLoaded = '1'; resolve(); };
+     link.onerror = function () {
+      link.remove();
+      var fb = nonMinUrl(href);
+      if (canFallback && fb !== href) tryLink(fb, false);
+      else reject(new Error('Failed to load stylesheet: ' + href));
+     };
+     document.head.appendChild(link);
+    };
+    tryLink(url, true);
+   } else {
+    var existingScript = document.querySelector(`script[src="${url}"]`);
+    if (existingScript) {
+     if (existingScript.dataset.htLoaded === '1') { resolve(); return; }
+     existingScript.remove();
+    }
+    var tryScript = function (href, canFallback) {
+     var script = document.createElement('script');
+     script.onload = function () { script.dataset.htLoaded = '1'; resolve(); };
+     script.onerror = function () {
+      script.remove();
+      var fb = nonMinUrl(href);
+      if (canFallback && fb !== href) tryScript(fb, false);
+      else reject(new Error('Failed to load script: ' + href));
+     };
+     script.src = href;
+     document.head.appendChild(script);
+    };
+    tryScript(url, true);
    }
-
-   const script = document.createElement("script");
-   script.onload = function () {
-    const tag = document.querySelector(`script[src="${url}"]`);
-    if (tag) tag.dataset.htLoaded = "1";
-    resolve();
-   };
-   script.onerror = () => reject(new Error('Failed to load script: ' + url));
-   script.src = url;
-   document.head.appendChild(script);
-  }
- });
+  });
 }
 async function loadCshScriptsSequentially(...scriptRefs) {
  // Get the cache array
@@ -781,6 +822,7 @@ async function loadExe2Fn(id_as_a, pFNarams = [], pSCRParams = []) {
 }
 
 function loadScript(url, callback) {
+  url = mrResolveCdnUrl(url);
  var script = document.createElement("script")
  script.type = "text/javascript";
  if (script.readyState) {  // only required for IE <9
@@ -1298,7 +1340,7 @@ function getCacheId(fileName) {
  if (item) return item.a;
 
  if (typeof pushCsh === 'function') {
-  const url = 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@1e1e550/cmn/' + target.replace('.js', '.min.js');
+  const url = '/local-cdn/cmn/' + target.replace('.js', '.min.js');
   return pushCsh(url, 'open_' + target.replace('.js', ''), 'open_' + target.replace('.js', ''));
  }
  return null;
@@ -1520,8 +1562,8 @@ function loadLoginSystem(shoLoginByOas2orByPas1, fnNmToCreateLoginModal) {
    return;
   }
 
-  let lognScrptUrl = "https://cdn.jsdelivr.net/gh/sifr-in/cdn@59ed0c0/cmn/my1lp.js";
-  if (shoLoginByOas2orByPas1 == 2) lognScrptUrl = "https://cdn.jsdelivr.net/gh/sifr-in/cdn@7c51d7f/cmn/my1lo.js";
+  let lognScrptUrl = "/local-cdn/cmn/my1lp.js";
+  if (shoLoginByOas2orByPas1 == 2) lognScrptUrl = "/local-cdn/cmn/my1lo.js";
 
   loadScript(lognScrptUrl, () => {
    if (typeof window[fnNmToCreateLoginModal] === 'function' && typeof setupL3EventListeners === 'function') {
@@ -3419,6 +3461,7 @@ function pageLoader(on = true) {
 }
 
 function pushCsh(u, c, r) {
+  u = mrResolveCdnUrl(u);
  const pg = window[my1uzr.worknOnPg];
  if (!pg) return null;
  if (!Array.isArray(pg.csh)) pg.csh = [];
@@ -3571,7 +3614,16 @@ window.preloadWajiwSounds = preloadWajiwSounds;
  let url;
  const v = vMatch[1];
  if (v.indexOf('/') !== -1) {
-  url = 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@' + v;
+  var vm = v.match(/^([0-9a-f]+)\/(.+)$/);
+  if (vm) {
+   __mrAppHash = vm[1];
+   __mrAppFolder = vm[2].split('/')[0];
+   url = (__mrLocalCdnMode || !__mrCoreHash)
+    ? '/local-cdn/' + vm[2]
+    : mrCdnBase(__mrAppHash) + vm[2];
+  } else {
+   url = '/local-cdn/' + v;
+  }
  } else {
   url = v;
  }
@@ -3581,16 +3633,20 @@ window.preloadWajiwSounds = preloadWajiwSounds;
   { a: 2, u: "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" },
   { a: 3, u: "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.1.0/css/all.min.css" },
   { a: 4, u: "https://cdn.jsdelivr.net/npm/dexie@3.2.4/dist/dexie.min.js" },
-  { a: 5, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@7b214f5/cmn/my1xi.min.js" },
-  { a: 6, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@7b214f5/cmn/my1ap.min.js" },
-  { a: 7, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/cmn/clrChe.min.js", c: "showClearCacheModal", r: "showClearCacheModal" },
-  { a: 8, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@7b214f5/cmn/my1ctr.min.js", c: "open_my1ctr", r: "open_my1ctr" },
-  { a: 9, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e22c03d/cmn/my1jo.min.js", c: "open_shoJgnO", r: "open_shoJgnO" },
-  { a: 10, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e22c03d/cmn/my1jp.min.js", c: "open_shoJgnP", r: "open_shoJgnP" },
-  { a: 11, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@60f8540/cmn/my1img.min.js", c: "open_addimage", r: "open_addimage" },
-  { a: 12, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@4d0640f/cmn/my1fl.min.js", c: "open_my1fileFn", r: "open_my1fileFn" },
-  { a: 13, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@4d0640f/cmn/ei.min.js", c: "open_entind_crud", r: "open_entind_crud" }
+  { a: 5, u: "/local-cdn/cmn/my1xi.js" },
+  { a: 6, u: "/local-cdn/cmn/my1ap.js" },
+  { a: 7, u: "/local-cdn/cmn/clrChe.js", c: "showClearCacheModal", r: "showClearCacheModal" },
+  { a: 8, u: "/local-cdn/cmn/my1ctr.js", c: "open_my1ctr", r: "open_my1ctr" },
+  { a: 9, u: "/local-cdn/cmn/my1jo.js", c: "open_shoJgnO", r: "open_shoJgnO" },
+  { a: 10, u: "/local-cdn/cmn/my1jp.js", c: "open_shoJgnP", r: "open_shoJgnP" },
+  { a: 11, u: "/local-cdn/cmn/my1img.js", c: "open_addimage", r: "open_addimage" },
+  { a: 12, u: "/local-cdn/cmn/my1fl.js", c: "open_my1fileFn", r: "open_my1fileFn" },
+  { a: 13, u: "/local-cdn/cmn/ei.js", c: "open_entind_crud", r: "open_entind_crud" }
  ];
+ // Resolve built-in csh URLs to the active CDN base when served from CDN.
+ (window[my1uzr.worknOnPg].csh || []).forEach(function (it) {
+  if (it && it.u) it.u = mrResolveCdnUrl(it.u);
+ });
  try {
   let result1 = null;
   result1 = await loadCshScriptsSequentially(1, 2, 3, 4, 5, 6, 7);

@@ -819,7 +819,7 @@ async function openCommonSelectionModal(inputId, value, divId, key, fullObject) 
 
   modalElement.addEventListener('hidden.bs.modal', function onHide() {
    modalElement.removeEventListener('hidden.bs.modal', onHide);
-   if (scopedStyles && scopedStyles.parentNode) scopedStyles.parentNode.removeChild(scopedStyles);
+   if (typeof scopedStyles !== "undefined" && scopedStyles && scopedStyles.parentNode) scopedStyles.parentNode.removeChild(scopedStyles);
    setTimeout(() => { if (modalElement && modalElement.parentNode) modalElement.parentNode.removeChild(modalElement); }, 300);
   });
  }, 100);

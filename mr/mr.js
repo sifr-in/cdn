@@ -99,23 +99,25 @@ window[my1uzr.worknOnPg].seqnce = "u,ut,u1,c8,l,a7,m,n";
 window[my1uzr.worknOnPg].bdayFormat = "dd-mm-yyyy";
 
 const CSH_PUSH = [
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/regis.min.js", c: "showRegistrationModal", r: "showRegistrationModal" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/fltr.min.js", c: "showFilterBox", r: "showFilterBox" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/cmn/conta.min.js", c: "showContactModal", r: "showContactModal" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@067cf9a/mr/plans.min.js", c: "showMarriagePlans", r: "showMarriagePlans" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/drwr.min.js", c: "showDrawer", r: "showDrawer" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/prfl.min.js", c: "mrPrflReady", r: "mrShowProfileDtlsLazy" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/slRlgn.min.js", c: "openCommonSelectionModal", r: "openCommonSelectionModal" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/slCoTal.min.js", c: "setValByPrprtyDepthToElm", r: "setValByPrprtyDepthToElm" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@6a4b10f/mr/admr.min.js", c: "openMrAdmin", r: "openMrAdmin" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@7353e60/cmn/caste.da" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@7353e60/cmn/ctco.da" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@8d9bf3e/mr/abot.min.js", c: "set_abot_us_innerHTML", r: "set_abot_us_innerHTML" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@e3b049c/mr/chldpol.min.js", c: "set_child_safety_pol_innerHTML", r: "set_child_safety_pol_innerHTML" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@8d9bf3e/mr/unlkInf.min.js", c: "mrUnlockInfoModal", r: "mrUnlockInfoModal" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@666354f/cmn/degs.da" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@0208362/cmn/occu.da" },
- { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@7353e60/cmn/intal.da" }
+ { u: "/local-cdn/mr/mr.css" },
+ { u: "/local-cdn/mr/ow.css" },
+ { u: "/local-cdn/mr/regis.js", c: "showRegistrationModal", r: "showRegistrationModal" },
+ { u: "/local-cdn/mr/fltr.js", c: "showFilterBox", r: "showFilterBox" },
+ { u: "/local-cdn/mr/conta.js", c: "showContactModal", r: "showContactModal" },
+ { u: "/local-cdn/mr/plans.js", c: "showMarriagePlans", r: "showMarriagePlans" },
+ { u: "/local-cdn/mr/drwr.js", c: "showDrawer", r: "showDrawer" },
+ { u: "/local-cdn/mr/prfl.js", c: "mrPrflReady", r: "mrShowProfileDtlsLazy" },
+ { u: "/local-cdn/mr/slRlgn.js", c: "openCommonSelectionModal", r: "openCommonSelectionModal" },
+ { u: "/local-cdn/mr/slCoTal.js", c: "setValByPrprtyDepthToElm", r: "setValByPrprtyDepthToElm" },
+ { u: "/local-cdn/mr/admr.js", c: "openMrAdmin", r: "openMrAdmin" },
+ { u: "/local-cdn/cmn/caste.da" },
+ { u: "/local-cdn/cmn/ctco.da" },
+ { u: "/local-cdn/mr/abot.js", c: "set_abot_us_innerHTML", r: "set_abot_us_innerHTML" },
+ { u: "/local-cdn/mr/chldpol.js", c: "set_child_safety_pol_innerHTML", r: "set_child_safety_pol_innerHTML" },
+ { u: "/local-cdn/mr/unlkInf.js", c: "mrUnlockInfoModal", r: "mrUnlockInfoModal" },
+ { u: "/local-cdn/cmn/degs.da" },
+ { u: "/local-cdn/cmn/occu.da" },
+ { u: "/local-cdn/cmn/intal.da" }
 ];
 
 const cshIds = {};
@@ -161,7 +163,7 @@ window.__mrInitPromise = (async function initMr() {
   __cfgPromise.catch(function () { });
  } catch (eCf) { __cfgPromise = null; }
  try {
-  let result1 = await loadCshScriptsSequentially("conta.js", "plans.js");
+  let result1 = await loadCshScriptsSequentially("mr.css", "ow.css", "conta.js", "plans.js");
   if (!result1.success) throw new Error("Failed to load required scripts: " + result1.error);
 
   const createResult = await dbDexieManager.handleNwTables("loader", dbnm, tblsRequired);
@@ -296,6 +298,15 @@ function __mrLogoUrlFromCfg(cfg) {
  }
  return raw;
 }
+
+// Logo from mr.da used whenever a profile image is unavailable. Handles a
+// bare Drive id, a space-separated thumb/display pair, or a direct URL.
+window.mrLogoFallbackUrl = function () {
+ try {
+  var ws = window[my1uzr.worknOnPg] || {};
+  return __mrLogoUrlFromCfg(ws.clientConfig || {}) || '';
+ } catch (e) { return ''; }
+};
 
 function __mrWelcomeWanted() {
  var P = window[my1uzr.worknOnPg] || {};
@@ -1049,13 +1060,17 @@ window.initLazyLoadImages = function (root) {
  if (window.mrImg) { try { window.mrImg.hydrate(root || document); } catch (e) { } }
 };
 
-window.mrDriveUrlFromToken = function (token) {
+window.mrDriveUrlFromToken = function (token, thumbnail) {
  if (token == null) return null;
  var t = String(token).trim();
  if (!t) return null;
  if (t.indexOf('://') !== -1 || t.indexOf('data:') === 0) return t;
- if (!/^[A-Za-z0-9_-]{20,}$/.test(t)) return null;
- return 'https://lh3.googleusercontent.com/d/' + t + '=s0?authuser=0';
+ var parts = t.split(/\s+/);
+ if (!/^[A-Za-z0-9_-]{20,}$/.test(parts[0])) return null;
+ // Space-separated form: "<display/original id> <thumbnail id>".
+ var wantOriginal = (thumbnail === false || thumbnail === 0 || thumbnail === 'false');
+ var fileId = parts[1] ? (wantOriginal ? parts[0] : parts[1]) : parts[0];
+ return 'https://lh3.googleusercontent.com/d/' + fileId + '=s0?authuser=0';
 };
 
 window.mrImgSrcOrNull = function (value) {
@@ -1070,7 +1085,8 @@ window.mrUrlFromU = function (value, isThumb) {
  var fn = (typeof window.getGoogleDriveImageUrl === 'function')
   ? window.getGoogleDriveImageUrl
   : window.mrDriveUrlFromToken;
- return window.mrImgSrcOrNull(fn(value, isThumb));
+ var thumb = arguments.length < 2 ? true : !!isThumb;
+ return window.mrImgSrcOrNull(fn(value, thumb));
 };
 
 window.mrResolveProfileImages = function (value) {
@@ -1152,7 +1168,10 @@ window.applyProfileImageData = applyProfileImageData;
 
 window.mrImg = (function () {
  var CACHE = "mr-img-v1", mem = Object.create(null), busy = Object.create(null);
- var PLACEHOLDER = "https://ui-avatars.com/api/?name=User&background=8B1E3F&color=fff&size=100";
+ var AVATARS = "https://ui-avatars.com/api/?name=User&background=8B1E3F&color=fff&size=100";
+ function getFallback() {
+  return (typeof window.mrLogoFallbackUrl === 'function' && window.mrLogoFallbackUrl()) || AVATARS;
+ }
  var MAX_CONC = 2, active = 0, queue = [];
  //space out network starts so a list of cards cannot burst Google Drive
  var NET_GAP = 250, lastNetAt = 0;
@@ -1204,7 +1223,7 @@ window.mrImg = (function () {
    if (err && err.rateLimited) {
     //no retry for 429; remember it so later renders do not restart the storm
     failed[url] = 1;
-    resolve(PLACEHOLDER);
+    resolve(getFallback());
    } else if (attempt < 2) {
     setTimeout(function () {
      queue.push(function () { runJob(url, resolve, attempt + 1); });
@@ -1213,17 +1232,17 @@ window.mrImg = (function () {
    } else {
     //all retries failed: never leave a broken-image icon
     failed[url] = 1;
-    resolve(PLACEHOLDER);
+    resolve(getFallback());
    }
    drain();
   });
  }
 
  function load(url) {
-  if (url == null) return Promise.resolve(PLACEHOLDER);
+  if (url == null) return Promise.resolve(getFallback());
   url = String(url);
   if (!url || url.indexOf("data:") === 0 || url.indexOf("blob:") === 0) return Promise.resolve(url);
-  if (failed[url] || rateLimited[url]) return Promise.resolve(PLACEHOLDER);
+  if (failed[url] || rateLimited[url]) return Promise.resolve(getFallback());
   if (mem[url]) return Promise.resolve(mem[url]);
   if (busy[url]) return busy[url];
   busy[url] = new Promise(function (resolve) {
@@ -1234,14 +1253,30 @@ window.mrImg = (function () {
   return busy[url];
  }
 
+ // Blank pixel shown while a lazy image is being resolved, so the browser
+ // never paints its broken-image glyph on a scrolling card.
+ var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
  function reveal(im) {
   var url = im.getAttribute("data-lazy");
-  if (!url) return;
   im.removeAttribute("data-lazy");
+  if (!url) {
+   im.src = getFallback();
+   im.classList.add('mr-img-logo-fallback');
+   return;
+  }
   im.onerror = function () {
-   if (im.src !== PLACEHOLDER) im.src = PLACEHOLDER;
+   im.classList.remove('mr-img-loading');
+   im.classList.add('mr-img-logo-fallback');
+   if (im.src !== getFallback()) im.src = getFallback();
   };
-  load(url).then(function (u) { im.src = u; });
+  im.classList.add('mr-img-loading');
+  im.src = BLANK;
+  load(url).then(function (u) {
+   im.classList.remove('mr-img-loading');
+   if (u === getFallback()) im.classList.add('mr-img-logo-fallback');
+   else im.classList.remove('mr-img-logo-fallback');
+   im.src = u;
+  });
  }
 
  var io = null;

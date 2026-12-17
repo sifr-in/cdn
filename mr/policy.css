@@ -1,0 +1,29 @@
+/* Close control for privacy / refund / terms pages (mr project) */
+.policy-close-btn{
+  position:fixed;
+  top:14px;
+  right:14px;
+  z-index:10000;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  border:1px solid var(--gold,#c9a45c);
+  border-radius:999px;
+  padding:8px 16px;
+  background:var(--mr-primary,#8B1E3F);
+  color:var(--on-brand,#fff);
+  font-family:var(--prsnl-body,'Inter',sans-serif);
+  font-size:13px;
+  font-weight:700;
+  letter-spacing:.2px;
+  cursor:pointer;
+  box-shadow:0 6px 18px rgba(0,0,0,.2);
+}
+.policy-close-btn:hover{
+  background:var(--mr-primary-600,#A32A50);
+  filter:brightness(1.05);
+}
+.policy-close-btn:active{transform:scale(.97);}
+@media(max-width:560px){
+  .policy-close-btn{top:8px;right:8px;padding:6px 12px;font-size:12px;}
+}

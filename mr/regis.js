@@ -3193,7 +3193,7 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
   function renderDp() {
    if (!uInput || !thumbEl || !rmBtn) return;
    var imgs = resolveU(uInput.value);
-   var src = imgs.display || imgs.thumbnail;
+   var src = imgs.thumbnail || imgs.display;
    if (src) {
     thumbEl.innerHTML = '<img alt="Profile photo" src="' + esc(src) + '">';
     rmBtn.hidden = false;
@@ -3282,7 +3282,7 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
     if (i < arr.length) {
      var r = (typeof window.mrResolveProfileImages === "function")
       ? window.mrResolveProfileImages(arr[i]) : { display: null, thumbnail: null };
-     var src = r.display || r.thumbnail || "";
+     var src = r.thumbnail || r.display || "";
      //data-idx marks an existing photo: clicking it replaces that slot
      html += '<div class="rg-gal-item" data-act="gal-pick" data-idx="' + i + '">' +
       (src ? '<img src="' + esc(src) + '" alt="Gallery photo">' : '<i class="fa-solid fa-image"></i>') +

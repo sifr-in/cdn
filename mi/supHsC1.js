@@ -113,6 +113,13 @@ window.toggleSection = function (contentId, headerEl) {
 // c1.mlk is keyed by unique person id (sid): nm is that person's name and
 // ty is the animal id. One account (c.a) can own several such persons.
 var personNames = {};
+// Billing period (b.fr / b.to) of each person key, used as the default
+// from/till range when that person is selected by a milk-id chip.
+var personBillingRanges = {};
+//c1.mlk[sid] can be a legacy object or an array of per-milk-type entries
+function mlkEntries(node) {
+  return Array.isArray(node) ? node.filter(Boolean) : (node ? [node] : []);
+}
 
 function personNameOf(record) {
   var p = record && personNames[record.animalCode];
@@ -134,7 +141,12 @@ function supplierPersonNames(supplierId) {
   return out;
 }
 
-window.showSupplierCollectionHistory = async function (e, f) {
+window.showSupplierCollectionHistory = async function (e, f, selectedPersonKey) {
+  // A milk-id chip selection (sid_ty) narrows history to that person.
+  selectedPersonKey = selectedPersonKey || window.__miSelectedPersonKey || "";
+  var selectedTy = selectedPersonKey
+    ? String(selectedPersonKey).split("_").pop()
+    : "";
   var supplierId = null;
   var clientName = "All Suppliers";
   var clientPhone = "";
@@ -149,6 +161,7 @@ window.showSupplierCollectionHistory = async function (e, f) {
   var allPricingRecords = [];
   var allPaymentRecords = [];
   personNames = {};
+  personBillingRanges = {};
   (allCRecords || []).forEach(function (rec) {
     if (!rec || !rec.c1) return;
     var c1 = null;
@@ -186,27 +199,35 @@ window.showSupplierCollectionHistory = async function (e, f) {
       });
       if (seenMlk[sig]) return;
       seenMlk[sig] = true;
-      var ty = mlk.ty;
-      personNames[sid] = { nm: mlk.nm || "", supplierId: parseInt(rec.a) };
-      var m = mlk.m || {};
-      var e = mlk.e || {};
-      Object.keys(m).forEach(function (date) {
-        var d = m[date] || {};
-        var rt = d.rt || {};
-        if (d.i === undefined && d.j === undefined) return;
-        allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 1, h: ty, i: d.i, j: d.j, k: null, animalCode: sid });
-        allPricingRecords.push({ a: ty, f: ty, g: rt.g, h: rt.h, i: rt.i });
-      });
-      Object.keys(e).forEach(function (date) {
-        var d = e[date] || {};
-        var rt = d.rt || {};
-        if (d.i === undefined && d.j === undefined) return;
-        allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 2, h: ty, i: d.i, j: d.j, k: null, animalCode: sid });
-        allPricingRecords.push({ a: ty, f: ty, g: rt.g, h: rt.h, i: rt.i });
-      });
-      var b = mlk.b || {};
-      (b.de || []).forEach(function (dd) {
-        allPaymentRecords.push({ h: parseInt(rec.a), k: convertDDMMYYYY(b.to || b.fr), f: dd.ty, j: dd.a, note: dd.nm, animalCode: sid });
+      mlkEntries(mlk).forEach(function (one) {
+        var ty = one.ty;
+        var personKey = String(sid) + "_" + String(ty === undefined || ty === null ? "" : ty);
+        personNames[personKey] = { nm: one.nm || "", supplierId: parseInt(rec.a) };
+        var m = one.m || {};
+        var e = one.e || {};
+        Object.keys(m).forEach(function (date) {
+          var d = m[date] || {};
+          var rt = d.rt || {};
+          if (d.i === undefined && d.j === undefined) return;
+          allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 1, h: ty, i: d.i, j: d.j, k: null, animalCode: personKey });
+          allPricingRecords.push({ a: ty, f: ty, g: rt.g, h: rt.h, i: rt.i });
+        });
+        Object.keys(e).forEach(function (date) {
+          var d = e[date] || {};
+          var rt = d.rt || {};
+          if (d.i === undefined && d.j === undefined) return;
+          allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 2, h: ty, i: d.i, j: d.j, k: null, animalCode: personKey });
+          allPricingRecords.push({ a: ty, f: ty, g: rt.g, h: rt.h, i: rt.i });
+        });
+        var b = one.b || {};
+        var billFrom = convertDDMMYYYY(b.fr);
+        var billTo = convertDDMMYYYY(b.to);
+        if (billFrom && billTo) {
+          personBillingRanges[personKey] = { from: billFrom, to: billTo };
+        }
+        (b.de || []).forEach(function (dd) {
+          allPaymentRecords.push({ h: parseInt(rec.a), k: convertDDMMYYYY(b.to || b.fr), f: dd.ty, j: dd.a, note: dd.nm, animalCode: personKey });
+        });
       });
     });
   });
@@ -246,6 +267,9 @@ window.showSupplierCollectionHistory = async function (e, f) {
     clientName = nmList.length
       ? nmList.join(" / ")
       : supplier.h || supplier.i || my1uzr.mn || "Unknown";
+    if (selectedPersonKey && personNames[selectedPersonKey] && personNames[selectedPersonKey].nm) {
+      clientName = personNames[selectedPersonKey].nm;
+    }
     clientPhone = supplier.e || "";
     uniqueId = supplier.k || "";
   }
@@ -270,6 +294,16 @@ window.showSupplierCollectionHistory = async function (e, f) {
     });
   }
 
+  // A chip selection narrows the records to one milk id / animal type.
+  if (selectedPersonKey) {
+    personRecords = personRecords.filter(function (record) {
+      return String(record.animalCode) === String(selectedPersonKey);
+    });
+    personPayments = personPayments.filter(function (record) {
+      return String(record.animalCode) === String(selectedPersonKey);
+    });
+  }
+
   personRecords.sort(function (a, b) {
     var dateDiff = parseDateLocal(b.f) - parseDateLocal(a.f);
     if (dateDiff !== 0) return dateDiff;
@@ -280,7 +314,8 @@ window.showSupplierCollectionHistory = async function (e, f) {
     return parseDateLocal(b.k) - parseDateLocal(a.k);
   });
 
-  // Compute supplier's actual data range across personRecords and personPayments
+  // Default from/till follows the records. For a selected person prefer its
+  // billing period (b.fr / b.to); otherwise use the span of its records.
   var allDates = [];
   personRecords.forEach(function (r) { if (r.f) allDates.push(r.f); });
   personPayments.forEach(function (r) { if (r.k) allDates.push(r.k); });
@@ -291,8 +326,15 @@ window.showSupplierCollectionHistory = async function (e, f) {
     if (!minDate || dd < minDate) minDate = dd;
     if (!maxDate || dd > maxDate) maxDate = dd;
   });
-  var firstDayOfMonth = minDate ? new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate()) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-  var lastDayOfMonth = maxDate ? new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate()) : new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0);
+  var billRange = selectedPersonKey ? personBillingRanges[selectedPersonKey] : null;
+  var billFrom = billRange ? parseDateLocal(billRange.from) : null;
+  var billTo = billRange ? parseDateLocal(billRange.to) : null;
+  var firstDayOfMonth = billFrom
+    ? new Date(billFrom.getFullYear(), billFrom.getMonth(), billFrom.getDate())
+    : (minDate ? new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate()) : new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  var lastDayOfMonth = billTo
+    ? new Date(billTo.getFullYear(), billTo.getMonth(), billTo.getDate())
+    : (maxDate ? new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate()) : new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0));
   window.__hstDefaultRange = { from: firstDayOfMonth, to: lastDayOfMonth };
 
   var supplierDisplayName = isAdminView ? "📊 All Suppliers" : clientName;
@@ -488,13 +530,13 @@ window.showSupplierCollectionHistory = async function (e, f) {
                 <label class="cm-label">🐄 Animal</label>
                 <div style="display:flex; gap:12px; padding:6px 0; flex-wrap:wrap;">
                   <label style="display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
-                    <input type="radio" name="historyAnimalFilter" value="all" onchange="window.suplrApplyHistoryFilter()"> All
+                    <input type="radio" name="historyAnimalFilter" value="all" ${!selectedTy || (selectedTy !== "1" && selectedTy !== "2") ? "checked" : ""} onchange="window.suplrApplyHistoryFilter()"> All
                   </label>
                   <label style="display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
-                    <input type="radio" name="historyAnimalFilter" value="1" checked onchange="window.suplrApplyHistoryFilter()"> 🐃 Buffalo
+                    <input type="radio" name="historyAnimalFilter" value="1" ${selectedTy === "1" ? "checked" : ""} onchange="window.suplrApplyHistoryFilter()"> 🐃 Buffalo
                   </label>
                   <label style="display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
-                    <input type="radio" name="historyAnimalFilter" value="2" onchange="window.suplrApplyHistoryFilter()"> 🐄 Cow
+                    <input type="radio" name="historyAnimalFilter" value="2" ${selectedTy === "2" ? "checked" : ""} onchange="window.suplrApplyHistoryFilter()"> 🐄 Cow
                   </label>
                 </div>
               </div>
@@ -1023,8 +1065,17 @@ window.suplrResetHistoryFilter = function () {
   if (fromDateInput) fromDateInput.value = formatDateYYYYMMDD(firstDayOfMonth);
   if (toDateInput) toDateInput.value = formatDateYYYYMMDD(lastDayOfMonth);
 
+  // Reset keeps the selected animal type (from the milk-id chip) instead of
+  // forcing buffalo every time.
+  var selectedKey = window.__miSelectedPersonKey || "";
+  var selectedTyReset = selectedKey ? String(selectedKey).split("_").pop() : "";
+  var allTy = !selectedTyReset || (selectedTyReset !== "1" && selectedTyReset !== "2");
+  var animalAll = document.querySelector('input[name="historyAnimalFilter"][value="all"]');
   var animalBuffalo = document.querySelector('input[name="historyAnimalFilter"][value="1"]');
-  if (animalBuffalo) animalBuffalo.checked = true;
+  var animalCow = document.querySelector('input[name="historyAnimalFilter"][value="2"]');
+  if (animalAll) animalAll.checked = allTy;
+  if (animalBuffalo) animalBuffalo.checked = selectedTyReset === "1";
+  if (animalCow) animalCow.checked = selectedTyReset === "2";
 
   var displayFrom = document.getElementById("displayFromDate");
   var displayTo = document.getElementById("displayToDate");

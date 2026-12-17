@@ -110,7 +110,7 @@ function printDashboard() {
   var isAllCases = typeof currentView !== 'undefined' && currentView === 'allCases';
 
   if (isAllCases) {
-    var flat = window.getAllCaseRecords(searchTerm);
+    var flat = window.getAllCaseRecords(searchTerm, fromVal, toVal);
     total = flat.length;
     flatRows = flat.map(function (it) {
       var nSrc = it.stageRow || it.current;
@@ -295,6 +295,7 @@ function printDashboard() {
     (searchTerm ? ' &nbsp;|&nbsp; Search: "' + escHtml(searchTerm) + '"' : '') +
     (window._ksAdvFilter ? ' &nbsp;|&nbsp; Advocate: ' + escHtml(window._ksAdvFilter.name) : '') +
     (isAllCases && window._ksGroupByAdv ? ' &nbsp;|&nbsp; Grouped by advocates' : '') +
+    (window._csOnlyClosed ? ' &nbsp;|&nbsp; Closed only' : '') +
     '</div>';
 
   // Build custom header from ks.da config
@@ -336,7 +337,7 @@ function printDashboard() {
     '.group-date{font-weight:700;font-size:11px;color:#1B2A4A}.group-count{background:#C9A84C;color:#fff;font-weight:700;font-size:10px;padding:1px 10px;border-radius:20px}' +
     'tr.ju-label-row{page-break-after:avoid}tr.ju-label-row td{background:#FDF8EE;color:#1B2A4A;font-weight:700;font-size:10px;letter-spacing:.5px;text-transform:uppercase;padding:5px 8px;border:1px solid #C9A84C;text-align:left}' +
     '.foot{margin-top:12px;font-size:8px;color:#999;text-align:center;border-top:1px solid #ddd;padding-top:8px}' +
-    '@media print{@page{margin:6mm;size:landscape}}.page-break{page-break-before:auto}' +
+    '@page{size:A4;margin:6mm}html,body{height:auto;margin:0;padding:0}.page-break{page-break-before:auto}' +
     _printColCss() +
     '</style></head><body>' +
     headerHtml +

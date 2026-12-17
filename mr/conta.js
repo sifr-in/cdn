@@ -1,359 +1,163 @@
-function set_conta_us_innerHTML(...args) {
- // Get the data from args (first argument is the data object)
- const data = args[0] || {};
+(function () {
+  "use strict";
 
- // Create unique class for scoping
- const uniqueClass = 'contus-scope';
+  var MODAL_ID = "htContactModal";
 
- // Check if modal exists, create if not
- let modalId = 'conta_us';
- let modalResult;
-
- if (!document.getElementById(modalId)) {
-  modalResult = create_modal_dynamically(modalId, { inlineBodyStyle: false });
-  modalResult.modalElement.classList.add(uniqueClass);
- } else {
-  const existingModal = document.getElementById(modalId);
-  existingModal.classList.add(uniqueClass);
-  const modalBody = existingModal.querySelector('.modal-body');
-  modalResult = {
-   contentElement: modalBody,
-   modalElement: existingModal,
-   modalInstance: bootstrap.Modal.getInstance(existingModal) || new bootstrap.Modal(existingModal)
-  };
- }
-
-
-
- // Format data for display
- const formatBusinessName = (str) => {
-  if (!str) return 'ABC Matrimonial Services';
-  return str.split(' ')
-   .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-   .join(' ');
- };
-
- const formatCity = (str) => {
-  if (!str) return 'Kolhapur';
-  return str.charAt(0).toUpperCase() + str.slice(1);
- };
-
- const formatTagline = (str) => {
-  if (!str) return 'aapke saath, behtar saath ke liye';
-  return str.split(' ')
-   .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-   .join(' ');
- };
-
- const businessName = formatBusinessName(data.business || 'abc matrimonial services');
- const city = formatCity(data.city || 'kolhapur');
- const tagline = formatTagline(data.tagline || 'aapke saath, behtar saath ke liye');
- const mail = data.mail || 'contact@abcmatrimony.com';
- const mob = data.mob || '+91 98765 43210';
-
- // Generate unique IDs for form fields
- const nameInputId = `contus_name_${Date.now()}`;
- const emailInputId = `contus_email_${Date.now()}`;
- const messageInputId = `contus_message_${Date.now()}`;
- const submitBtnId = `contus_submit_${Date.now()}`;
-
- // Build the modal content
- const modalContent = `
-        <div class="modal-header d-flex align-items-center">
-            <button type="button" class="btn-back" onclick="handleUniversalBackButton()" aria-label="Back" title="Back">
-                <i class="fas fa-arrow-left"></i>
-            </button>
-            <h5 class="modal-title">
-                <i class="fas fa-envelope"></i> Contact Us
-            </h5>
-        </div>
-        <div class="modal-body">
-            <!-- Company Information Card -->
-            <div class="company-info-card">
-                <div class="company-name">${businessName}</div>
-                <div class="company-tagline">
-                    <i class="fas fa-heart"></i> "${tagline}"
-                </div>
-                
-                <div class="company-contact-details">
-                    <div class="contact-item">
-                        <i class="fas fa-map-marker-alt"></i>
-                        <span>Based in:</span>
-                        <span class="contact-value">${city}</span>
-                    </div>
-                    <div class="contact-item">
-                        <i class="fas fa-envelope"></i>
-                        <span>Email:</span>
-                        <span class="contact-value">${mail}</span>
-                    </div>
-                    <div class="contact-item">
-                        <i class="fas fa-phone-alt"></i>
-                        <span>Mobile:</span>
-                        <span class="contact-value">${mob}</span>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Contact Form -->
-            
-            <div class="contact-form">
-            <div class="form-title">
-                <i class="fas fa-paper-plane"></i> Send us a message
-            </div>
-                <form id="contactForm_${uniqueClass}" onsubmit="event.preventDefault(); handleContactSubmit('${uniqueClass}')">
-                    <!-- Name Field -->
-                    <div class="form-group">
-                        <label>
-                            <i class="fas fa-user"></i> Full Name
-                            <span class="required-star">*</span>
-                        </label>
-                        <input type="text" 
-                               class="form-control" 
-                               id="${nameInputId}"
-                               placeholder="Enter your full name" 
-                               required
-                               autocomplete="name">
-                        <div class="validation-feedback" id="name_feedback_${uniqueClass}"></div>
-                    </div>
-                    
-                    <!-- Email Field -->
-                    <div class="form-group">
-                        <label>
-                            <i class="fas fa-at"></i> Email Address
-                            <span class="required-star">*</span>
-                        </label>
-                        <input type="email" 
-                               class="form-control" 
-                               id="${emailInputId}"
-                               placeholder="Enter your email address" 
-                               required
-                               autocomplete="email">
-                        <div class="validation-feedback" id="email_feedback_${uniqueClass}"></div>
-                    </div>
-                    
-                    <!-- Message Field -->
-                    <div class="form-group">
-                        <label>
-                            <i class="fas fa-comment-dots"></i> Message
-                            <span class="required-star">*</span>
-                        </label>
-                        <textarea class="form-control" 
-                                  id="${messageInputId}"
-                                  placeholder="Type your message here..." 
-                                  required
-                                  rows="5"></textarea>
-                        <div class="validation-feedback" id="message_feedback_${uniqueClass}"></div>
-                    </div>
-                    
-                    <!-- Submit Button -->
-                    <button type="submit" class="btn-submit" id="${submitBtnId}">
-                        <i class="fas fa-paper-plane"></i> Send Message
-                    </button>
-                    
-                    <div class="form-footer-text">
-                        <i class="fas fa-shield-alt"></i>
-                        Your information is secure with us
-                    </div>
-                </form>
-            </div>
-        </div>
-    `;
-
- //build header/body as direct children of .modal-content via the shared helper
- if (modalResult.contentHost) modalResult.contentHost.style.border = '';
- set_dynamic_modal_content(modalResult, modalContent);
-
- // Store the original data in the modal for future updates
- modalResult.modalElement.setAttribute('data-contact-data', JSON.stringify(data));
-
- // Add form submission handler to window for global access
- window.handleContactSubmit = async function (scopedClass) {
-  const form = document.querySelector(`.${scopedClass} #contactForm_${scopedClass}`);
-  const nameInput = document.querySelector(`.${scopedClass} #${nameInputId}`);
-  const emailInput = document.querySelector(`.${scopedClass} #${emailInputId}`);
-  const messageInput = document.querySelector(`.${scopedClass} #${messageInputId}`);
-  const submitBtn = document.querySelector(`.${scopedClass} #${submitBtnId}`);
-
-  // Reset validation feedback
-  document.querySelectorAll(`.${scopedClass} .validation-feedback`).forEach(el => el.style.display = 'none');
-
-  let isValid = true;
-
-  // Validate Name
-  if (!nameInput.value.trim()) {
-   showValidationError(`.${scopedClass} #name_feedback_${scopedClass}`, 'Please enter your name');
-   isValid = false;
-  } else if (nameInput.value.trim().length < 2) {
-   showValidationError(`.${scopedClass} #name_feedback_${scopedClass}`, 'Name must be at least 2 characters');
-   isValid = false;
+  if (typeof injectHTStyles === "function") {
+    try {
+      injectHTStyles();
+    } catch (e) {}
   }
 
-  // Validate Email
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailInput.value.trim()) {
-   showValidationError(`.${scopedClass} #email_feedback_${scopedClass}`, 'Please enter your email address');
-   isValid = false;
-  } else if (!emailRegex.test(emailInput.value.trim())) {
-   showValidationError(`.${scopedClass} #email_feedback_${scopedClass}`, 'Please enter a valid email address');
-   isValid = false;
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
-  // Validate Message
-  if (!messageInput.value.trim()) {
-   showValidationError(`.${scopedClass} #message_feedback_${scopedClass}`, 'Please enter your message');
-   isValid = false;
-  } else if (messageInput.value.trim().length < 10) {
-   showValidationError(`.${scopedClass} #message_feedback_${scopedClass}`, 'Message must be at least 10 characters');
-   isValid = false;
+  function getContaUsInfo() {
+    try {
+      if (typeof my1uzr !== "undefined" && window[my1uzr.worknOnPg] &&
+          window[my1uzr.worknOnPg].clientConfig &&
+          window[my1uzr.worknOnPg].clientConfig.contaUsInfo &&
+          typeof window[my1uzr.worknOnPg].clientConfig.contaUsInfo === "object") {
+        return window[my1uzr.worknOnPg].clientConfig.contaUsInfo;
+      }
+    } catch (e) {}
+    return {};
   }
 
-  if (isValid) {
-   // Disable submit button to prevent double submission
-   submitBtn.disabled = true;
-   submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+  window.showContactModal = function () {
 
-   // Prepare form data
-   const formData = new FormData();
-   formData.append('nm', nameInput.value.trim());
-   formData.append('nu', emailInput.value.trim());
-   formData.append('ms', messageInput.value.trim());
+    var old = document.getElementById(MODAL_ID);
+    if (old) old.parentNode.removeChild(old);
 
-   try {
-    // Make API call to your PHP endpoint 
-    const response = await fetch(data.emailEndPoint, {
-     method: 'POST',
-     body: formData
+    var ov = document.createElement("div");
+    ov.className = "ht-modal-overlay";
+    ov.id = MODAL_ID;
+
+    var close = function () {
+      ov.classList.remove("open");
+      setTimeout(function () {
+        var node = document.getElementById(MODAL_ID);
+        if (node) node.parentNode.removeChild(node);
+      }, 260);
+    };
+
+    ov.innerHTML =
+      '<div class="ht-modal ht-cont-modal">' +
+      '<button type="button" class="ht-cont-x" id="htContX" title="Close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>' +
+      '<div class="ht-cont-head">' +
+      '<span class="m-ic"><i class="fa-solid fa-envelope-open-text"></i></span>' +
+      "<h3>" + esc(getContaUsInfo().title || "Contact Us") + "</h3>" +
+      "</div>" +
+      '<div class="m-sub">' + esc(getContaUsInfo().sub || "We would love to hear from you. Drop us a message below.") + '</div>' +
+      '<form class="ht-cont-form" id="htContForm" novalidate>' +
+      '<div class="ht-cont-field"><label for="htContNm">Name</label><input class="ht-cont-input" id="htContNm" name="nm" type="text" autocomplete="name" placeholder="Your name" required></div>' +
+      '<div class="ht-cont-field"><label for="htContNu">Email</label><input class="ht-cont-input" id="htContNu" name="nu" type="email" autocomplete="email" placeholder="you@example.com" required></div>' +
+      '<div class="ht-cont-field"><label for="htContMs">Subject</label><textarea class="ht-cont-textarea" id="htContMs" name="ms" placeholder="Write your message..." required></textarea></div>' +
+      '<div id="htContStatus"></div>' +
+      '<div class="ht-cont-actions">' +
+      '<button type="button" class="ht-btn ht-btn-ghost" id="htContClose">Close</button>' +
+      '<button type="submit" class="ht-btn ht-btn-ember" id="htContSend"><i class="fa-solid fa-paper-plane"></i><span>Send</span></button>' +
+      "</div>" +
+      "</form>" +
+      "</div>";
+
+    document.body.appendChild(ov);
+
+    var form = ov.querySelector("#htContForm");
+    var sendBtn = ov.querySelector("#htContSend");
+    var statusEl = ov.querySelector("#htContStatus");
+
+    function showStatus(kind, msg) {
+      statusEl.innerHTML = '<div class="ht-cont-status ht-cont-' + kind + '">' + esc(msg) + "</div>";
+    }
+
+    function setSending(on) {
+      sendBtn.disabled = on;
+      if (on) {
+        sendBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Sending...</span>';
+      } else {
+        sendBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i><span>Send</span>';
+      }
+    }
+
+    ov.addEventListener("click", function (e) {
+      if (e.target === ov) close();
+    });
+    ov.querySelector("#htContClose").addEventListener("click", close);
+    ov.querySelector("#htContX").addEventListener("click", close);
+    document.addEventListener("keydown", function hk(e) {
+      if (e.key === "Escape" && document.getElementById(MODAL_ID) === ov) {
+        close();
+        document.removeEventListener("keydown", hk);
+      }
     });
 
-    const responseText = await response.text();
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      statusEl.innerHTML = "";
 
-    if (response.ok) {
-     // Show success message
-     if (typeof showToast === 'function') {
-      showToast('Message sent successfully! We\'ll get back to you soon.', {
-       type: 'success',
-       duration: 5000,
-       position: 'top'
-      });
-     } else {
-      alert('Message sent successfully!');
-     }
+      var nm = form.nm.value.trim();
+      var nu = form.nu.value.trim();
+      var ms = form.ms.value.trim();
 
-     // Clear form
-     nameInput.value = '';
-     emailInput.value = '';
-     messageInput.value = '';
-
-     // Close modal after 2 seconds
-     setTimeout(() => {
-      const modal = document.getElementById('conta_us');
-      if (modal) {
-       const bsModal = bootstrap.Modal.getInstance(modal);
-       if (bsModal) bsModal.hide();
+      if (!nm || !nu || !ms) {
+        showStatus("err", "Name, email, and a message are required.");
+        return;
       }
-     }, 2000);
-    } else {
-     throw new Error(responseText || 'Failed to send message');
-    }
-   } catch (error) {
-    console.error('Contact form error:', error);
-    if (typeof showToast === 'function') {
-     showToast('Failed to send message. Please try again later.', {
-      type: 'error',
-      duration: 5000,
-      position: 'top'
-     });
-    } else {
-     alert('Failed to send message. Please try again later.');
-    }
-   } finally {
-    // Re-enable submit button
-    submitBtn.disabled = false;
-    submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Send Message';
-   }
-  }
- };
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nu)) {
+        showStatus("err", "Please enter a valid email address.");
+        return;
+      }
 
- // Helper function to show validation error
- function showValidationError(selector, message) {
-  const feedbackEl = document.querySelector(selector);
-  if (feedbackEl) {
-   feedbackEl.textContent = message;
-   feedbackEl.style.display = 'block';
-  }
- }
+      var body =
+        "nm=" + encodeURIComponent(nm) +
+        "&nu=" + encodeURIComponent(nu) +
+        "&ms=" + encodeURIComponent(ms);
 
- // Show the modal
- modalResult.modalInstance.show();
+      setSending(true);
 
- // Add to modal stack if not already there
- if (!modalStack.includes(modalId)) {
-  modalStack.push(modalId);
- }
+      var endpoint = getContaUsInfo().endPoint || "mel.php";
 
- // Focus on name input when modal is shown
- modalResult.modalElement.addEventListener('shown.bs.modal', function () {
-  const nameInput = document.querySelector(`.${uniqueClass} #${nameInputId}`);
-  if (nameInput) {
-   nameInput.focus();
-  }
- }, { once: true });
+      fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+        body: body
+      })
+        .then(function (res) {
+          return res.text().then(function (txt) {
+            return { ok: res.ok, txt: txt };
+          });
+        })
+        .then(function (data) {
+          setSending(false);
+          if (data.ok) {
+            form.innerHTML =
+              '<div class="ht-cont-thanks">' +
+              '<div class="ic"><i class="fa-solid fa-check"></i></div>' +
+              "<h3>Submitted successfully</h3>" +
+              "<p>Thank you for reaching out. We will get back to you soon.</p>" +
+              '<button type="button" class="ht-btn ht-btn-ember" id="htContDone">Done</button>' +
+              "</div>";
+            ov.querySelector("#htContDone").addEventListener("click", close);
+          } else {
+            showStatus("err", data.txt || "Please try again. Email sending failed.");
+          }
+        })
+        .catch(function () {
+          setSending(false);
+          showStatus("err", "Connection error. Please try again.");
+        });
+    });
 
- console.log(`Contact Us modal displayed for ${businessName}`);
-
- return modalResult;
-}
-
-// Add a helper function to update the modal with new company data
-function update_conta_us_data(newData) {
- const modal = document.getElementById('conta_us');
- if (modal) {
-  set_conta_us_innerHTML(newData);
- } else {
-  console.warn('Contact Us modal not found, creating new one');
-  set_conta_us_innerHTML(newData);
- }
-}
-
-// Add a helper function to get current contact data from the modal
-function get_conta_us_data() {
- const modal = document.getElementById('conta_us');
- if (modal) {
-  const dataAttr = modal.getAttribute('data-contact-data');
-  if (dataAttr) {
-   return JSON.parse(dataAttr);
-  }
- }
- return null;
-}
-
-// Add a helper function to pre-fill the contact form
-function prefill_conta_us_form(formData) {
- const modal = document.getElementById('conta_us');
- if (!modal) {
-  console.warn('Contact Us modal not found');
-  return false;
- }
-
- const uniqueClass = Array.from(modal.classList).find(cls => cls === 'contus-scope');
- if (uniqueClass) {
-  const nameInput = modal.querySelector(`.${uniqueClass} input[placeholder*="full name"]`);
-  const emailInput = modal.querySelector(`.${uniqueClass} input[type="email"]`);
-  const messageInput = modal.querySelector(`.${uniqueClass} textarea`);
-
-  if (formData.name && nameInput) nameInput.value = formData.name;
-  if (formData.email && emailInput) emailInput.value = formData.email;
-  if (formData.message && messageInput) messageInput.value = formData.message;
-
-  return true;
- }
-
- return false;
-}
-
-//the csh row registers "showContactModal" as both check and run function;
-//this alias makes that name available to loadExe2Fn and the drawer menu
-window.showContactModal = function () {
- var P = window[my1uzr.worknOnPg] || {};
- return set_conta_us_innerHTML(P.appInfo || P.clientConfig || {});
-};
+    requestAnimationFrame(function () {
+      ov.classList.add("open");
+    });
+  };
+})();

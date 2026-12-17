@@ -54,13 +54,13 @@ const dontRestartAfterLogin = 1;
  window[my1uzr.worknOnPg].dtFormat = "dd-mm-yyyy";
 
  const CSH_PUSH = [
-  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@aa6cfeb/ks/ks_h.js" },
-  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@aa6cfeb/ks/messageModal.js" },
-  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@96118e1/cs/nextDate.js", c: "openNextHearingModal,saveNextHearing,updateNextDateRecord", r: " " },
-  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@001b57f/cs/printRecords.js" },
-  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@001b57f/cs/addNewCase.js", c: "showAddCaseModal", r: "showAddCaseModal" },
-  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@001b57f/cs/allCases.js", c: "showAllCases", r: "showAllCases" },
-  { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@b9c4172/cs/cs_da.js", c: "showPrintSettings", r: "showPrintSettings" }
+  { u: "/local-cdn/cs/cs_h.js" },
+  { u: "/local-cdn/cs/messageModal.js" },
+  { u: "/local-cdn/cs/nextDate.js", c: "openNextHearingModal,saveNextHearing,updateNextDateRecord", r: " " },
+  { u: "/local-cdn/cs/printRecords.js" },
+  { u: "/local-cdn/cs/addNewCase.js", c: "showAddCaseModal", r: "showAddCaseModal" },
+  { u: "/local-cdn/cs/allCases.js", c: "showAllCases", r: "showAllCases" },
+  { u: "/local-cdn/cs/cs_da.js", c: "showPrintSettings", r: "showPrintSettings" }
  ];
 
  const cshIds = {};
@@ -802,6 +802,9 @@ function renderAppUI() {
   '<div class="summary-bar-premium" id="summaryBar" style="display:none;">' +
   '<div class="d-flex align-items-center gap-md flex-grow-1" style="flex-wrap:wrap;min-width:0;">' +
   '<span class="badge-premium badge-premium-navy" id="totalBadge" role="button" tabindex="0" title="All cases / open cases - click to toggle closed cases" aria-label="All cases / open cases" onclick="toggleClosedFromBadge()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleClosedFromBadge();}" style="cursor:pointer;">0/0</span>' +
+  '<span class="badge-premium" id="csAllCount" title="All cases (current filters)">All: 0</span>' +
+  '<span class="badge-premium" id="csOngoingCount" title="On-going cases (current filters)">On-going: 0</span>' +
+  '<span class="badge-premium" id="csClosedCount" title="Closed cases (current filters)">Closed: 0</span>' +
   '<input type="text" id="searchBox" class="form-control-premium" placeholder="Search cases..." style="flex:1; min-width:150px;">' +
   "</div>" +
   '<div class="d-flex align-items-center gap-sm mt-2 mt-md-0" style="flex-wrap:wrap;">' +
@@ -824,11 +827,27 @@ function renderAppUI() {
   "</button>" +
   '<div id="advFilterMenu" style="display:none;position:absolute;top:100%;right:0;z-index:1060;background:#FFFFFF;border:1px solid var(--gray-light);border-radius:8px;box-shadow:var(--shadow-lg);min-width:230px;max-height:260px;overflow-y:auto;margin-top:4px;"></div>' +
   "</div>" +
+  '<div id="dateFilterModeWrap" class="form-group-premium mb-0" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;">' +
+  '<label style="cursor:pointer;margin:0;font-size:12px;font-weight:600;color:var(--navy);"><input type="radio" name="csDateFilterMode" value="next" checked onchange="setDateFilterMode(\'next\')" style="width:13px;height:13px;accent-color:var(--gold);"> filter by next date</label>' +
+  '<label style="cursor:pointer;margin:0;font-size:12px;font-weight:600;color:var(--navy);"><input type="radio" name="csDateFilterMode" value="display" onchange="setDateFilterMode(\'display\')" style="width:13px;height:13px;accent-color:var(--gold);"> filter by display date</label>' +
+  "</div>" +
+  '<div class="form-group-premium mb-0" style="display:flex;align-items:center;gap:7px;">' +
+  '<input type="checkbox" id="groupByAdvCb" ' +
+  (typeof window._csGroupByAdv !== "undefined" && window._csGroupByAdv ? "checked" : "") +
+  ' onchange="toggleGroupByAdv()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--gold);">' +
+  '<label for="groupByAdvCb" style="cursor:pointer;margin:0;font-size:13px;font-weight:600;color:var(--navy);white-space:nowrap;">Group by advocates</label>' +
+  "</div>" +
   '<div class="form-group-premium mb-0" style="display:flex;align-items:center;gap:7px;">' +
   '<input type="checkbox" id="showClosedCb" ' +
   (window._csShowClosed ? "checked" : "") +
   ' onchange="toggleShowClosed()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--gold);">' +
   '<label for="showClosedCb" style="cursor:pointer;margin:0;font-size:13px;font-weight:600;color:var(--navy);white-space:nowrap;">Show closed cases</label>' +
+  "</div>" +
+  '<div class="form-group-premium mb-0" style="display:flex;align-items:center;gap:7px;">' +
+  '<input type="checkbox" id="onlyClosedCb" ' +
+  (typeof window._csOnlyClosed !== "undefined" && window._csOnlyClosed ? "checked" : "") +
+  ' onchange="toggleOnlyClosed()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--gold);">' +
+  '<label for="onlyClosedCb" style="cursor:pointer;margin:0;font-size:13px;font-weight:600;color:var(--navy);white-space:nowrap;">Only closed</label>' +
   "</div>" +
   "</div>" +
   "</div>" +
@@ -863,6 +882,8 @@ function renderAppUI() {
  var searchInput = document.getElementById("searchBox");
  if (searchInput) {
   document.getElementById("dateFrom").addEventListener("change", function () {
+   var to = document.getElementById("dateTo");
+   if (to && this.value) to.value = this.value;
    renderTable();
    searchInput.value = "";
   });

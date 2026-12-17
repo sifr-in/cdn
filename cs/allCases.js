@@ -405,6 +405,56 @@ window._csShowClosed = (function () {
  }
 })();
 
+// ---- All-cases date filter mode (next date by default) ----
+window._csDateFilterMode = (function () {
+ try {
+  var v = localStorage.getItem("cs_dateFilterMode");
+  return v === "display" ? "display" : "next";
+ } catch (e) { return "next"; }
+})();
+
+window.setDateFilterMode = function (mode) {
+ window._csDateFilterMode = mode === "display" ? "display" : "next";
+ try { localStorage.setItem("cs_dateFilterMode", window._csDateFilterMode); } catch (e) { }
+ renderTable();
+};
+
+function csFilterRange() {
+ return {
+  f: (document.getElementById("dateFrom") || {}).value || "",
+  t: (document.getElementById("dateTo") || {}).value || "",
+ };
+}
+
+function csDateInRange(d, f, t) {
+ if (!f && !t) return true;
+ if (!d) return false;
+ if (f && String(d) < f) return false;
+ if (t && String(d) > t) return false;
+ return true;
+}
+
+window._csOnlyClosed = (function () {
+ try {
+  return localStorage.getItem("cs_onlyClosed") === "1";
+ } catch (e) { return false; }
+})();
+
+window.toggleOnlyClosed = function () {
+ var cb = document.getElementById("onlyClosedCb");
+ window._csOnlyClosed = cb ? !!cb.checked : !window._csOnlyClosed;
+ try {
+  localStorage.setItem("cs_onlyClosed", window._csOnlyClosed ? "1" : "0");
+ } catch (e) { }
+ if (window._csOnlyClosed) {
+  window._csShowClosed = true;
+  try { localStorage.setItem("cs_showClosed", "1"); } catch (e) { }
+  var sc = document.getElementById("showClosedCb");
+  if (sc) sc.checked = true;
+ }
+ renderTable();
+};
+
 window.toggleGroupByAdv = function () {
  var cb = document.getElementById("groupByAdvCb");
  window._csGroupByAdv = cb ? !!cb.checked : !window._csGroupByAdv;
@@ -420,6 +470,12 @@ window.toggleGroupByAdv = function () {
 window.toggleShowClosed = function () {
  var cb = document.getElementById("showClosedCb");
  window._csShowClosed = cb ? !!cb.checked : !window._csShowClosed;
+ if (!window._csShowClosed && window._csOnlyClosed) {
+  window._csOnlyClosed = false;
+  try { localStorage.setItem("cs_onlyClosed", "0"); } catch (e) { }
+  var oc = document.getElementById("onlyClosedCb");
+  if (oc) oc.checked = false;
+ }
  try {
   localStorage.setItem(
    "cs_showClosed",
@@ -519,7 +575,7 @@ function getAdvGroupLabel(rec) {
 //  - join cs91 where cs.e=91 & cs.f=cs91.a -> PDate=cs91.o, NDate=cs91.p
 //  - no cs91 -> join table a (a.tb=36 & a.td=cs.a), NDate=max(a.e),
 //    PDate=e of the row where a.f = that row's a
-window.getAllCaseRecords = function (searchText) {
+window.getAllCaseRecords = function (searchText, from, to, includeClosed) {
  var s = (searchText || "").toLowerCase().trim();
  var out = [];
  for (var i = 0; i < caseRecords.length; i++) {
@@ -539,10 +595,13 @@ window.getAllCaseRecords = function (searchText) {
    }
   }
 
-  if (isClosedCs91(cs91) && !window._csShowClosed) {
-   continue;
-  }
-
+  var closedRec = isClosedCs91(cs91);
+   if (!includeClosed) {
+    if (window._csOnlyClosed && !closedRec) continue;
+    if (closedRec && !window._csShowClosed) {
+     continue;
+    }
+   }
   var maxRow = null;
   for (var d = 0; d < caseDates.length; d++) {
    var cd = caseDates[d];
@@ -565,6 +624,12 @@ window.getAllCaseRecords = function (searchText) {
    pDate = prevRow && prevRow.e ? prevRow.e : "";
   }
 
+  var range = csFilterRange();
+  var rangeF = from === undefined ? range.f : from;
+  var rangeT = to === undefined ? range.t : to;
+  var filterDate = window._csDateFilterMode === "display" ? pDate : nDate;
+  if (!csDateInRange(filterDate, rangeF, rangeT)) continue;
+
   out.push({
    record: x,
    pDate: pDate,
@@ -576,6 +641,38 @@ window.getAllCaseRecords = function (searchText) {
   });
  }
  return out;
+};
+
+// Counts reflect the active search / advocate / date-range filters but ignore
+// the "show closed" toggle so both ongoing and closed counts stay available.
+window.getFilteredCaseCounts = function () {
+ var s = (document.getElementById("searchBox")?.value || "")
+  .toLowerCase()
+  .trim();
+ var rows = window.getAllCaseRecords(s, undefined, undefined, true);
+ var closed = 0;
+ for (var i = 0; i < rows.length; i++) {
+  if (isClosedCs91(rows[i].cs91)) closed++;
+ }
+ return { all: rows.length, ongoing: rows.length - closed, closed: closed };
+};
+
+window.updateCountStrip = function () {
+ var c = window.getFilteredCaseCounts();
+ var a = document.getElementById("csAllCount");
+ var o = document.getElementById("csOngoingCount");
+ var cl = document.getElementById("csClosedCount");
+ if (a) a.textContent = "All: " + c.all;
+ if (o) o.textContent = "On-going: " + c.ongoing;
+ if (cl) cl.textContent = "Closed: " + c.closed;
+ var wrap = document.getElementById("dateFilterModeWrap");
+ if (wrap) wrap.style.display = (currentView === "allCases") ? "flex" : "none";
+ try {
+  var radios = document.querySelectorAll('input[name="csDateFilterMode"]');
+  for (var i = 0; i < radios.length; i++) {
+   radios[i].checked = (radios[i].value === window._csDateFilterMode);
+  }
+ } catch (e) { }
 };
 
 function buildFlatRow(item, j) {
@@ -761,16 +858,9 @@ function renderFlatTable() {
   .trim();
  var rows = getAllCaseRecords(s);
  updateTotalBadge();
+ updateCountStrip();
 
- var barHtml =
-  '<div style="display:flex;align-items:center;gap:10px;padding:6px 10px;margin-bottom:8px;background:var(--gold-bg);border:1px solid var(--gold);border-left:3px solid var(--gold);border-radius:8px;flex-wrap:wrap;">' +
-  '<div style="display:flex;align-items:center;gap:7px;">' +
-  '<input type="checkbox" id="groupByAdvCb" ' +
-  (window._csGroupByAdv ? "checked" : "") +
-  ' onchange="toggleGroupByAdv()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--gold);">' +
-  '<label for="groupByAdvCb" style="cursor:pointer;margin:0;font-size:13px;font-weight:600;color:var(--navy);">Group by advocates</label>' +
-  "</div>" +
-  "</div>";
+ var barHtml = "";
 
  if (rows.length === 0) {
   container.innerHTML =
@@ -1061,6 +1151,7 @@ window.buildDayboardItems = function (dateFrom, dateTo, searchText) {
   if (s && !matchesSearch(rec2, s)) continue;
   if (!recordMatchesAdvFilter(rec2)) continue;
   var cs91Rec2 = getCaseCs91Record(rec2);
+  if (window._csOnlyClosed && !isClosedCs91(cs91Rec2)) continue;
   if (isClosedCs91(cs91Rec2) && !window._csShowClosed) {
    continue;
   }
@@ -1082,6 +1173,7 @@ window.buildDayboardItems = function (dateFrom, dateTo, searchText) {
  for (var ci = 0; ci < caseRecords91.length; ci++) {
   var cr91 = caseRecords91[ci];
   if (!cr91 || !cr91.p) continue;
+  if (window._csOnlyClosed && !isClosedCs91(cr91)) continue;
   if (isClosedCs91(cr91) && !window._csShowClosed) {
    continue;
   }
@@ -1135,6 +1227,7 @@ window.buildDayboardItems = function (dateFrom, dateTo, searchText) {
 
 function renderTable() {
  updateAdvFilterLabel();
+ updateCountStrip();
  if (currentView === "allCases") {
   renderFlatTable();
   return;

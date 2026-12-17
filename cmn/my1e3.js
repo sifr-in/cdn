@@ -1436,13 +1436,13 @@ async function fnj3(url, jsonPayload, loginRequired_0_1, async_1 = true, loaderI
       if (t1170)
        await loadExe2Fn(t1170, [], [1]);
       else
-       await loadExecFn('open_shoJgnO', 'open_shoJgnO', ['dv_to_set_open_shoJgnO_processed', 0, 1, 2], 'loader', 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@8d9bf3e/cmn/my1jo.js', []);
+       await loadExecFn('open_shoJgnO', 'open_shoJgnO', ['dv_to_set_open_shoJgnO_processed', 0, 1, 2], 'loader', '/local-cdn/cmn/my1jo.js', []);
      } else {
       const t1176 = getCacheId("my1jp.js");
       if (t1176)
        await loadExe2Fn(t1176, [], [1]);
       else
-       await loadExecFn('open_shoJgnP', 'open_shoJgnP', ['dv_to_set_open_shoJgnP_processed', 0, 1, 2], 'loader', 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@8d9bf3e/cmn/my1jp.js', []);
+       await loadExecFn('open_shoJgnP', 'open_shoJgnP', ['dv_to_set_open_shoJgnP_processed', 0, 1, 2], 'loader', '/local-cdn/cmn/my1jp.js', []);
      }
      window.suppressModals = true;
      return;
@@ -1635,13 +1635,13 @@ async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId =
       if (t1170)
        await loadExe2Fn(t1170, [], [1]);
       else
-       await loadExecFn('open_shoLgnO', 'open_shoLgnO', ['dv_to_set_open_shoLgnO_processed', 0, 1, 2], 'loader', 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@12258e0/cmn/my1lo.js', []);
+       await loadExecFn('open_shoLgnO', 'open_shoLgnO', ['dv_to_set_open_shoLgnO_processed', 0, 1, 2], 'loader', '/local-cdn/cmn/my1lo.js', []);
      } else {
       const t1176 = getCacheId("my1jp.js");
       if (t1176)
        await loadExe2Fn(t1176, [], [1]);
       else
-       await loadExecFn('open_shoLgnP', 'open_shoLgnP', ['dv_to_set_open_shoLgnP_processed', 0, 1, 2], 'loader', 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@fbf62ad/cmn/my1lp.js', []);
+       await loadExecFn('open_shoLgnP', 'open_shoLgnP', ['dv_to_set_open_shoLgnP_processed', 0, 1, 2], 'loader', '/local-cdn/cmn/my1lp.js', []);
      }
      window.suppressModals = true;
      return;
@@ -1771,8 +1771,8 @@ function loadLoginSystem(shoLoginByOas2orByPas1, fnNmToCreateLoginModal) {
    return;
   }
 
-  let lognScrptUrl = "https://cdn.jsdelivr.net/gh/sifr-in/cdn@59ed0c0/cmn/my1lp.js";
-  if (shoLoginByOas2orByPas1 == 2) lognScrptUrl = "https://cdn.jsdelivr.net/gh/sifr-in/cdn@7c51d7f/cmn/my1lo.js";
+  let lognScrptUrl = "/local-cdn/cmn/my1lp.js";
+  if (shoLoginByOas2orByPas1 == 2) lognScrptUrl = "/local-cdn/cmn/my1lo.js";
 
   loadScript(lognScrptUrl, () => {
    if (typeof window[fnNmToCreateLoginModal] === 'function' && typeof setupL3EventListeners === 'function') {
@@ -1941,7 +1941,7 @@ function showLoginInfo(shoLogOut, showLoginModalDirectly, shoLoginByOas2orByPas1
 
 function chkMyControlExists() {
  if (typeof showMyProxyModal !== 'function') {
-  loadScript("https://cdn.jsdelivr.net/gh/sifr-in/cdn@df5010e/cmn/my1ctr.js", () => {
+  loadScript("/local-cdn/cmn/my1ctr.js", () => {
    if (typeof showMyProxyModal === 'function') {
     showMyProxyModal();
    } else {
@@ -3618,7 +3618,7 @@ window.preloadWajiwSounds = preloadWajiwSounds;
  }
 
  const appPath = vMatch[1].replace(/\.js$/, '.min.js');
- const url = 'https://cdn.jsdelivr.net/gh/sifr-in/cdn@' + hash + '/' + appPath;
+ const url = '/local-cdn/' + appPath;
  //const url = 'mi.js';
  set_owner();
  loadPromiseScript(url);

@@ -266,7 +266,8 @@ async function openDepthSelectionModal(inputId, value, divId, key, fullObject) {
  modalElement.classList.add(pageUniqueClass);
 
 
- modalDialog.classList.add('modal-lg');
+ const modalDialog = modalElement.querySelector('.modal-dialog');
+ if (modalDialog) modalDialog.classList.add('modal-lg');
  const modalContent = modalElement.querySelector('.modal-content');
  modalContent.innerHTML = '';
 
@@ -971,7 +972,7 @@ async function openDepthSelectionModal(inputId, value, divId, key, fullObject) {
 
  modalElement.addEventListener('hidden.bs.modal', function onHide() {
   modalElement.removeEventListener('hidden.bs.modal', onHide);
-  if (scopedStyles && scopedStyles.parentNode) scopedStyles.parentNode.removeChild(scopedStyles);
+  if (typeof scopedStyles !== "undefined" && scopedStyles && scopedStyles.parentNode) scopedStyles.parentNode.removeChild(scopedStyles);
   //clean up the lifted backdrop (fltr.js liftPlaceModal pins the picker's own
   //backdrop at z-index 100000). Never remove the parent modal's backdrop and
   //never leave the lifted one behind - it would sit above the filter modal and

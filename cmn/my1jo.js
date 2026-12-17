@@ -40,7 +40,7 @@ async function preloadOtpAudio() {
 
  try {
   console.log("Preloading OTP audio...");
-  await loadExecFn("getDriveFileAsBlob,getMultipleDriveFilesAsBlobs", null, [], "loader", "https://cdn.jsdelivr.net/gh/sifr-in/cdn@6a35a4e/cmn/drPrx.js", []);
+  await loadExecFn("getDriveFileAsBlob,getMultipleDriveFilesAsBlobs", null, [], "loader", "/local-cdn/cmn/drPrx.js", []);
   const audioResults = await window.getMultipleDriveFilesAsBlobs([audToPlayOnGetOTP], "https://my1.in/2/drPrx.php", true);
 
   if (audioResults.success.length > 0) {

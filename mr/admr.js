@@ -1057,14 +1057,14 @@
   try {
    if (typeof window.mrResolveProfileImages === "function") {
     var hr = window.mrResolveProfileImages(r.u);
-    hero = hr.display || hr.thumbnail || null;
+    hero = hr.thumbnail || hr.display || null;
    }
   } catch (eH) { }
   try {
    var raw = (typeof window.mrParseGalleryImages === "function") ? window.mrParseGalleryImages(r.u1) : [];
    gal = raw.map(function (tok) {
     var g = (typeof window.mrResolveProfileImages === "function") ? window.mrResolveProfileImages(tok) : null;
-    return g ? (g.display || g.thumbnail) : null;
+    return g ? (g.thumbnail || g.display) : null;
    }).filter(Boolean);
   } catch (eG) { }
   var pending = reUpPending(r);

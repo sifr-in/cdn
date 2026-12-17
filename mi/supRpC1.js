@@ -92,6 +92,10 @@
   // own several persons, each with its own name (nm) and animal id (ty).
   var personById = {};
   var personOrder = [];
+  //c1.mlk[sid] can be a legacy object or an array of per-milk-type entries
+  function mlkEntries(node) {
+    return Array.isArray(node) ? node.filter(Boolean) : (node ? [node] : []);
+  }
 
   function fmtDateYYYYMMDD(d) {
     var y = d.getFullYear();
@@ -305,7 +309,9 @@
     return T[state.lang] || T.mr;
   }
 
-  window.showCollectionReports = async function () {
+  window.showCollectionReports = async function (selectedPersonKey) {
+    // A milk-id chip selection (sid_ty) opens the report on that person.
+    selectedPersonKey = selectedPersonKey || window.__miSelectedPersonKey || "";
     try {
       var allSuppliers = [];
       try {
@@ -340,45 +346,48 @@
           });
           if (seenMlk[sig]) return;
           seenMlk[sig] = true;
-          var ty = mlk.ty;
-          if (!personById[sid]) {
-            personById[sid] = {
-              sid: String(sid),
-              ty: String(ty === undefined || ty === null ? "" : ty),
-              nm: mlk.nm || "",
-              supplierId: parseInt(rec.a),
-            };
-            personOrder.push(sid);
-          }
-          var m = mlk.m || {};
-          var e = mlk.e || {};
-          Object.keys(m).forEach(function (date) {
-            var d = m[date] || {};
-            var rt = d.rt || {};
-            if (d.i === undefined && d.j === undefined) return;
-            allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 1, h: ty, i: d.i, j: d.j, k: null, animalCode: sid });
-            allPricing.push({ a: ty, f: ty, g: rt.g, h: rt.h, i: rt.i });
-          });
-          Object.keys(e).forEach(function (date) {
-            var d = e[date] || {};
-            var rt = d.rt || {};
-            if (d.i === undefined && d.j === undefined) return;
-            allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 2, h: ty, i: d.i, j: d.j, k: null, animalCode: sid });
-            allPricing.push({ a: ty, f: ty, g: rt.g, h: rt.h, i: rt.i });
-          });
-          var b = mlk.b || {};
-          var de = b.de || [];
-          de.forEach(function (dd) {
-            allPayments.push({
-              h: parseInt(rec.a),
-              k: convertDDMMYYYY(b.to || b.fr),
-              bf: convertDDMMYYYY(b.fr),
-              bt: convertDDMMYYYY(b.to),
-              f: dd.ty,
-              j: dd.a,
-              note: dd.nm,
-              rp: parseInt(dd.rp, 10) || 0,
-              animalCode: sid,
+          mlkEntries(mlk).forEach(function (one) {
+            var ty = one.ty;
+            var personKey = String(sid) + "_" + String(ty === undefined || ty === null ? "" : ty);
+            if (!personById[personKey]) {
+              personById[personKey] = {
+                sid: personKey,
+                ty: String(ty === undefined || ty === null ? "" : ty),
+                nm: one.nm || "",
+                supplierId: parseInt(rec.a),
+              };
+              personOrder.push(personKey);
+            }
+            var m = one.m || {};
+            var e = one.e || {};
+            Object.keys(m).forEach(function (date) {
+              var d = m[date] || {};
+              var rt = d.rt || {};
+              if (d.i === undefined && d.j === undefined) return;
+              allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 1, h: ty, i: d.i, j: d.j, k: null, animalCode: personKey });
+              allPricing.push({ a: ty, f: ty, g: rt.g, h: rt.h, i: rt.i });
+            });
+            Object.keys(e).forEach(function (date) {
+              var d = e[date] || {};
+              var rt = d.rt || {};
+              if (d.i === undefined && d.j === undefined) return;
+              allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 2, h: ty, i: d.i, j: d.j, k: null, animalCode: personKey });
+              allPricing.push({ a: ty, f: ty, g: rt.g, h: rt.h, i: rt.i });
+            });
+            var b = one.b || {};
+            var de = b.de || [];
+            de.forEach(function (dd) {
+              allPayments.push({
+                h: parseInt(rec.a),
+                k: convertDDMMYYYY(b.to || b.fr),
+                bf: convertDDMMYYYY(b.fr),
+                bt: convertDDMMYYYY(b.to),
+                f: dd.ty,
+                j: dd.a,
+                note: dd.nm,
+                rp: parseInt(dd.rp, 10) || 0,
+                animalCode: personKey,
+              });
             });
           });
         });
@@ -457,13 +466,19 @@
       var supplC1 = parseC1Value(supplRec.c1);
       var supplMlk = (supplC1 && supplC1.mlk) || {};
       Object.keys(supplMlk).some(function (sid) {
-        var b = (supplMlk[sid] && supplMlk[sid].b) || {};
-        var fr = convertDDMMYYYY(b.fr);
-        var to = convertDDMMYYYY(b.to);
-        if (fr && to) {
-          supFrom = fr;
-          supTo = to;
-          return true;
+        var entries = mlkEntries(supplMlk[sid]);
+        for (var i = 0; i < entries.length; i++) {
+          var one = entries[i] || {};
+          var pk = String(sid) + "_" + String(one.ty === undefined || one.ty === null ? "" : one.ty);
+          if (selectedPersonKey && pk !== selectedPersonKey) continue;
+          var b = one.b || {};
+          var fr = convertDDMMYYYY(b.fr);
+          var to = convertDDMMYYYY(b.to);
+          if (fr && to) {
+            supFrom = fr;
+            supTo = to;
+            return true;
+          }
         }
         return false;
       });
@@ -471,7 +486,9 @@
     if (!supFrom || !supTo) {
       var supDates = (dataStore.mi || [])
         .filter(function (r) {
-          return parseInt(r.e) === parseInt(supplier.a) && r.f;
+          if (parseInt(r.e) !== parseInt(supplier.a) || !r.f) return false;
+          if (selectedPersonKey && String(r.animalCode) !== String(selectedPersonKey)) return false;
+          return true;
         })
         .map(function (r) { return r.f; })
         .sort();
@@ -487,24 +504,33 @@
     state.billNo =
       "BILL-" + (supplier.a || "") + "-" + state.from.substr(0, 7).replace("-", "");
 
-    // Default to the first animal id actually present for this account
+    // Open preselected on the chip's person when one was chosen; otherwise
+    // default to the first animal id actually present for this account
     // (ty 1 wins when both exist, but cow-only data still opens on ty 2).
-    var supplierAnimals = [];
-    (dataStore.mi || []).forEach(function (r) {
-      if (parseInt(r.e) !== parseInt(supplier.a)) return;
-      var tyVal = parseInt(r.h, 10);
-      if (!isNaN(tyVal) && supplierAnimals.indexOf(tyVal) === -1) {
-        supplierAnimals.push(tyVal);
-      }
-    });
-    supplierAnimals.sort(function (a, b) { return a - b; });
-    state.animal = String(supplierAnimals.length ? supplierAnimals[0] : 1);
-    state.personSid = null;
     var defPersons = supplierPersons();
-    for (var dpi = 0; dpi < defPersons.length; dpi++) {
-      if (String(defPersons[dpi].ty) === state.animal) {
-        state.personSid = defPersons[dpi].sid;
-        break;
+    var chosen = selectedPersonKey
+      ? defPersons.find(function (p) { return String(p.sid) === String(selectedPersonKey); })
+      : null;
+    if (chosen) {
+      state.personSid = chosen.sid;
+      state.animal = String(chosen.ty);
+    } else {
+      var supplierAnimals = [];
+      (dataStore.mi || []).forEach(function (r) {
+        if (parseInt(r.e) !== parseInt(supplier.a)) return;
+        var tyVal = parseInt(r.h, 10);
+        if (!isNaN(tyVal) && supplierAnimals.indexOf(tyVal) === -1) {
+          supplierAnimals.push(tyVal);
+        }
+      });
+      supplierAnimals.sort(function (a, b) { return a - b; });
+      state.animal = String(supplierAnimals.length ? supplierAnimals[0] : 1);
+      state.personSid = null;
+      for (var dpi = 0; dpi < defPersons.length; dpi++) {
+        if (String(defPersons[dpi].ty) === state.animal) {
+          state.personSid = defPersons[dpi].sid;
+          break;
+        }
       }
     }
 
@@ -548,6 +574,7 @@
     var list = supplierPersons();
     if (!list.length) {
       var fallbackTy = String(state.animal || "1");
+      var fallbackLabel = fallbackTy === "2" ? l.cow : l.buffalo;
       return (
         '<button class="rep-seg-btn on" data-a="' +
         fallbackTy +
@@ -555,7 +582,7 @@
         fallbackTy +
         "','')" +
         "\">" +
-        l.buffalo +
+        fallbackLabel +
         "</button>"
       );
     }

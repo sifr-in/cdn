@@ -1,5 +1,5 @@
 // clrChe.js - Clear all browser cache with confirmation modal
-// Local mirror of https://cdn.jsdelivr.net/gh/sifr-in/cdn@141f125/cmn/clrChe.js
+// Local mirror of /local-cdn/cmn/clrChe.js
 // Difference: reloads with a plain window.location.reload() so no ?_cb=<timestamp>
 // is appended to the page URL (cache handled manually).
 (function () {

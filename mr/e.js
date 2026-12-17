@@ -1,4 +1,4 @@
-﻿function applyDefaultValues(profileData) {
+function applyDefaultValues(profileData) {
  // Check if default values exist
  const defaultVals = window[my1uzr.worknOnPg]?.defaFieldVals;
  if (!defaultVals || !Array.isArray(defaultVals) || defaultVals.length === 0) {
@@ -1638,7 +1638,7 @@ async function executeLoadExe2Fn(inputId, value, divId, key, fullObject) {
  // Call loadExe2Fn with extracted parameters
  await loadExe2Fn(id_as_a, params, loaderParams);
 }
-//used specially to align with existing call back function in https://cdn.jsdelivr.net/gh/sifr-in/cdn@3988bc6/cmn/ei.js;
+//used specially to align with existing call back function in /local-cdn/cmn/ei.js;
 function callBck_mra_e(value, inputId) {
  document.getElementById(inputId + "_div").innerHTML = value.i + " " + value.h + " " + value.e;
  document.getElementById(inputId).value = value.a;

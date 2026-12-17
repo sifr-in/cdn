@@ -149,7 +149,8 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
 
  // Add loading error handler
  profileImage.onerror = function () {
-  this.src = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(userName) + '&background=8B1E3F&color=fff&size=100';
+  var logo = (typeof window.mrLogoFallbackUrl === 'function') ? window.mrLogoFallbackUrl() : '';
+  this.src = logo || ('https://ui-avatars.com/api/?name=' + encodeURIComponent(userName) + '&background=8B1E3F&color=fff&size=100');
   this.style.background = 'linear-gradient(135deg, var(--primary-color), var(--primary-dark))';
  };
 

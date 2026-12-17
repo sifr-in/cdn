@@ -48,9 +48,7 @@ window[my1uzr.worknOnPg].onModuLstAllowed = function (allowedModules) {
    window[my1uzr.worknOnPg]._supPortalDataLoaded = 1;
    window.checkAndLoadSupplierData();
   }
-  if (typeof window.initAutoRefresh === "function") {
-   window.initAutoRefresh();
-  }
+  // Refresh is only triggered by the header refresh button.
  }
 };
 
@@ -93,7 +91,7 @@ window.showSupplierDropdown = function (suppliers, onSelect) {
   row.onmouseleave = function () { this.style.background = ""; };
   row.innerHTML =
    '<span style="font-weight:bold; color:#1a237e; min-width:40px;">#' + (s.a || "") + "</span>" +
-   '<span style="flex:1;">' + sName + (sPhone ? ' <span style="color:#666;">📱 ' + sPhone + "</span>" : "") + "</span>" +
+   '<span style="flex:1;">' + sName + (sPhone ? ' <span style="color:#666;">ðŸ“± ' + sPhone + "</span>" : "") + "</span>" +
    '<span style="font-size:11px; color:#888;">' + (sK ? sK : "") + "</span>";
   (function (supplier) {
    row.addEventListener("click", function () {
@@ -149,7 +147,7 @@ window.showAnimalIdDropdown = function (allSuppliers, searchTerm, onSelect) {
   var bgColor = isBuffalo ? "#fff3e0" : "#e3f2fd";
   var borderColor = isBuffalo ? "#ff9800" : "#2196f3";
   var textColor = isBuffalo ? "#e65100" : "#1565c0";
-  var emoji = isBuffalo ? "🐃" : "🐄";
+  var emoji = isBuffalo ? "ðŸƒ" : "ðŸ„";
   var typeLabel = isBuffalo ? "Buffalo" : "Cow";
 
   var row = document.createElement("div");
@@ -157,7 +155,7 @@ window.showAnimalIdDropdown = function (allSuppliers, searchTerm, onSelect) {
   row.onmouseenter = function () { this.style.opacity = "0.85"; };
   row.onmouseleave = function () { this.style.opacity = "1"; };
   row.innerHTML =
-   '<span style="flex:1; font-weight:bold; color:#1a237e;">' + sName + (sPhone ? ' <span style="font-weight:normal; color:#666; font-size:11px;">📱 ' + sPhone + "</span>" : "") + "</span>" +
+   '<span style="flex:1; font-weight:bold; color:#1a237e;">' + sName + (sPhone ? ' <span style="font-weight:normal; color:#666; font-size:11px;">ðŸ“± ' + sPhone + "</span>" : "") + "</span>" +
    '<span style="font-size:12px; font-weight:700; color:' + textColor + "; background:" + bgColor + "; padding:3px 8px; border-radius:6px; border:1px solid " + borderColor + ';">' + emoji + " " + m.animalId + " " + typeLabel + "</span>";
 
   (function (supplier) {
@@ -269,27 +267,32 @@ window.openSupplierList = function (callbackName, xtraFlds) {
 
 (async function () {
 
+// csh entries are registered by file name (no numeric ids): the current
+// my1e4 pushCsh(u, c, r) assigns ids itself and loadExe2Fn / loadCshScripts-
+// Sequentially resolve scripts by their file name.
 const CSH_PUSH = [
-  { a: 24, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@12258e0/mi/mi_hr.min.js" },
-  { a: 26, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@efd30b6/mr/andro.min.js" },
-  { a: 27, u: "https://code.jquery.com/jquery-3.7.1.min.js" },
-  { a: 30, u: "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" },
-  { a: 31, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@efd30b6/mr/noti.min.js", c: "showNotifications", r: "showNotifications" },
-  { a: 32, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/mi/admn_hst.min.js", c: "showCollectionHistory,editCollectionRecord,editPaymentRecord", r: "admnHistoryReady" },
-  { a: 33, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@12258e0/mi/mlkPrsnLst.min.js", c: "showPersonList,initPersonList,filterPersonsByCategory,showSupplierPaymentModal,submitSupplierPayment", r: "initPersonList" },
-  { a: 34, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/mi/mlkCltFrm.min.js", c: "showMilkCollectionForm,initMilkCollectionForm,calculateTotal", r: "initMilkCollectionForm" },
-  { a: 35, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/mi/mlkPricg.min.js", c: "showMilkPricing,initMilkPricing,submitMilkPricing", r: "initMilkPricing" },
-  { a: 36, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/mi/imptPricg.min.js", c: "showImportPricing,initImportPricing", r: "initImportPricing" },
-  { a: 38, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/mi/mlkPaymtFrm.min.js", c: "showMilkPaymentForm,initMilkPaymentForm,loadPaymentFormFields,addTempPayment,submitAllPayments", r: "initMilkPaymentForm" },
-  { a: 39, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@12258e0/mi/daryRgstr.min.js", c: "showDairyRegister,applyDairyRegisterFilter,printDairyRegister,initDairyRegister", r: "initDairyRegister" },
-  { a: 40, u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@12258e0/mi/mlkShgFrm.min.js", c: "showSangh,initSangh,submitSanghEntry,updateSanghEntry,viewSanghHistory", r: "initSangh" }
+  { u: "/local-cdn/mi/mi_hr.js" },
+  { u: "/local-cdn/mr/andro.js" },
+  // External CDN only: jQuery stays remote, no local copy.
+  { u: "https://code.jquery.com/jquery-3.7.1.min.js" },
+  { u: "/local-cdn/mr/noti.js", c: "showNotifications", r: "showNotifications" },
+  { u: "/local-cdn/mi/admn_hst.js", c: "showCollectionHistory,editCollectionRecord,editPaymentRecord", r: "admnHistoryReady" },
+  { u: "/local-cdn/mi/mlkPrsnLst.js", c: "showPersonList,initPersonList,filterPersonsByCategory,showSupplierPaymentModal,submitSupplierPayment", r: "initPersonList" },
+  { u: "/local-cdn/mi/mlkCltFrm.js", c: "showMilkCollectionForm,initMilkCollectionForm,calculateTotal", r: "initMilkCollectionForm" },
+  { u: "/local-cdn/mi/mlkPricg.js", c: "showMilkPricing,initMilkPricing,submitMilkPricing", r: "initMilkPricing" },
+  { u: "/local-cdn/mi/imptPricg.js", c: "showImportPricing,initImportPricing", r: "initImportPricing" },
+  { u: "/local-cdn/mi/mlkPaymtFrm.js", c: "showMilkPaymentForm,initMilkPaymentForm,loadPaymentFormFields,addTempPayment,submitAllPayments", r: "initMilkPaymentForm" },
+  { u: "/local-cdn/mi/daryRgstr.js", c: "showDairyRegister,applyDairyRegisterFilter,printDairyRegister,initDairyRegister", r: "initDairyRegister" },
+  { u: "/local-cdn/mi/mlkShgFrm.js", c: "showSangh,initSangh,submitSanghEntry,updateSanghEntry,viewSanghHistory", r: "initSangh" },
+  { u: "/local-cdn/mi/suplr_repts.js", c: "showCollectionReports", r: "showCollectionReports" },
+  { u: "/local-cdn/mi/suplr_hst.js", c: "showSupplierCollectionHistory", r: "showSupplierCollectionHistory" }
 ];
 
  const cshIds = {};
  if (typeof pushCsh === 'function') {
   for (let i = 0; i < CSH_PUSH.length; i++) {
    const it = CSH_PUSH[i];
-   cshIds[it.r || it.c || it.u] = pushCsh(it.u, it.c, it.r, it.a);
+   cshIds[it.r || it.c || it.u] = pushCsh(it.u, it.c, it.r);
   }
  }
 
@@ -336,9 +339,9 @@ const CSH_PUSH = [
   let result1 = null;
 
   if (window[my1uzr.worknOnPg] && window[my1uzr.worknOnPg].usdInAndroWv === 1)
-   result1 = await loadCshScriptsSequentially(24, 27, 30);
+   result1 = await loadCshScriptsSequentially("mi_hr.js", "jquery-3.7.1.min.js");
   else
-   result1 = await loadCshScriptsSequentially(24, 26, 27, 30);
+   result1 = await loadCshScriptsSequentially("mi_hr.js", "andro.js", "jquery-3.7.1.min.js");
 
   if (!result1.success) {
    throw new Error("Failed to load required scripts: " + result1.error);
@@ -361,7 +364,7 @@ const CSH_PUSH = [
     localStorage.removeItem("my1_in_indexedDBs");
     localStorage.setItem("_fix_c_table_done", "1");
    }
-   // ✅ Only create tables that exist - NO 'c' table
+   // âœ… Only create tables that exist - NO 'c' table
    const createResult = await dbDexieManager.handleNwTables("loader", dbnm, tblsRequired);
    tblFailureCount = createResult.failureCount;
    if (!window.milk_persons || !window.milk_persons.length) {
@@ -380,10 +383,10 @@ const CSH_PUSH = [
   const isC1Now = window[my1uzr.worknOnPg].clientConfigByAdm?.cust_da_const?.milkReportModule === 1;
   if (typeof pushCsh === 'function') {
   [
-   [29, isC1Now ? "https://cdn.jsdelivr.net/gh/sifr-in/cdn@717b196/mi/supRpC1.min.js" : "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/mi/suplr_repts.min.js", "showCollectionReports"],
-   [25, isC1Now ? "https://cdn.jsdelivr.net/gh/sifr-in/cdn@717b196/mi/supHsC1.min.js" : "https://cdn.jsdelivr.net/gh/sifr-in/cdn@894dbdf/mi/suplr_hst.min.js", "showSupplierCollectionHistory"]
-  ].forEach(([a, u, c]) => {
-   pushCsh(u, c, c, a);
+   [isC1Now ? "/local-cdn/mi/supRpC1.js" : "/local-cdn/mi/suplr_repts.js", "showCollectionReports"],
+   [isC1Now ? "/local-cdn/mi/supHsC1.js" : "/local-cdn/mi/suplr_hst.js", "showSupplierCollectionHistory"]
+  ].forEach(([u, c]) => {
+   pushCsh(u, c, c);
   });
  }
   await recomputeAllowedModules();
@@ -489,7 +492,7 @@ const CSH_PUSH = [
    var modalInstance = new bootstrap.Modal(div);
    modalInstance.show();
 
-   // ✅ Stack above collectionHistoryModal (z-index 99999)
+   // âœ… Stack above collectionHistoryModal (z-index 99999)
    var backdrops = document.querySelectorAll(".modal-backdrop");
    var backdrop = backdrops[backdrops.length - 1];
    if (backdrop) backdrop.style.zIndex = "99999";
@@ -555,11 +558,12 @@ const CSH_PUSH = [
   <div class="topnav">
     <div class="shopname">
     <div class="brand-logo"
-    onclick="(async () => { await loadExe2Fn(8, ['dv_to_set_open_my1ctr_processed', 0, 1, 2, 2], [1]); })()"> <i class="fas fa-glass-whiskey"></i> </div>
+    onclick="(async () => { await loadExe2Fn('my1ctr.min.js', ['dv_to_set_open_my1ctr_processed', 0, 1, 2, 2], [1]); })()"> <i class="fas fa-glass-whiskey"></i> </div>
       ${window.shopName || "Supplier Portal"}
     </div>
     <div class="nav-icons">
       <button class="nav-btn" id="backToSupplierBtn" title="Back to Supplier" onclick="window.showSupplierMode()" style="display:none;"><i class="fas fa-arrow-left"></i></button>
+      <button class="nav-btn" id="headerRefreshBtn" title="Refresh Data" onclick="window.refreshSupplierData()"><i class="fas fa-sync-alt"></i></button>
     </div>
   </div>
   <div id="catStrip" class="cat-strip" style="display:none;"></div>
@@ -568,24 +572,25 @@ const CSH_PUSH = [
   </div>
 `;
   showSupplierPortal();  // Show initial message
-  if (typeof window.initAutoRefresh === "function") {
-   window.initAutoRefresh();
-  }
+  // Refresh is only triggered by the header refresh button.
 
-  // Auto-open history if milk collection records already exist
-  try {
-   var justCheckforRun_openSupplierHistory = await dbDexieManager.getAllRecords(dbnm, "mi");
-   if (justCheckforRun_openSupplierHistory && justCheckforRun_openSupplierHistory.length > 0) {
-    if (my1uzr && (my1uzr.mo || my1uzr.phone)) {
-     await window.openSupplierHistory();
+  // Auto-open history if milk collection records already exist.
+  // C1 history is opened from a chip or the History button, not on page load.
+  if (!isC1ModeNow()) {
+   try {
+    var justCheckforRun_openSupplierHistory = await dbDexieManager.getAllRecords(dbnm, "mi");
+    if (justCheckforRun_openSupplierHistory && justCheckforRun_openSupplierHistory.length > 0) {
+     if (my1uzr && (my1uzr.mo || my1uzr.phone)) {
+      await window.openSupplierHistory();
+     }
     }
+   } catch (err) {
+    console.warn("Auto-open supplier history skipped:", err);
    }
-  } catch (err) {
-   console.warn("Auto-open supplier history skipped:", err);
   }
 
  } catch (e) {
-  console.error("❌ App initialization error:", e);
+  console.error("âŒ App initialization error:", e);
   document.getElementById("main_body").innerHTML = `
       <div class="alert alert-danger m-3">
         <h5>Error Loading App</h5>
@@ -761,6 +766,17 @@ async function showSupplierPortal() {
  var container = document.getElementById("prdContent");
  if (!container) return;
 
+ // C1 mode shows c1.mlk as clickable milk-id chips instead of the ordinary
+ // dashboard. The rest of the supplier flow stays untouched.
+ if (isC1ModeNow()) {
+  var mContent = document.getElementById("milkContent");
+  if (mContent) mContent.style.display = "block";
+  window[my1uzr.worknOnPg]._supPortalDataLoaded = 1;
+  await window.checkAndLoadSupplierData();
+  await renderC1ChipPortal();
+  return;
+ }
+
  var html = "";
 
  // Dashboard (always shown in supplier flow)
@@ -770,7 +786,7 @@ async function showSupplierPortal() {
  html += '<div class="hero-card">';
  html += '<div class="hero-avatar"><i class="fas fa-user"></i></div>';
  html += '<div style="min-width:0; flex:1;">';
- html += '<div class="hero-chip">🥛 Supplier Account</div>';
+ html += '<div class="hero-chip">ðŸ¥› Supplier Account</div>';
  html += '<div class="hero-name" id="supplierName">-</div>';
  html += '<div class="hero-sub" id="supplierDetails">-</div>';
  html += '<div class="hero-sub" id="supplierDetailsEmail">-</div>';
@@ -797,7 +813,7 @@ async function showSupplierPortal() {
   theme().brand +
   ');"><i class="fas fa-rupee-sign"></i></div>';
  html += '<div class="stat-label">Total Amount</div>';
- html += '<div class="stat-value" id="totalAmount">₹0.00</div>';
+ html += '<div class="stat-value" id="totalAmount">â‚¹0.00</div>';
  html += "</div>";
  html += '<div class="stat-card border-bottom border-1 border-secondary">';
  html +=
@@ -807,18 +823,18 @@ async function showSupplierPortal() {
   theme().warningBright +
   ');"><i class="fas fa-arrow-down"></i></div>';
  html += '<div class="stat-label">Received</div>';
- html += '<div class="stat-value" id="supplierReceived">₹0.00</div>';
+ html += '<div class="stat-value" id="supplierReceived">â‚¹0.00</div>';
  html += "</div>";
  html += "</div>";
 
- // ✅ View History + Print Bill Buttons
+ // âœ… View History + Print Bill Buttons
  html += '<div class="actions-grid">';
  html += '<div style="display:flex; gap:8px; margin-bottom:11px;">';
  html +=
   '<button class="action-btn action-primary" onclick="window.openSupplierHistory()" style="flex:1; margin-bottom:0; min-width:0;">';
  html += '<i class="fas fa-history"></i> History</button>';
  if (window[my1uzr.worknOnPg].clientConfigByAdm?.cust_da_const?.showClntReckonInTbl == 1) {
-  html += '<button class="action-btn action-primary" onclick="(async () => { await loadExe2Fn(29, [], [1]); })();" style="flex:1; margin-bottom:0; min-width:0;">';
+  html += '<button class="action-btn action-primary" onclick="window.openSupplierReport()" style="flex:1; margin-bottom:0; min-width:0;">';
   html += '<i class="fas fa-chart-line"></i> Report</button>';
  } else {
   html += '<button class="action-btn action-primary" onclick="window.printSupplierBill()" style="flex:1; margin-bottom:0; min-width:0;">';
@@ -826,11 +842,7 @@ async function showSupplierPortal() {
  }
  html += '</div>';
 
- // Refresh button
- html +=
-  '<button class="action-btn action-secondary border-bottom border-1 border-secondary" onclick="window.refreshSupplierData()">';
- html += '<i class="fas fa-sync-alt"></i> Refresh Data</button>';
-
+ // Refresh Data lives in the header refresh icon.
  // Clear All Data button (hidden when colsToHideButtons contains "cad")
  var _hideBtns = (window[my1uzr.worknOnPg] && window[my1uzr.worknOnPg].clientConfig?.colsToHideButtons) || "";
  if (_hideBtns.indexOf("cad") === -1) {
@@ -851,18 +863,223 @@ async function showSupplierPortal() {
  if (dashboard) dashboard.style.display = "block";
  window[my1uzr.worknOnPg]._supPortalDataLoaded = 1;
  await window.checkAndLoadSupplierData();
-
- // Show today's manual-refresh restriction status on open
- if (typeof getManualRefreshBlockReason === "function") {
-  var _blkMsg = getManualRefreshBlockReason();
-  if (_blkMsg && typeof showToast === "function") {
-   showToast("Manual refresh restricted: " + _blkMsg.replace(/\n/g, " "), {
-    type: "info",
-    duration: 5000,
-   });
-  }
- }
 }
+
+// ============================================================
+// C1 MILK CHIP PORTAL - c1.mlk shown as clickable milk ids
+// ============================================================
+
+function isC1ModeNow() {
+  return !!(window[my1uzr.worknOnPg] &&
+    window[my1uzr.worknOnPg].clientConfigByAdm &&
+    window[my1uzr.worknOnPg].clientConfigByAdm.cust_da_const &&
+    window[my1uzr.worknOnPg].clientConfigByAdm.cust_da_const.milkReportModule === 1);
+}
+
+// csh modules are resolved by file name with the current my1e4 loader.
+function supplierModuleFile(kind) {
+  var c1 = isC1ModeNow();
+  if (kind === "report") return c1 ? "supRpC1.js" : "suplr_repts.min.js";
+  return c1 ? "supHsC1.js" : "suplr_hst.min.js";
+}
+
+function c1Esc(value) {
+  return String(value === undefined || value === null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function c1AnimalLabel(ty) {
+  var t = String(ty === undefined || ty === null ? "" : ty);
+  if (t === "1") return "ðŸƒ 1 (buffalo)";
+  if (t === "2") return "ðŸ„ 2 (cow)";
+  return t || "-";
+}
+
+function getC1Choices(supplier) {
+  var out = [];
+  if (!supplier || !supplier.c1 || !supplier.c1.mlk) return out;
+  Object.keys(supplier.c1.mlk).forEach(function (sid) {
+    mlkEntries(supplier.c1.mlk[sid]).forEach(function (one) {
+      if (!one) return;
+      var ty = one.ty === undefined || one.ty === null ? "" : String(one.ty);
+      out.push({
+        sid: String(sid),
+        ty: ty,
+        nm: one.nm || "",
+        personKey: String(sid) + "_" + ty,
+        entry: one,
+      });
+    });
+  });
+  return out;
+}
+
+// History / Report opened without a chip selection default to the buffalo
+// (ty 1) account; if the supplier has no buffalo, use the first person found.
+async function defaultC1Choice() {
+  var ws = window[my1uzr.worknOnPg];
+  var supplier = ws && ws.currentSupplier;
+  if (supplier) await resolveSupplierC1(supplier);
+  var choices = getC1Choices(supplier);
+  if (!choices.length) return null;
+  for (var i = 0; i < choices.length; i++) {
+    if (String(choices[i].ty) === "1") return choices[i];
+  }
+  return choices[0];
+}
+
+function ensureC1ChipStyles() {
+  if (document.getElementById("c1ChipPortalStyles")) return;
+  var style = document.createElement("style");
+  style.id = "c1ChipPortalStyles";
+  style.textContent =
+    ".c1-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}" +
+    ".c1-chip{border:1.5px solid #667eea;background:#fff;color:#3f51b5;border-radius:999px;" +
+    "padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;transition:.15s;}" +
+    ".c1-chip:hover{background:#eef2ff;}" +
+    ".c1-chip.on{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;border-color:transparent;}" +
+    ".c1-chip-count{display:inline-block;background:#ff9800;color:#fff;border-radius:999px;" +
+    "padding:0 6px;font-size:10px;margin-left:5px;}" +
+    ".c1-selected-line{min-height:20px;margin:4px 2px 12px;font-size:13px;color:#333;}" +
+    ".c1-sel-label{font-size:11px;font-weight:700;color:#fff;background:#667eea;" +
+    "border-radius:4px;padding:2px 6px;margin-right:4px;}" +
+    ".c1-actions{display:flex;flex-wrap:wrap;gap:8px;}" +
+    ".c1-actions .action-btn{flex:1;min-width:120px;}" +
+    ".c1-empty{font-size:12px;color:#888;}" +
+    ".c1-type-item{display:block;width:100%;text-align:left;border:1px solid #dde2f0;background:#fff;" +
+    "border-radius:8px;padding:10px 12px;font-size:13px;font-weight:600;cursor:pointer;}" +
+    ".c1-type-item:hover{background:#eef2ff;border-color:#667eea;}";
+  document.head.appendChild(style);
+}
+
+function setC1Choice(choice) {
+  window.__miSelectedMilk = choice || null;
+  window.__miSelectedPersonKey = choice ? choice.personKey : "";
+  var info = document.getElementById("c1SelectedInfo");
+  if (info) {
+    info.innerHTML = choice
+      ? '<span class="c1-sel-label">Selected</span> ' + c1AnimalLabel(choice.ty) +
+        (choice.nm ? " â€” <strong>" + c1Esc(choice.nm) + "</strong>" : "")
+      : "";
+  }
+  document.querySelectorAll(".c1-chip").forEach(function (chip) {
+    chip.classList.toggle("on", !!choice && chip.getAttribute("data-sid") === choice.sid);
+  });
+}
+
+function showC1TypeChooser(sid, choices) {
+  var mid = "c1TypeChooser_" + Date.now();
+  var items = "";
+  choices.forEach(function (choice, idx) {
+    items +=
+      '<button type="button" class="c1-type-item" data-idx="' + idx + '">' +
+      c1AnimalLabel(choice.ty) +
+      (choice.nm ? " â€” " + c1Esc(choice.nm) : "") +
+      "</button>";
+  });
+  var wrap = document.createElement("div");
+  wrap.innerHTML =
+    '<div class="modal fade" id="' + mid + '" tabindex="-1">' +
+    '<div class="modal-dialog modal-dialog-centered"><div class="modal-content">' +
+    '<div class="modal-header" style="background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;">' +
+    '<h6 class="modal-title">ðŸ¥› Milk ID ' + c1Esc(sid) + '</h6>' +
+    '<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>' +
+    '<div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">' + items + "</div>" +
+    '<div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button></div>' +
+    "</div></div></div>";
+  document.body.appendChild(wrap);
+  var modalEl = document.getElementById(mid);
+  modalEl.style.zIndex = "100001";
+  var modal = new bootstrap.Modal(modalEl);
+  modal.show();
+  var backdrop = document.querySelector(".modal-backdrop:last-of-type");
+  if (backdrop) backdrop.style.zIndex = "100000";
+  modalEl.querySelectorAll(".c1-type-item").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var choice = choices[parseInt(btn.getAttribute("data-idx"), 10)];
+      modal.hide();
+      if (choice) {
+        setC1Choice(choice);
+        window.openSupplierHistory(choice);
+      }
+    });
+  });
+  modalEl.addEventListener("hidden.bs.modal", function () { this.remove(); });
+}
+
+window.renderC1ChipPortal = async function (options) {
+  var container = document.getElementById("prdContent");
+  if (!container) return;
+  var ws = window[my1uzr.worknOnPg];
+  var supplier = ws && ws.currentSupplier;
+  if (supplier) await resolveSupplierC1(supplier);
+  var choices = getC1Choices(supplier);
+
+  // Preserve a still-valid selection across refreshes.
+  var previous = window.__miSelectedMilk;
+  var keep = previous && choices.some(function (c) {
+    return c.personKey === previous.personKey;
+  }) ? previous : null;
+
+  var sids = [];
+  choices.forEach(function (c) {
+    if (sids.indexOf(c.sid) === -1) sids.push(c.sid);
+  });
+
+  ensureC1ChipStyles();
+  var html = '<div id="c1ChipPortal">';
+  html += '<div class="c1-chips">';
+  if (!sids.length) {
+    html += '<div class="c1-empty">No milk ids found. Please click Refresh to sync data.</div>';
+  }
+  sids.forEach(function (sid) {
+    var count = choices.filter(function (c) { return c.sid === sid; }).length;
+    html +=
+      '<button type="button" class="c1-chip" data-sid="' + c1Esc(sid) + '">' +
+      c1Esc(sid) +
+      (count > 1 ? ' <span class="c1-chip-count">' + count + "</span>" : "") +
+      "</button>";
+  });
+  html += "</div>";
+  html += '<div class="c1-selected-line" id="c1SelectedInfo"></div>';
+  html += '<div class="c1-actions">';
+  html +=
+    '<button class="action-btn action-primary" onclick="window.openSupplierHistory()">' +
+    '<i class="fas fa-history"></i> History</button>';
+  if (ws && ws.clientConfigByAdm && ws.clientConfigByAdm.cust_da_const &&
+      ws.clientConfigByAdm.cust_da_const.showClntReckonInTbl == 1) {
+    html +=
+      '<button class="action-btn action-primary" onclick="window.openSupplierReport()">' +
+      '<i class="fas fa-chart-line"></i> Report</button>';
+  }
+  // Refresh Data lives in the header refresh icon.
+  html += "</div></div>";
+
+  container.innerHTML = html;
+  container.querySelectorAll(".c1-chip").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var sid = btn.getAttribute("data-sid");
+      var list = choices.filter(function (c) { return c.sid === sid; });
+      if (list.length === 1) {
+        setC1Choice(list[0]);
+        window.openSupplierHistory(list[0]);
+      } else if (list.length > 1) {
+        showC1TypeChooser(sid, list);
+      }
+    });
+  });
+  setC1Choice(keep);
+
+  // One chip with one ty: keep the chip visible but open its history directly.
+  if (options && options.autoOpenSingle && choices.length === 1) {
+    setC1Choice(choices[0]);
+    await window.openSupplierHistory(choices[0]);
+  }
+};
 
 // ============================================================
 // CHECK AND LOAD SUPPLIER DATA - Using mi table only
@@ -871,7 +1088,7 @@ async function showSupplierPortal() {
 window.checkAndLoadSupplierData = async function () {
  var isC1 = window[my1uzr.worknOnPg]?.clientConfigByAdm?.cust_da_const?.milkReportModule === 1;
 
- // ✅ Get all mi records (not required in c1 mode; records live in c.c1)
+ // âœ… Get all mi records (not required in c1 mode; records live in c.c1)
  var allRecords = isC1
   ? []
   : (await dbDexieManager.getAllRecords(dbnm, "mi")) || [];
@@ -880,12 +1097,12 @@ window.checkAndLoadSupplierData = async function () {
   if (allRecords.length === 0) {
    console.error(
     "Info",
-    "⚠️ No milk records found, Please Try Again Later."
+    "âš ï¸ No milk records found, Please Try Again Later."
    );
    return false;
   }
 
-  // ✅ Get unique supplier IDs from mi records
+  // âœ… Get unique supplier IDs from mi records
   var supplierIds = new Set();
   allRecords.forEach(function (record) {
    if (record.e) supplierIds.add(record.e);
@@ -893,24 +1110,20 @@ window.checkAndLoadSupplierData = async function () {
 
 
   if (supplierIds.size === 0) {
-   showelsemodal("⚠️ No supplier records found. Please click Refresh to sync data from server.");
+   showelsemodal("âš ï¸ No supplier records found. Please click Refresh to sync data from server.");
    return false;
   }
  }
 
  var mobile = my1uzr.mo || my1uzr.phone || "";
 
- // ✅ Resolve the logged-in supplier from my1uzr (mobile) via the supplier
+ // âœ… Resolve the logged-in supplier from my1uzr (mobile) via the supplier
  //    master "c" table. The resolved object is cached on the per-user page
  //    workspace (window[my1uzr.worknOnPg].currentSupplier), never a bare global.
  var supplier = await window.getCurrentSupplier(allRecords);
 
  if (!supplier) {
-  showMessageModal(
-   "Info",
-   "⚠️ No supplier account found. Please click Refresh to sync data.",
-   false,
-  );
+  // No modal here: the header refresh icon is the single recovery path.
   return false;
  }
 
@@ -984,18 +1197,23 @@ async function updateSupplierInfo() {
  var detailsEml = document.getElementById("supplierDetailsEmail");
  var displayName = await resolveSupplierDisplayName(supplier);
  if (nameEl) nameEl.textContent = displayName;
- if (detailsEl) detailsEl.textContent = "📱 " + (supplier.e || "");
+ if (detailsEl) detailsEl.textContent = "ðŸ“± " + (supplier.e || "");
  if (detailsEml) {
   var c1 = await resolveSupplierC1(supplier);
   var isC1 = window[my1uzr.worknOnPg]?.clientConfigByAdm?.cust_da_const?.milkReportModule === 1;
   var eml = c1 ? c1.eml || "" : "";
-  detailsEml.textContent = (isC1 || eml) && eml ? "✉️ " + eml : "";
+  detailsEml.textContent = (isC1 || eml) && eml ? "âœ‰ï¸ " + eml : "";
  }
 }
 
 // ============================================================
 // LOAD SUPPLIER HISTORY (Dashboard Summary)
 // ============================================================
+
+//one c1.mlk[sid] can be a legacy object or an array of per-milk-type entries
+function mlkEntries(node) {
+ return Array.isArray(node) ? node.filter(Boolean) : (node ? [node] : []);
+}
 
 window.loadSupplierDashboardC1 = async function (supplier, preFetchedCRecords) {
  var c1 = supplier && supplier.c1 ? supplier.c1 : null;
@@ -1033,29 +1251,31 @@ window.loadSupplierDashboardC1 = async function (supplier, preFetchedCRecords) {
   });
   if (seenMlk[sig]) return;
   seenMlk[sig] = true;
-  ["m", "e"].forEach(function (sessionKey) {
-   var session = node[sessionKey] || {};
-   Object.keys(session).forEach(function (date) {
-    var entry = session[date] || {};
-    if (entry.i === undefined && entry.j === undefined) return;
-    totalQty += parseFloat(entry.i) || 0;
-    totalAmt += parseFloat(entry.j) || 0;
+  mlkEntries(node).forEach(function (one) {
+   ["m", "e"].forEach(function (sessionKey) {
+    var session = one[sessionKey] || {};
+    Object.keys(session).forEach(function (date) {
+     var entry = session[date] || {};
+     if (entry.i === undefined && entry.j === undefined) return;
+     totalQty += parseFloat(entry.i) || 0;
+     totalAmt += parseFloat(entry.j) || 0;
+    });
    });
-  });
-  var de = (node.b && node.b.de) || [];
-  de.forEach(function (dd) {
-   if (parseInt(dd.ty, 10) === 2) {
-    totalReceived += parseFloat(dd.a) || 0;
-   }
+   var de = (one.b && one.b.de) || [];
+   de.forEach(function (dd) {
+    if (parseInt(dd.ty, 10) === 2) {
+     totalReceived += parseFloat(dd.a) || 0;
+    }
+   });
   });
  });
 
  var tmEl = document.getElementById("totalMilk");
  if (tmEl) tmEl.textContent = window.fmtMilk(totalQty) + " Ltr";
  var taEl = document.getElementById("totalAmount");
- if (taEl) taEl.textContent = "₹" + totalAmt.toFixed(2);
+ if (taEl) taEl.textContent = "â‚¹" + totalAmt.toFixed(2);
  var srEl = document.getElementById("supplierReceived");
- if (srEl) srEl.textContent = "₹" + totalReceived.toFixed(2);
+ if (srEl) srEl.textContent = "â‚¹" + totalReceived.toFixed(2);
 };
 
 window.loadSupplierHistory = async function (preFetchedMiRecords, supplierOverride) {
@@ -1110,7 +1330,7 @@ window.loadSupplierHistory = async function (preFetchedMiRecords, supplierOverri
  var tmEl = document.getElementById("totalMilk");
  if (tmEl) tmEl.textContent = window.fmtMilk(totalQty) + " Ltr";
  var taEl = document.getElementById("totalAmount");
- if (taEl) taEl.textContent = "₹" + totalAmt.toFixed(2);
+ if (taEl) taEl.textContent = "â‚¹" + totalAmt.toFixed(2);
 
  // ============================================================
  // LOAD PAYMENT HISTORY (all time)
@@ -1135,31 +1355,54 @@ window.loadSupplierHistory = async function (preFetchedMiRecords, supplierOverri
  });
 
  var srEl = document.getElementById("supplierReceived");
- if (srEl) srEl.textContent = "₹" + totalReceived.toFixed(2);
+ if (srEl) srEl.textContent = "â‚¹" + totalReceived.toFixed(2);
 };
 
 // ============================================================
 // OPEN SUPPLIER HISTORY - Calls showCollectionHistory with e and f
 // ============================================================
 
-window.openSupplierHistory = async function () {
+window.openSupplierHistory = async function (selected) {
  if (!(my1uzr && (my1uzr.mo || my1uzr.phone))) {
-  showMessageModal("Info", "⚠️ Please login first!", false);
+  showMessageModal("Info", "âš ï¸ Please login first!", false);
   return;
  }
 
- // ✅ Get mobile (e) and relation (f)
+ // âœ… Get mobile (e) and relation (f)
  var userPhone = my1uzr.mo || my1uzr.phone;
  var relation = "1";
 
  if (!userPhone) {
-  showMessageModal("Info", "⚠️ Mobile number not found!", false);
+  showMessageModal("Info", "âš ï¸ Mobile number not found!", false);
   return;
  }
 
- // ✅ Load the supplier history module (csh id 25) which runs
- //  showSupplierCollectionHistory with e and f.
- await loadExe2Fn(25, [userPhone, relation], [1]);
+ // In C1 mode a chip selection limits history to that milk id / animal type.
+ // With no selection, default to the buffalo account (first person fallback).
+ var sel = isC1ModeNow()
+  ? (selected || window.__miSelectedMilk || (await defaultC1Choice()))
+  : null;
+ var personKey = sel && sel.personKey ? sel.personKey : "";
+ window.__miSelectedMilk = sel || null;
+ window.__miSelectedPersonKey = personKey;
+
+ // âœ… Load the supplier history module (csh id 25) which runs
+ //  showSupplierCollectionHistory with e, f and the optional person key.
+ await loadExe2Fn(supplierModuleFile("history"), [userPhone, relation, personKey], [1]);
+};
+
+window.openSupplierReport = async function () {
+ if (!(my1uzr && (my1uzr.mo || my1uzr.phone))) {
+  showMessageModal("Info", "âš ï¸ Please login first!", false);
+  return;
+ }
+ // With no chip selection, open the buffalo account (first person fallback).
+ var sel = isC1ModeNow()
+  ? (window.__miSelectedMilk || (await defaultC1Choice()))
+  : null;
+ var personKey = sel && sel.personKey ? sel.personKey : "";
+ window.__miSelectedPersonKey = personKey;
+ await loadExe2Fn(supplierModuleFile("report"), [personKey], [1]);
 };
 
 // ============================================================
@@ -1169,7 +1412,7 @@ window.openSupplierHistory = async function () {
 window.printSupplierBill = function () {
  var supplier = window[my1uzr.worknOnPg].currentSupplier;
  if (!supplier) {
-  showMessageModal("Info", "⚠️ Please login first!", false);
+  showMessageModal("Info", "âš ï¸ Please login first!", false);
   return;
  }
 
@@ -1210,11 +1453,11 @@ window.printSupplierBill = function () {
   '</div>' +
   '<div style="padding:18px;">' +
   '<div style="margin-bottom:12px;">' +
-  '<label style="display:block;font-size:11px;font-weight:700;color:#5c6bc0;margin-bottom:4px;">📅 From</label>' +
+  '<label style="display:block;font-size:11px;font-weight:700;color:#5c6bc0;margin-bottom:4px;">ðŸ“… From</label>' +
   '<input type="date" id="printBillFrom" value="' + fmtDate(firstDay) + '" style="width:100%;font-size:13px;padding:8px 10px;border:1.5px solid #c3c8ea;border-radius:8px;box-sizing:border-box;">' +
   '</div>' +
   '<div style="margin-bottom:16px;">' +
-  '<label style="display:block;font-size:11px;font-weight:700;color:#5c6bc0;margin-bottom:4px;">📅 To</label>' +
+  '<label style="display:block;font-size:11px;font-weight:700;color:#5c6bc0;margin-bottom:4px;">ðŸ“… To</label>' +
   '<input type="date" id="printBillTo" value="' + fmtDate(lastDay) + '" style="width:100%;font-size:13px;padding:8px 10px;border:1.5px solid #c3c8ea;border-radius:8px;box-sizing:border-box;">' +
   '</div>' +
   '<div style="display:flex;gap:10px;">' +
@@ -1229,7 +1472,7 @@ window.printSupplierBill = function () {
   var fromDateStr = document.getElementById("printBillFrom").value;
   var toDateStr = document.getElementById("printBillTo").value;
   if (!fromDateStr || !toDateStr) {
-   showMessageModal("Info", "⚠️ Please select both dates!", false);
+   showMessageModal("Info", "âš ï¸ Please select both dates!", false);
    return;
   }
 
@@ -1238,7 +1481,7 @@ window.printSupplierBill = function () {
   toDateObj.setHours(23, 59, 59, 999);
 
   if (fromDateObj > toDateObj) {
-   showMessageModal("Info", "⚠️ From date must be before To date!", false);
+   showMessageModal("Info", "âš ï¸ From date must be before To date!", false);
    return;
   }
 
@@ -1297,8 +1540,8 @@ window.printSupplierBill = function () {
      '<td>' + window.fmtMilk(qty) + '</td>' +
      '<td>' + window.fmtFat(fat) + '</td>' +
      '<td>' + window.fmtSnf(snf) + '</td>' +
-     '<td>₹' + rate.toFixed(2) + '</td>' +
-     '<td style="font-weight:700;">₹' + amt.toFixed(2) + '</td>' +
+     '<td>â‚¹' + rate.toFixed(2) + '</td>' +
+     '<td style="font-weight:700;">â‚¹' + amt.toFixed(2) + '</td>' +
      '</tr>';
    });
 
@@ -1319,13 +1562,13 @@ window.printSupplierBill = function () {
     'th{padding:6px 4px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +
     '}' +
     '</style></head><body>' +
-    '<h2>🥛 Milk Bill</h2>' +
-    '<div class="sub"><strong>' + supplierName + '</strong> &nbsp;|&nbsp; ' + fmtDisplay(fromDateObj) + ' → ' + fmtDisplay(toDateObj) + '</div>' +
+    '<h2>ðŸ¥› Milk Bill</h2>' +
+    '<div class="sub"><strong>' + supplierName + '</strong> &nbsp;|&nbsp; ' + fmtDisplay(fromDateObj) + ' â†’ ' + fmtDisplay(toDateObj) + '</div>' +
     '<table><thead><tr>' +
     '<th>Date</th><th>Session</th><th>Animal</th><th>Qty</th><th>Fat</th><th>SNF</th><th>Rate</th><th>Amount</th>' +
     '</tr></thead><tbody>' +
     (rows || '<tr><td colspan="8" style="padding:20px;color:#999;">No records found for selected dates</td></tr>') +
-    '<tr class="total-row"><td colspan="3">TOTAL</td><td>' + window.fmtMilk(totalQty) + '</td><td colspan="3"></td><td style="font-weight:700;">₹' + totalAmt.toFixed(2) + '</td></tr>' +
+    '<tr class="total-row"><td colspan="3">TOTAL</td><td>' + window.fmtMilk(totalQty) + '</td><td colspan="3"></td><td style="font-weight:700;">â‚¹' + totalAmt.toFixed(2) + '</td></tr>' +
     '</tbody></table>' +
     '<div class="footer">Generated on ' + fmtDisplay(new Date()) + '</div>' +
     '</body></html>';
@@ -1350,7 +1593,7 @@ window.printSupplierBill = function () {
 
   } catch (err) {
    console.error("Print bill error:", err);
-   showMessageModal("Error", "❌ Failed to generate bill: " + err.message, true);
+   showMessageModal("Error", "âŒ Failed to generate bill: " + err.message, true);
   }
 
   btn.disabled = false;
@@ -1411,32 +1654,42 @@ function shouldOpenHistoryAfterRefresh(isAuto) {
  return (flag & bit) === bit;
 }
 
-window.refreshSupplierData = async function (opts) {
- var isAuto = opts === "auto" || (opts && opts.src === "auto");
- if (!isAuto) {
-  if (window._manualRfrshInFlight) {
-   showMessageModal("Refresh Restricted", "A refresh is already running. Please wait.", false);
-   return false;
-  }
-  var _cfg = getAutoRefreshConfig();
-  var _blockMsg = getManualRefreshBlockReason(_cfg);
-  if (_blockMsg) {
-   showMessageModal("Refresh Restricted", _blockMsg, false);
-   return false;
-  }
-  window._manualRfrshInFlight = true;
-  var isLoggedIn = !!(my1uzr && (my1uzr.mo || my1uzr.phone));
-  if (isLoggedIn) {
-   showMessageModal(
-    "Info",
-    "Data auto-refreshes daily at " +
-    formatHour12(_cfg.aftHour) +
-    " & " +
-    formatHour12(_cfg.ngtHour) +
-    ".\n\nRefreshing data now...",
-    false,
-   );
-  }
+// Refresh is triggered only by the header refresh button. It is allowed
+// twice a day: once after rfrshAfternoonTT and once after rfrshNightTT.
+window.refreshSupplierData = async function () {
+ if (window._manualRfrshInFlight) {
+  showMessageModal("Refresh Restricted", "A refresh is already running. Please wait.", false);
+  return false;
+ }
+ var hasIdentity = !!(my1uzr && my1uzr.mo && my1uzr.mc);
+ var cfg = getAutoRefreshConfig();
+ var now = new Date();
+ var hr = now.getHours();
+ if (hasIdentity && hr < cfg.aftHour) {
+  showMessageModal(
+   "Refresh Restricted",
+   "Refresh is available after " + formatHour12(cfg.aftHour) + ".",
+   false,
+  );
+  return false;
+ }
+ var slot = hasIdentity ? (hr >= cfg.ngtHour ? "night" : "afternoon") : "";
+ var state = getAutoRefreshState();
+ if (state.d !== todayKey(now)) state = { d: todayKey(now), a: 0, n: 0 };
+ var doneKey = slot === "night" ? "n" : "a";
+ if (hasIdentity && state[doneKey] === 1) {
+  showMessageModal(
+   "Refresh Restricted",
+   "Today's " + formatHour12(slot === "night" ? cfg.ngtHour : cfg.aftHour) +
+    " refresh has already been done.",
+   false,
+  );
+  return false;
+ }
+ window._manualRfrshInFlight = true;
+ var isLoggedIn = !!(my1uzr && (my1uzr.mo || my1uzr.phone));
+ if (isLoggedIn) {
+  showMessageModal("Info", "Refreshing data now...", false);
  }
  try {
   clearPayload0();
@@ -1445,61 +1698,33 @@ window.refreshSupplierData = async function (opts) {
   payload0.ul = '3/0a.php';
   payload0.gt = 3;
   var response = await fnj4(null, payload0, 1, 1, null, 20000, 2, 1);
-  // var response = await fnj3(
-  //  "https://my1.in/3/a.php",
-  //  payload0,
-  //  1,
-  //  true,
-  //  null,
-  //  20000,
-  //  0,
-  //  2,
-  //  1,
-  // );
-
   if (response && response.su == 1) {
    await window.hndlRspo76(response);
-   if (!isAuto) {
-    await recordManualRefreshState();
-   }
-   markAutoRefreshSlotsDone(
-    (opts && opts.periods) || getPendingAutoRefreshPeriods(getAutoRefreshConfig()),
-   );
-   if (shouldOpenHistoryAfterRefresh(isAuto)) {
+   if (slot) markAutoRefreshSlotsDone([slot]);
+   if (shouldOpenHistoryAfterRefresh(false)) {
     window.openSupplierHistory();
    }
-   return true;
-  } else {
-   await pageLoader(false);
-   var errMsg = response ? response.ms || "Refresh failed" : "Server error";
-   if (isAuto) {
-    console.warn("Auto refresh failed:", errMsg);
-    if (typeof showToast === "function")
-     showToast("Auto refresh failed: " + errMsg, {
-      type: "error",
-      duration: 4000,
-     });
-   } else {
-    showMessageModal("Error", "❌ Refresh failed!\n\n" + errMsg, true);
+   if (isC1ModeNow() && document.getElementById("prdContent")) {
+    try {
+     await window.checkAndLoadSupplierData();
+     await renderC1ChipPortal();
+    } catch (e) {
+     console.warn("C1 chip portal refresh skipped:", e);
+    }
    }
-   return false;
+   return true;
   }
+  await pageLoader(false);
+  var errMsg = response ? response.ms || "Refresh failed" : "Server error";
+  showMessageModal("Error", "âŒ Refresh failed!\n\n" + errMsg, true);
+  return false;
  } catch (err) {
   await pageLoader(false);
-  if (isAuto) {
-   console.warn("Auto refresh error:", err);
-   if (typeof showToast === "function")
-    showToast("Auto refresh error: " + err.message, {
-     type: "error",
-     duration: 4000,
-    });
-  } else {
-   console.error("Error refreshing:", err);
-   showMessageModal("Error", "❌ Server error: " + err.message, true);
-  }
+  console.error("Error refreshing:", err);
+  showMessageModal("Error", "âŒ Server error: " + err.message, true);
   return false;
  } finally {
-  if (!isAuto) window._manualRfrshInFlight = false;
+  window._manualRfrshInFlight = false;
  }
 };
 
@@ -1521,7 +1746,7 @@ window.hndlRspo76 = async function (response) {
  }
 
  if (typeof showToast === "function") {
-  showToast(response && response.ms ? response.ms : "✅ Data updated successfully!", {
+  showToast(response && response.ms ? response.ms : "âœ… Data updated successfully!", {
    type: "success",
    duration: 3000,
   });
@@ -1531,18 +1756,12 @@ window.hndlRspo76 = async function (response) {
 }
 
 // ============================================================
-// AUTO REFRESH - Twice daily (afternoon + night) data sync.
+// REFRESH SLOTS - Twice daily (afternoon + night), header button only.
 // Times come from 0.da -> cust_da_const.rfrshAfternoonTT /
 // rfrshNightTT (24h hour-of-day, e.g. 15 = 3 PM, 21 = 9 PM).
-//
-// The scheduled refresh fires when the clock actually crosses one
-// of those times while the app is open (not on every init/tick).
-// When the app opens after a time already passed, one catch-up
-// refresh runs if that slot has not been refreshed today.
-// Auto refresh never runs while localStorage "my1uzr" is missing,
-// null, or has no valid login token (jk).
-// A successful refresh (auto or manual) marks today's pending
-// slots done so the same slot is not refreshed again.
+// No refresh endpoint call happens on page load or by timer. The
+// header button allows one refresh after 15:00 and one after 21:00;
+// mi_auto_rfrsh tracks the used slots per day.
 // ============================================================
 
 const AUTO_REFRESH_STORAGE_KEY = "mi_auto_rfrsh";
@@ -1602,213 +1821,6 @@ function markAutoRefreshSlotsDone(periods) {
  } catch (e) { }
 }
 
-function getPendingAutoRefreshPeriods(cfg, today) {
- if (!cfg) cfg = getAutoRefreshConfig();
- if (!today) today = todayKey();
- var st = getAutoRefreshState();
- var periodDone = function (key) {
-  return st.d === today && st[key] === 1;
- };
- var hr = new Date().getHours();
- var pending = [];
- if (hr >= cfg.aftHour && !periodDone("a")) pending.push("afternoon");
- if (hr >= cfg.ngtHour && !periodDone("n")) pending.push("night");
- return pending;
-}
-
-// Reads the persisted login state. localStorage "my1uzr" is set to
-// the string "null" on logout, so treat missing/null/empty as logged out.
-function getStoredLoggedInUser() {
- try {
-  var raw = localStorage.getItem("my1uzr");
-  if (!raw || raw === "null" || raw === "undefined") return null;
-  var user = JSON.parse(raw);
-  if (!user || typeof user !== "object") return null;
-  if (user.jk == null || String(user.jk).length < 1) return null;
-  return user;
- } catch (e) {
-  return null;
- }
-}
-
-function autoRefreshReady() {
- if (!getStoredLoggedInUser()) return false;
- var ws = window[my1uzr.worknOnPg] || {};
- return !!ws.clientConfig;
-}
-
-// Returns the configured slots whose exact start time falls in
-// (fromMs, toMs]. This is what makes the refresh fire when the
-// clock crosses 15:00 / 21:00 instead of on every init.
-function getCrossedAutoRefreshPeriods(cfg, fromMs, toMs) {
- if (!cfg) cfg = getAutoRefreshConfig();
- if (!(toMs > fromMs)) return [];
- var targets = [
-  { h: cfg.aftHour, k: "afternoon" },
-  { h: cfg.ngtHour, k: "night" },
- ];
- var periods = [];
- var day = new Date(fromMs);
- day.setHours(0, 0, 0, 0);
- var endDay = new Date(toMs);
- endDay.setHours(0, 0, 0, 0);
- while (day.getTime() <= endDay.getTime()) {
-  for (var i = 0; i < targets.length; i++) {
-   var t = new Date(day);
-   t.setHours(targets[i].h, 0, 0, 0);
-   if (
-    t.getTime() > fromMs &&
-    t.getTime() <= toMs &&
-    periods.indexOf(targets[i].k) === -1
-   ) {
-    periods.push(targets[i].k);
-   }
-  }
-  day.setDate(day.getDate() + 1);
- }
- return periods;
-}
-
-window._autoRfrshRunning = false;
-var _autoRfrshLastCheck = 0;
-
-async function runAutoRefresh(periods) {
- if (window._autoRfrshRunning) return false;
- if (!periods || !periods.length) return false;
- if (!getStoredLoggedInUser()) return false;
- window._autoRfrshRunning = true;
- try {
-  var ok = await window.refreshSupplierData({ src: "auto", periods: periods });
-  if (ok === false) {
-   console.warn("Auto refresh not completed for:", periods);
-  }
-  return ok;
- } catch (e) {
-  console.warn("Auto refresh error:", e);
-  return false;
- } finally {
-  window._autoRfrshRunning = false;
- }
-}
-
-// Runs once when the app opens: catches up a slot that already passed
-// today and has not been refreshed yet.
-async function catchUpAutoRefresh() {
- if (!getStoredLoggedInUser()) return;
- if (!autoRefreshReady()) return;
- var pending = getPendingAutoRefreshPeriods(getAutoRefreshConfig());
- if (!pending.length) return;
- await runAutoRefresh(pending);
-}
-
-async function autoRefreshTick() {
- if (window._autoRfrshRunning) return;
- var now = Date.now();
- var from = _autoRfrshLastCheck || now;
- _autoRfrshLastCheck = now;
-
- // Not logged in -> never auto refresh; advance the baseline so the
- // crossing is not replayed later. A missed slot is handled by the
- // one-time catch-up in initAutoRefresh after login/open.
- if (!getStoredLoggedInUser()) return;
- if (!autoRefreshReady()) return;
-
- var crossed = getCrossedAutoRefreshPeriods(getAutoRefreshConfig(), from, now);
- if (!crossed.length) return;
- await runAutoRefresh(crossed);
-}
-
-window.initAutoRefresh = function () {
- if (window._autoRfrshInited) return;
- // Do not start the timer while logged out. Login later calls this
- // again through onModuLstAllowed, so it can start then.
- if (!getStoredLoggedInUser()) return;
- window._autoRfrshInited = 1;
- _autoRfrshLastCheck = Date.now();
- setInterval(autoRefreshTick, 60000);
- catchUpAutoRefresh();
-};
-
-// ============================================================
-// MANUAL REFRESH POLICY
-// - Manual refresh is allowed at most once per hour.
-// - Once a fetch received today's entry (any mi record dated
-//   today for the logged-in supplier), manual refresh is blocked
-//   during [rfrshAfternoonTT -> rfrshNightTT) e.g. 15:00-21:00.
-// - Scheduled auto-refresh at 15:00 / 21:00 is never blocked.
-// ============================================================
-
-const MANUAL_REFRESH_STORAGE_KEY = "mi_manual_rfrsh";
-const ONE_HOUR_MS = 3600000;
-
-function getManualRefreshState() {
- try {
-  var raw = JSON.parse(localStorage.getItem(MANUAL_REFRESH_STORAGE_KEY) || "null");
-  if (raw && typeof raw === "object" && raw.d) return raw;
- } catch (e) { }
- return { d: "", ts: 0, got: 0 };
-}
-
-async function doesSupplierHaveTodayEntry() {
- try {
-  var ws = window[my1uzr.worknOnPg] || {};
-  var supplier = ws.currentSupplier;
-  if (!supplier) return false;
-  var sid = parseInt(supplier.a);
-  if (isNaN(sid)) return false;
-  var records = (await dbDexieManager.getAllRecords(dbnm, "mi")) || [];
-  var today = todayKey();
-  return records.some(function (r) {
-   if (!r || !r.f) return false;
-   if (parseInt(r.e) !== sid) return false;
-   var d = new Date(r.f);
-   if (isNaN(d.getTime())) return false;
-   return formatDateYYYYMMDD(d) === today;
-  });
- } catch (e) {
-  return false;
- }
-}
-
-async function recordManualRefreshState() {
- var got = (await doesSupplierHaveTodayEntry()) ? 1 : 0;
- var st = { d: todayKey(), ts: Date.now(), got: got };
- try {
-  localStorage.setItem(MANUAL_REFRESH_STORAGE_KEY, JSON.stringify(st));
- } catch (e) { }
- return st;
-}
-
-function getManualRefreshBlockReason(cfg, now) {
- if (!cfg) cfg = getAutoRefreshConfig();
- if (!now) now = new Date();
- var st = getManualRefreshState();
- if (!st || st.d !== todayKey(now)) return null;
- var hr = now.getHours();
- if (st.got === 1 && hr >= cfg.aftHour && hr < cfg.ngtHour) {
-  return (
-   "Today's data has already been received.\n\n" +
-   "Manual refresh is restricted from " +
-   formatHour12(cfg.aftHour) +
-   " to " +
-   formatHour12(cfg.ngtHour) +
-   ". You can fetch again after " +
-   formatHour12(cfg.ngtHour) +
-   "."
-  );
- }
- if (now.getTime() - st.ts < ONE_HOUR_MS) {
-  var next = new Date(st.ts + ONE_HOUR_MS);
-  return (
-   "Manual refresh is allowed only once per hour.\n\n" +
-   "Next refresh available at " +
-   formatTimeHM(next) +
-   "."
-  );
- }
- return null;
-}
-
 window._manualRfrshInFlight = false;
 
 // ============================================================
@@ -1838,11 +1850,11 @@ window._manualRfrshInFlight = false;
 window.openLogin = function () {
  try {
   if (typeof loadExe2Fn === "function") {
-   loadExe2Fn(4, [], [1]);
+   loadExe2Fn("dexie.min.js", [], [1]);
    return;
   }
  } catch (e) { }
- showMessageModal("Info", "⚠️ Login is not available right now.", false);
+ showMessageModal("Info", "âš ï¸ Login is not available right now.", false);
 };
 
 // ============================================================
@@ -1899,6 +1911,8 @@ window.loadSupplierHistory = loadSupplierHistory;
 window.refreshSupplierData = refreshSupplierData;
 window.showMessageModal = showMessageModal;
 window.openSupplierHistory = openSupplierHistory;
+window.openSupplierReport = openSupplierReport;
+window.renderC1ChipPortal = renderC1ChipPortal;
 window.normalizePhone = normalizePhone;
 window.formatDateDisplay = formatDateDisplay;
 
@@ -2189,7 +2203,7 @@ const adminAppCss = `
         .cat-name { font-size: 7px; }
       }
 
- // ✅ ADD THE PLACEHOLDER STYLES HERE
+ // âœ… ADD THE PLACEHOLDER STYLES HERE
   ::placeholder {
     color: #bbb !important;
     opacity: 1.8 !important;
@@ -2491,7 +2505,7 @@ window.fetchPricingData = async function () {
   if (typeof fnj3 !== "function") {
    showMessageModal(
     "Error",
-    "Cannot fetch — server connection not available!",
+    "Cannot fetch â€” server connection not available!",
     true,
    );
    return false;
@@ -2556,11 +2570,11 @@ window.showPricingRequiredModal = function () {
   '<button id="' +
   mid +
   '_fetch" style="padding:12px 20px;border-radius:8px;font-weight:600;font-size:14px;min-width:140px;background:linear-gradient(135deg,#667eea,#764ba2);border:none;color:white;cursor:pointer;">' +
-  "🔄 Fetch from Server</button>" +
+  "ðŸ”„ Fetch from Server</button>" +
   '<button id="' +
   mid +
   '_import" style="padding:12px 20px;border-radius:8px;font-weight:600;font-size:14px;min-width:140px;background:var(--surface-2);border:2px solid #667eea;color:#667eea;cursor:pointer;">' +
-  "📥 Import from Excel</button>" +
+  "ðŸ“¥ Import from Excel</button>" +
   "</div>" +
   "</div></div></div>";
 
@@ -2624,7 +2638,7 @@ window.showPricingRequiredModal = function () {
   closeModal();
   try {
    if (typeof window.showImportPricing !== "function") {
-    await loadExe2Fn(36, [], [1]);
+    await loadExe2Fn("imptPricg.js", [], [1]);
    }
   } catch (e) {
    console.warn("Import pricing module load failed:", e);
@@ -2765,16 +2779,16 @@ window.showAdminPanel = async function (catA) {
   var _bk = document.getElementById("backToSupplierBtn");
   if (_bk) _bk.style.display = "";
 
-  // Load the merged admin modules once (csh ids 33-40).
+  // Load the merged admin modules once by file name (13 = built-in ei.min.js).
   if (!_adminPanelModulesStarted) {
    _adminPanelModulesStarted = true;
-   var adminModuleIds = [32, 34, 33, 35, 13, 38, 39, 40, 36];
-   for (var mi = 0; mi < adminModuleIds.length; mi++) {
+   var adminModules = ["admn_hst.js", "mlkCltFrm.js", "mlkPrsnLst.js", "mlkPricg.js", "ei.min.js", "mlkPaymtFrm.js", "daryRgstr.js", "mlkShgFrm.js", "imptPricg.js"];
+   for (var mi = 0; mi < adminModules.length; mi++) {
     try {
-     await loadExe2Fn(adminModuleIds[mi], [], [1]);
+     await loadExe2Fn(adminModules[mi], [], [1]);
     } catch (e) {
      console.warn(
-      "Admin module load failed (csh id " + adminModuleIds[mi] + "):",
+      "Admin module load failed (" + adminModules[mi] + "):",
       e,
      );
     }

@@ -344,7 +344,7 @@
 
     /* ---- detail modal -------------------------------------------------------------- */
     function heroHtml(profile, unlocked) {
-        var thumb = profile.originalImage || profile.thumbnail;
+        var thumb = profile.thumbnail || profile.originalImage;
         var badges = "";
         //if (String(profile.qa || "").trim()) badges += '<span class="mrd-badge mrd-badge--v"><i class="fas fa-circle-check"></i>Verified</span>';
         //if (profile.i && parseFloat(profile.i) > 0) badges += '<span class="mrd-badge mrd-badge--p"><i class="fas fa-crown"></i>Premium</span>';
@@ -378,7 +378,7 @@
             ? window.mrParseGalleryImages(profile.u1) : [];
         var imgs = raw.map(function (raw) {
             var r = window.mrResolveProfileImages(raw);
-            return r.display || r.thumbnail || null;
+            return r.thumbnail || r.display || null;
         }).filter(Boolean);
         if (!imgs.length) return "";
         return '<div class="mrd-section">Photos</div><div class="mrd-gallery">' +
