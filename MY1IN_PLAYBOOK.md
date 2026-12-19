@@ -58,6 +58,13 @@ When working on any such project, also use the `my1in` reference to inspect the 
   Other tables keep their incremental `b > la` filter.
 - `2\0v.php` case 130 = advocate change; case 131 = admin create.
 
+## fnj4 permission gate
+
+- Each owner uses a **separate DB** (`eo` + constraint `ec`), so `fnj4` checks only the local `f` table by `h = fn`; no owner filter is needed.
+- `f.j` is the allowed-till date-time. `my1FnExpired(fn)` returns `true` only when that date is in the past.
+- If `fn` is absent from `f`, or the DB is unreadable, the call goes ahead (fail-open).
+- When expired, `fnj4` shows a modal: "Your usage period expired." + checkbox "we got the permision extended." + a "re-check" button that appears when checked. Only a successful re-check allows the call; dismissing the modal rejects with "Your usage period expired".
+
 ## Modals and z-index (all projects)
 
 - Use core modals from `my1e4.js`: `showelsemodal` for errors/warnings, `showConfirmModal` for confirms.

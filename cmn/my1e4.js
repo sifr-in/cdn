@@ -1380,6 +1380,63 @@ function getCacheId(fileName) {
  }
  return null;
 }
+// ---- fn usage-period gate ----
+// Each owner uses a separate DB (eo + ec), so table "f" is checked by h = fn only.
+async function my1FnExpired(fn) {
+ try {
+  if (fn == null || fn === '') return false;
+  if (typeof dbDexieManager === 'undefined' || !dbDexieManager ||
+      typeof dbDexieManager.getAllRecords !== 'function' || !dbnm) return false;
+  var rows = await dbDexieManager.getAllRecords(dbnm, 'f');
+  if (!Array.isArray(rows)) return false;
+  var row = null;
+  for (var i = 0; i < rows.length; i++) {
+   if (String(rows[i].h) === String(fn)) { row = rows[i]; break; }
+  }
+  if (!row || row.j == null || String(row.j).trim() === '') return false;
+  var till = new Date(String(row.j).replace(' ', 'T')).getTime();
+  if (!isFinite(till)) return false;
+  return Date.now() > till;
+ } catch (e) { return false; }
+}
+
+function my1ShowUsageExpiredModal(fn) {
+ return new Promise(function (resolve) {
+  var modalId = 'my1UsageExpiredModal_' + Date.now();
+  var cbId = modalId + '_ext';
+  var btnId = modalId + '_re';
+  var body =
+   '<div class="p-3">' +
+   '<p class="mb-3">Your usage period expired.</p>' +
+   '<div class="form-check mb-3">' +
+   '<input class="form-check-input" type="checkbox" id="' + cbId + '">' +
+   '<label class="form-check-label" for="' + cbId + '">we got the permision extended.</label>' +
+   '</div>' +
+   '<button type="button" class="btn btn-primary d-none" id="' + btnId + '">re-check</button>' +
+   '</div>';
+  var m = (typeof create_modal_dynamically === 'function')
+   ? create_modal_dynamically(modalId, { bodyHtml: body })
+   : null;
+  if (!m || !m.modalInstance) { resolve(false); return; }
+  var cb = m.contentElement.querySelector('#' + cbId);
+  var btn = m.contentElement.querySelector('#' + btnId);
+  var done = false;
+  if (cb && btn) {
+   cb.addEventListener('change', function () { btn.classList.toggle('d-none', !cb.checked); });
+   btn.addEventListener('click', async function () {
+    btn.disabled = true;
+    var expired = await my1FnExpired(fn);
+    btn.disabled = false;
+    if (!expired) { done = true; m.modalInstance.hide(); resolve(true); }
+   });
+  }
+  m.modalElement.addEventListener('hidden.bs.modal', function () {
+   if (!done) resolve(false);
+  });
+  m.modalInstance.show();
+ });
+}
+
 async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId = null, timeout = 20000, shoLoginByOas2orByPas1 = 0, loaderSho1Hide0 = 1) {
  let xhr = null;
  let isAborted = false;
@@ -1509,6 +1566,14 @@ async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId =
      cleanupLoader();
      return Promise.reject(new Error(JSON.stringify(t343mp)));
     }
+   }
+   // fn usage-period check (table f: h = fn, j = allowed till).
+   if (await my1FnExpired(jsonPayload.fn)) {
+    cleanupLoader();
+    if (!(await my1ShowUsageExpiredModal(jsonPayload.fn))) {
+     return Promise.reject(new Error("Your usage period expired"));
+    }
+    showLoader();
    }
   }
   const executeRequest = () => {
