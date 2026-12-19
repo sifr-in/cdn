@@ -752,22 +752,23 @@ function paintPlace(k) {
 function liftPlaceModal() {
  //Lift only the backdrop Bootstrap made for the depth picker (it is appended
  //after the filter modal's). Lifting the filter modal's own backdrop leaves it
- //pinned at z-index 100000 above the filter modal once the picker closes, so
- //the whole page looks frozen. Retry briefly: the picker's backdrop can appear
- //a tick after openDepthSelectionModal() returns.
+ //pinned above the filter modal once the picker closes, so the whole page looks
+ //frozen. Retry briefly: the picker's backdrop can appear a tick after
+ //openDepthSelectionModal() returns.
  var tries = 0;
  (function tick() {
   tries++;
   try {
    var depth = document.querySelector('.modal[id^="depth_select_modal_"]');
    if (!depth) { if (tries < 12) setTimeout(tick, 30); return; }
-   depth.style.zIndex = '100001';
+   var z = typeof window.my1NextLayer === 'function' ? window.my1NextLayer() : 100000;
+   depth.style.zIndex = String(z + 1);
    var dlg = depth.querySelector('.modal-dialog');
-   if (dlg) dlg.style.zIndex = '100002';
+   if (dlg) dlg.style.zIndex = String(z + 2);
    var bds = document.querySelectorAll('.modal-backdrop');
    if (bds.length > 1) {
     var bd = bds[bds.length - 1];
-    bd.style.zIndex = '100000';
+    bd.style.zIndex = String(z);
     bd.setAttribute('data-mr-lifted', '1');
     return;
    }

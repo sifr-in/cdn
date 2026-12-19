@@ -1933,11 +1933,12 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
  var selGuardsBound = false;
 
  function fixSelZ(t) {
+  var z = typeof window.my1NextLayer === "function" ? window.my1NextLayer() : 1000;
   try {
-   if (t && t.style) t.style.zIndex = "100001";
+   if (t && t.style) t.style.zIndex = String(z + 1);
   } catch (e) { }
   var bds = document.querySelectorAll(".modal-backdrop");
-  if (bds.length) bds[bds.length - 1].style.zIndex = "100000";
+  if (bds.length) bds[bds.length - 1].style.zIndex = String(z);
  }
 
  function injectSelOkFooter(modal) {
@@ -2045,6 +2046,8 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
   });
   var vis = visibleKeys(map, hideSet, seqOrder).filter(function (k) { return !moreHide[k]; });
   var carryKeys = submitKeys.filter(function (k) { return vis.indexOf(k) < 0 && !moreHide[k]; });
+  // Admin registration manages status (d) explicitly; keep it out of carryKeys.
+  if (adminMode && submitKeys.indexOf("d") < 0) submitKeys.push("d");
 
   var base;
   if (isUpdate) {
@@ -2115,6 +2118,8 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
   var ov = document.createElement("div");
   ov.className = "rg-overlay";
   ov.id = MODAL_ID;
+  // Ask core for a layer above whatever is already open (admin panel, modals).
+  if (typeof window.my1NextLayer === "function") ov.style.zIndex = String(window.my1NextLayer());
   ov.setAttribute("role", "dialog");
   ov.setAttribute("aria-modal", "true");
   ov.setAttribute("aria-label", sendLabel);
@@ -2141,6 +2146,23 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
    return '<input type="hidden" id="rgf-' + esc(k) + '" data-name="' + esc(k) + '" value="' + esc(baseVal(base, k)) + '">';
   }).join("");
 
+  var adminStatusHtml = "";
+  if (adminMode) {
+   var Cfg = rgCfg() || {};
+   var stList = Array.isArray(Cfg.statusMapingAllFromOne)
+    ? Cfg.statusMapingAllFromOne
+    : (BUILTIN_LISTS.entryStatus || []);
+   var curStatus = isUpdate ? String(baseVal(base, "d")) : "1";
+   adminStatusHtml = '<div class="rg-field full" data-key="d">' +
+    '<span class="rg-label">Status</span>' +
+    '<div class="rg-inwrap"><select class="rg-in" data-name="d">' +
+    stList.map(function (o) {
+     return '<option value="' + esc(o.a) + '"' +
+      (String(o.a) === curStatus ? " selected" : "") + ">" + esc(o.e) + "</option>";
+    }).join("") +
+    '</select></div><span class="rg-err"></span></div>';
+  }
+
   ov.innerHTML =
    '<div class="rg-box">' +
    '<div class="rg-head">' +
@@ -2160,7 +2182,7 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
    '</div>' +
    '<div class="rg-body">' +
    '<form id="rgRegForm" novalidate>' +
-   '<div class="rg-fields">' + fieldsHtml + carryHtml + "</div>" +
+   '<div class="rg-fields">' + adminStatusHtml + fieldsHtml + carryHtml + "</div>" +
    '<div class="rg-msg" id="rgRegMsg"></div>' +
    (deleted ? '' :
     '<div class="rg-actions' + (showRemove ? ' rg-actions-row' : '') + '">' +
@@ -3227,13 +3249,14 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
   }
 
   function fixPickerZ() {
+   var z = typeof window.my1NextLayer === "function" ? window.my1NextLayer() : 1000;
    var am = document.getElementById("addImageModal");
    if (am) {
-    am.style.zIndex = "100001";
+    am.style.zIndex = String(z + 1);
     am.addEventListener("hidden.bs.modal", function () { pickerOpen = false; });
    }
    var bds = document.querySelectorAll(".modal-backdrop");
-   if (bds.length) bds[bds.length - 1].style.zIndex = "100000";
+   if (bds.length) bds[bds.length - 1].style.zIndex = String(z);
   }
 
   function openDpPicker() {
@@ -3536,7 +3559,11 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
    try {
     if (typeof clearPayload0 === "function") clearPayload0();
     payload0.fn = (adminMode && !isUpdate) ? 131 : (adminMode ? 63 : 68);
-    if (payload0.fn === 131) payload0.x3 = rgAdmEntIndId;
+    if (payload0.fn === 131) {
+     payload0.x3 = rgAdmEntIndId;
+     out.e = rgAdmEntIndId; // ent-ind id used as the profile's "e"
+     out.f = 0;
+    }
     if (typeof dbDexieManager !== "undefined" && dbDexieManager &&
      typeof dbDexieManager.getMaxDateRecords === "function" &&
      typeof dbnm !== "undefined" && dbnm) {
@@ -3550,7 +3577,7 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
     payload0.ul = payload0.fn === 68
      ? "3/0e.php"
      : (payload0.fn === 131 ? "2/0v.php" : `2/${adminMode && !isUpdate ? "0f" : "0c"}.php`);
-    payload0.gt = payload0.fn === 68 ? 3 : 2;
+    payload0.gt = payload0.fn === 68 ? 3 : (payload0.fn === 131 ? 8 : 2);
     var resp = await fnj4(null, payload0, 1, 1, null, 20000, 2, 1);
     //var resp = await fnj4(endpoint, payload0, 1, true, null, 20000, 0, 2, 1, 1);
     var hRsp = window["hndlRspo" + payload0.fn] || window.hndlRspo68;
@@ -3631,15 +3658,15 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
  window.hndlRspo131 = window.hndlRspo62;
 
 // Admin-add: pick the ent-ind (owner) for the new profile.
-window.mrAdminPickEntInd = async function () {
-  if (typeof loadExe2Fn === "function") {
-   try { await loadExe2Fn(13, [], []); } catch (e) { }
-  }
-  if (typeof window.open_entind_crud !== "function") {
-   showMsg("err", "Member selector is not available.");
-   return;
-  }
-  window.open_entind_crud(null, null, "rgAdminEntInd", "mrAdminEntIndSelected", null);
+window.mrAdminPickEntInd = function () {
+  // Core allocates the selector modal's layer above everything currently open.
+  return loadExe2Fn(13, [
+   "no-loader-element",
+   1,
+   "rgAdminEntInd",
+   "mrAdminEntIndSelected",
+   1,
+  ], [1]);
 };
 
 window.mrAdminEntIndSelected = function (record) {

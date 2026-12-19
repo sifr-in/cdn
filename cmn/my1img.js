@@ -260,6 +260,60 @@
  const imageProcessor = new ImageProcessor();
 
  // Compress and resize image
+ // ---- output format: follow the source so PNG/WebP transparency survives ----
+ function adDetectType(src) {
+  if (typeof src !== 'string') return 'image/jpeg';
+  const m = src.match(/^(?:data:)?(image\/(?:png|webp|jpe?g))/i);
+  if (m) return m[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : m[1].toLowerCase();
+  if (/\.webp(?:[?#]|$)/i.test(src)) return 'image/webp';
+  if (/\.png(?:[?#]|$)/i.test(src)) return 'image/png';
+  return 'image/jpeg';
+ }
+ function adSetOutputType(src, fileType) {
+  const fromFile = adDetectType(fileType || '');
+  const t = fromFile !== 'image/jpeg' ? fromFile : adDetectType(src);
+  window._adOutType = (t === 'image/png' || t === 'image/webp') ? t : 'image/jpeg';
+  window._adWebpChecked = false;
+  return window._adOutType;
+ }
+ function adOutputType() {
+  let t = window._adOutType || 'image/jpeg';
+  if (t === 'image/webp' && !window._adWebpChecked) {
+   window._adWebpChecked = true;
+   try {
+    const c = document.createElement('canvas');
+    c.width = c.height = 1;
+    if (c.toDataURL('image/webp', 0.8).indexOf('data:image/webp') !== 0) window._adOutType = 'image/png';
+   } catch (e) { window._adOutType = 'image/png'; }
+   t = window._adOutType;
+  }
+  return t;
+ }
+ function adToDataUrl(canvas, quality) {
+  const t = adOutputType();
+  return t === 'image/png' ? canvas.toDataURL('image/png') : canvas.toDataURL(t, quality);
+ }
+ function adEncodeFitted(canvas, maxSizeKB, quality, redraw) {
+  let q = quality;
+  let data = adToDataUrl(canvas, q);
+  if (maxSizeKB > 0 && adOutputType() !== 'image/png') {
+   while (data.length > maxSizeKB * 1024 && q > 0.1) {
+    q -= 0.1;
+    data = adToDataUrl(canvas, q);
+   }
+  }
+  if (maxSizeKB > 0) {
+   while (data.length > maxSizeKB * 1024 && canvas.width > 100) {
+    const w = Math.max(100, Math.round(canvas.width * 0.9));
+    const h = Math.max(1, Math.round(canvas.height * 0.9));
+    if (typeof redraw === 'function') redraw(w, h);
+    else { canvas.width = w; canvas.height = h; }
+    data = adToDataUrl(canvas, q);
+   }
+  }
+  return { dataUrl: data, width: canvas.width, height: canvas.height, size: data.length };
+ }
+
  function compressAndResizeImage(dataUrl, maxWidth, maxSizeKB, quality = 0.85) {
   return new Promise((resolve, reject) => {
    const img = new Image();
@@ -278,15 +332,11 @@
     const ctx = canvas.getContext('2d');
     ctx.drawImage(img, 0, 0, width, height);
 
-    let resultQuality = quality;
-    let result = canvas.toDataURL('image/jpeg', resultQuality);
-
-    while (result.length > maxSizeKB * 1024 && resultQuality > 0.1) {
-     resultQuality -= 0.1;
-     result = canvas.toDataURL('image/jpeg', resultQuality);
-    }
-
-    resolve({ dataUrl: result, width: width, height: height, size: result.length });
+    resolve(adEncodeFitted(canvas, maxSizeKB, quality, function (w, h) {
+     canvas.width = w;
+     canvas.height = h;
+     ctx.drawImage(img, 0, 0, w, h);
+    }));
    };
    img.onerror = function () {
     reject(new Error('Failed to load image for processing'));
@@ -307,40 +357,44 @@
   return new Promise((resolve, reject) => {
    const img = new Image();
    img.onload = function () {
-    const cw = spec.w, ch = spec.h;
     const iw = img.width, ih = img.height;
-    const baseScale = Math.max(cw / iw, ch / ih);
+    let cw = spec.w, ch = spec.h;
+    if (!ch) {
+     // auto height: keep the source aspect ratio, never upscale
+     cw = Math.min(cw, iw);
+     ch = Math.max(1, Math.round(cw * ih / iw));
+    } else {
+     const scale = Math.min(1, cw / iw, ch / ih);
+     cw = Math.max(1, Math.round(cw * scale));
+     ch = Math.max(1, Math.round(ch * scale));
+    }
     const z = crop && isFinite(crop.z) && crop.z > 0 ? crop.z : 1;
-    const effScale = baseScale * z;
-    const sw = Math.min(iw, cw / effScale);
-    const sh = Math.min(ih, ch / effScale);
     const cx = crop && isFinite(crop.cx) ? crop.cx : iw / 2;
     const cy = crop && isFinite(crop.cy) ? crop.cy : ih / 2;
-    const sx = cx - sw / 2;
-    const sy = cy - sh / 2;
     const canvas = document.createElement('canvas');
-    canvas.width = cw;
-    canvas.height = ch;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, cw, ch);
-    const srcX0 = Math.max(0, sx);
-    const srcY0 = Math.max(0, sy);
-    const srcX1 = Math.min(iw, sx + sw);
-    const srcY1 = Math.min(ih, sy + sh);
-    const srcW = srcX1 - srcX0;
-    const srcH = srcY1 - srcY0;
-    if (srcW > 0 && srcH > 0) {
-     ctx.drawImage(img, srcX0, srcY0, srcW, srcH, (srcX0 - sx) / sw * cw, (srcY0 - sy) / sh * ch, srcW / sw * cw, srcH / sh * ch);
+    function drawFrame(fw, fh) {
+     const baseScale = Math.max(fw / iw, fh / ih);
+     const effScale = baseScale * z;
+     const sw = Math.min(iw, fw / effScale);
+     const sh = Math.min(ih, fh / effScale);
+     const sx = cx - sw / 2;
+     const sy = cy - sh / 2;
+     canvas.width = fw;
+     canvas.height = fh;
+     const srcX0 = Math.max(0, sx);
+     const srcY0 = Math.max(0, sy);
+     const srcX1 = Math.min(iw, sx + sw);
+     const srcY1 = Math.min(ih, sy + sh);
+     const srcW = srcX1 - srcX0;
+     const srcH = srcY1 - srcY0;
+     if (srcW > 0 && srcH > 0) {
+      ctx.drawImage(img, srcX0, srcY0, srcW, srcH, (srcX0 - sx) / sw * fw, (srcY0 - sy) / sh * fh, srcW / sw * fw, srcH / sh * fh);
+     }
     }
+    drawFrame(cw, ch);
 
-    let quality = 0.85;
-    let result = canvas.toDataURL('image/jpeg', quality);
-    while (maxSizeKB > 0 && result.length > maxSizeKB * 1024 && quality > 0.1) {
-     quality -= 0.1;
-     result = canvas.toDataURL('image/jpeg', quality);
-    }
-    resolve({ dataUrl: result, width: cw, height: ch, size: result.length });
+    resolve(adEncodeFitted(canvas, maxSizeKB, 0.85, drawFrame));
    };
    img.onerror = function () {
     reject(new Error('Failed to load image for conversion'));
@@ -350,22 +404,23 @@
  }
 
  // Handle image URL input (used internally after file selection)
- window.handleImageUrlInput = async function (url, prefix) {
+ window.handleImageUrlInput = async function (url, prefix, fileType) {
   if (!url) return;
+  adSetOutputType(url, fileType);
 
   window._adImgLoadSeq = (window._adImgLoadSeq || 0) + 1;
   const mySeq = window._adImgLoadSeq;
 
   const pfx = prefix || 'up';
   const dims = Array.isArray(window._imgObjDimensRqd) ? window._imgObjDimensRqd : [];
-  const total = dims.length ? 1 + dims.length : 3;
+  const outCount = dims.length ? dims.length : 2;
 
   try {
    // Show processing indicators
-   for (let i = 1; i <= total; i++) {
+   for (let i = 1; i <= outCount; i++) {
     const previewEl = document.getElementById(pfx + 'CataPopImagePreviewContent' + i);
     if (previewEl) {
-     previewEl.innerHTML = '<div class="text-center text-muted py-2"><div class="spinner-border spinner-border-sm text-primary mb-1"></div><p class="mb-0 small">Processing...</p></div>';
+     previewEl.innerHTML = '<div class="text-center text-muted py-2"><div class="spinner-border spinner-border-sm ad-img-accent mb-1"></div><p class="mb-0 small">Processing...</p></div>';
     }
    }
 
@@ -386,51 +441,82 @@
    origCanvas.height = img.height;
    const origCtx = origCanvas.getContext('2d');
    origCtx.drawImage(img, 0, 0);
-   const originalDataUrl = origCanvas.toDataURL('image/jpeg', 0.9);
+   const originalDataUrl = adToDataUrl(origCanvas, 0.9);
    const origSize = originalDataUrl.length;
 
    window._adOrigImg = img;
    window._adOrigDataUrl = originalDataUrl;
    window._adCropStates = {};
+   window._adOrigInfo = `${img.width}×${img.height}px · ${formatSize(origSize)}`;
 
-   const origPreview = document.getElementById(pfx + 'CataPopImagePreviewContent1');
-   const origInfo = document.getElementById(pfx + 'CataPopImagePreviewInfo1');
-   if (origPreview) {
-    origPreview.innerHTML = `<img src="${originalDataUrl}" class="rounded" style="max-width:100%;max-height:140px;object-fit:contain;">`;
-   }
-   if (origInfo) {
-    origInfo.textContent = `${img.width}×${img.height}px · ${formatSize(origSize)}`;
-   }
+   const selThumb = document.getElementById('upSelectedThumb');
+   const selInfo = document.getElementById('upSelectedInfo');
+   const selBox = document.getElementById('upSelectedPreview');
+   if (selThumb) selThumb.src = originalDataUrl;
+   if (selInfo) selInfo.textContent = window._adOrigInfo;
+   if (selBox) selBox.classList.remove('ad-img-hidden');
 
    if (dims.length) {
-    // Convert to each required dimension
+    // Convert to each required dimension. Skip a size when the source width
+    // is not above the next smaller configured width.
+    const warnings = [];
+    const allWidths = dims.map(function (d) {
+     var s = parseDimSpec(d);
+     return s ? s.w : 0;
+    }).filter(function (w) { return w > 0; });
     for (let j = 0; j < dims.length; j++) {
      if (window._adImgLoadSeq !== mySeq) return;
      const spec = parseDimSpec(dims[j]);
      if (!spec) continue;
-     const result = await convertToSpec(originalDataUrl, spec, spec.sizeKB || 0);
-     const idx = j + 2;
+     const idx = j + 1;
      const pv = document.getElementById(pfx + 'CataPopImagePreviewContent' + idx);
      const pi = document.getElementById(pfx + 'CataPopImagePreviewInfo' + idx);
+     const gInput = document.getElementById(pfx + 'CataPopG' + idx + 'Input');
+     const smallerWidths = allWidths.filter(function (w) { return w < spec.w; });
+     const nextSmaller = smallerWidths.length ? Math.max.apply(null, smallerWidths) : 0;
+     if (nextSmaller && img.width <= nextSmaller) {
+      const note = 'Skipped ' + spec.w + 'px output: source width ' + img.width +
+       'px is not above the next size (' + nextSmaller + 'px).';
+      if (pv) pv.innerHTML = '<div class="ad-img-skipped text-muted small p-2">' + note + '</div>';
+      if (pi) pi.textContent = note;
+      if (gInput) gInput.value = '';
+      warnings.push(note);
+      continue;
+     }
+     if (spec.w > img.width) {
+      warnings.push('Image will be better if width is more than ' + spec.w +
+       'px (source ' + img.width + 'px); ' + spec.w + 'px output was capped.');
+     }
+     if (spec.h && img.height < spec.h) {
+      warnings.push('Image will be better if height is more than ' + spec.h +
+       'px (source ' + img.height + 'px).');
+     }
+     const result = await convertToSpec(originalDataUrl, spec, spec.sizeKB || 0);
      if (pv) {
-      pv.innerHTML = `<div class="text-center"><img src="${result.dataUrl}" class="rounded" style="max-width:100%;max-height:140px;object-fit:contain;" title="Click to zoom / reposition"></div>`;
+      pv.innerHTML = `<div class="text-center"><img src="${result.dataUrl}" class="rounded ad-img-preview-img" title="Click to zoom / reposition"></div>`;
       pv.style.cursor = 'pointer';
       pv.onclick = function () { window.openCropEditor(idx); };
      }
      if (pi) {
       pi.textContent = `${result.width}×${result.height}px · ${formatSize(result.size)}`;
      }
-     const gInput = document.getElementById(pfx + 'CataPopG' + (j + 1) + 'Input');
      if (gInput) gInput.value = result.dataUrl;
+    }
+    if (warnings.length) {
+     if (typeof window.showMessageModal === 'function') {
+      window.showMessageModal('Info', warnings.join('\n'), false);
+     } else if (typeof window.showelsemodal === 'function') {
+      window.showelsemodal(warnings.join('\n'));
+     }
     }
    } else {
     // Display size
     if (window._adImgLoadSeq !== mySeq) return;
     const displayResult = await compressAndResizeImage(originalDataUrl, DISP_MAX_WIDTH, DISP_MAX_SIZE, 0.85);
-    const dispPreview = document.getElementById(pfx + 'CataPopImagePreviewContent2');
-    const dispInfo = document.getElementById(pfx + 'CataPopImagePreviewInfo2');
+    const dispPreview = document.getElementById(pfx + 'CataPopImagePreviewContent1');
+    const dispInfo = document.getElementById(pfx + 'CataPopImagePreviewInfo1');
     if (dispPreview) {
-     dispPreview.innerHTML = `<img src="${displayResult.dataUrl}" class="rounded" style="max-width:100%;max-height:140px;object-fit:contain;">`;
+     dispPreview.innerHTML = `<img src="${displayResult.dataUrl}" class="rounded ad-img-preview-img">`;
     }
     if (dispInfo) {
      dispInfo.textContent = `${displayResult.width}×${displayResult.height}px · ${formatSize(displayResult.size)}`;
@@ -438,10 +524,10 @@
 
     // Thumbnail
     const thumbResult = await compressAndResizeImage(originalDataUrl, THMP_MAX_WIDTH, THMP_MAX_SIZE, 0.7);
-    const thumbPreview = document.getElementById(pfx + 'CataPopImagePreviewContent3');
-    const thumbInfo = document.getElementById(pfx + 'CataPopImagePreviewInfo3');
+    const thumbPreview = document.getElementById(pfx + 'CataPopImagePreviewContent2');
+    const thumbInfo = document.getElementById(pfx + 'CataPopImagePreviewInfo2');
     if (thumbPreview) {
-     thumbPreview.innerHTML = `<img src="${thumbResult.dataUrl}" class="rounded" style="max-width:100%;max-height:140px;object-fit:contain;">`;
+     thumbPreview.innerHTML = `<img src="${thumbResult.dataUrl}" class="rounded ad-img-preview-img">`;
     }
     if (thumbInfo) {
      thumbInfo.textContent = `${thumbResult.width}×${thumbResult.height}px · ${formatSize(thumbResult.size)}`;
@@ -494,7 +580,7 @@
    try { host = new URL(url).hostname; } catch (e) { host = ''; }
    const msg = host ? host + " doesn't allow using this URL" : 'Failed';
 
-   for (let i = 1; i <= total; i++) {
+   for (let i = 1; i <= outCount; i++) {
     const previewEl = document.getElementById(pfx + 'CataPopImagePreviewContent' + i);
     if (previewEl) {
      previewEl.innerHTML = '<div class="text-center text-danger py-2"><i class="fas fa-exclamation-circle fa-2x mb-1 d-block"></i><span class="small">' + msg + '</span></div>';
@@ -528,7 +614,7 @@
 
   const reader = new FileReader();
   reader.onload = async function (e) {
-   await window.handleImageUrlInput(e.target.result, pfx);
+   await window.handleImageUrlInput(e.target.result, pfx, file.type);
   };
   reader.readAsDataURL(file);
  };
@@ -551,10 +637,10 @@
  // Open inline crop/zoom editor for a specific preview (exact fixed WxH frame)
  window.openCropEditor = function (idx) {
   const dims = Array.isArray(window._imgObjDimensRqd) ? window._imgObjDimensRqd : [];
-  const spec = parseDimSpec(dims[idx - 2]);
+  const spec = parseDimSpec(dims[idx - 1]);
   const img = window._adOrigImg;
   const pv = document.getElementById('upCataPopImagePreviewContent' + idx);
-  if (!spec || !img || !pv) return;
+  if (!spec || !spec.h || !img || !pv) return;
   pv.onclick = null;
 
   const iw = img.naturalWidth || img.width;
@@ -576,17 +662,17 @@
 
   pv.innerHTML = `
             <div class="crop-editor w-100" data-crop-idx="${idx}">
-                <div class="crop-frame" style="margin:0 auto;border:2px solid #6c757d;border-radius:6px;overflow:hidden;background:#fff;touch-action:none;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
-                    <canvas id="cropCanvas_${idx}" style="display:block;cursor:grab;touch-action:none;"></canvas>
+                <div class="crop-frame ad-img-crop-frame">
+                    <canvas id="cropCanvas_${idx}" class="ad-img-crop-canvas"></canvas>
                 </div>
                 <div class="d-flex flex-wrap justify-content-center gap-1 mt-2">
                     <button type="button" class="btn btn-sm btn-outline-secondary crop-zoom-out" title="Zoom out"><i class="fas fa-minus"></i></button>
                     <button type="button" class="btn btn-sm btn-outline-secondary crop-reset" title="Reset"><i class="fas fa-undo"></i></button>
                     <button type="button" class="btn btn-sm btn-outline-secondary crop-zoom-in" title="Zoom in"><i class="fas fa-plus"></i></button>
-                    <button type="button" class="btn btn-sm btn-outline-primary crop-cancel">Cancel</button>
+                    <button type="button" class="btn btn-sm ad-img-btn-outline crop-cancel">Cancel</button>
                     <button type="button" class="btn btn-sm btn-primary crop-apply"><i class="fas fa-check me-1"></i>Apply</button>
                 </div>
-                <small class="d-block text-muted mt-1" style="font-size:0.7rem;">Drag or arrow keys to move · Scroll / +/- to zoom</small>
+                <small class="d-block text-muted mt-1 ad-img-hint">Drag or arrow keys to move · Scroll / +/- to zoom</small>
             </div>`;
 
   if (cardBody) {
@@ -714,11 +800,11 @@
    const outCrop = { z: Math.max(st.z, 1), cx: st.cx, cy: st.cy };
    convertToSpec(window._adOrigDataUrl, spec, spec.sizeKB || 0, outCrop).then(function (result) {
     window._adCropStates[idx] = outCrop;
-    const gInput = document.getElementById('upCataPopG' + (idx - 1) + 'Input');
+    const gInput = document.getElementById('upCataPopG' + idx + 'Input');
     if (gInput) gInput.value = result.dataUrl;
     const pi = document.getElementById('upCataPopImagePreviewInfo' + idx);
     if (pi) pi.textContent = result.width + '×' + result.height + 'px · ' + formatSize(result.size);
-    restorePreview(`<div class="text-center"><img src="${result.dataUrl}" class="rounded" style="max-width:100%;max-height:140px;object-fit:contain;" title="Click to zoom / reposition"></div>`);
+    restorePreview(`<div class="text-center"><img src="${result.dataUrl}" class="rounded ad-img-preview-img" title="Click to zoom / reposition"></div>`);
    }).catch(function (err) {
     console.error('Crop apply error:', err);
     window.showelsemodal('Failed to apply crop');
@@ -843,6 +929,26 @@
    else if (e.target.closest('#upCameraStopBtn')) upCamStop();
    else if (e.target.closest('#upCameraFlipBtn')) upCamFlip();
   });
+  window.upShowFullImage = function () {
+   const src = window._adOrigDataUrl;
+   if (!src) return;
+   const info = window._adOrigInfo || '';
+   if (typeof create_modal_dynamically === 'function') {
+    const m = create_modal_dynamically('adFullImageModal', {
+     dialogClass: 'modal-dialog modal-fullscreen',
+     bodyHtml: '<div class="ad-full-image-wrap"><button type="button" class="btn btn-sm btn-secondary mb-2" data-bs-dismiss="modal"><i class="fas fa-xmark me-1"></i>Close</button><img src="' + src + '" alt="Selected image"><div class="ad-full-image-info">' + info + '</div></div>'
+    });
+    if (m && m.modalInstance) m.modalInstance.show();
+    return;
+   }
+   const ov = document.createElement('div');
+   ov.className = 'ad-full-image-overlay';
+   ov.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:rgba(0,0,0,.9);';
+   if (typeof window.my1NextLayer === 'function') ov.style.zIndex = String(window.my1NextLayer());
+   ov.innerHTML = '<img src="' + src + '" alt="Selected image" style="max-width:94vw;max-height:84vh;object-fit:contain;"><div style="color:#fff;margin-top:10px;">' + info + '</div>';
+   ov.addEventListener('click', function () { if (ov.parentNode) ov.parentNode.removeChild(ov); });
+   document.body.appendChild(ov);
+  };
   document.addEventListener('change', function (e) {
    if (e.target && e.target.id === 'upCameraDeviceSel') upCamStart(e.target.value);
   });
@@ -927,61 +1033,37 @@
   const existingImgUrlAttr = escAttr(existingImgUrl);
 
   const dims = Array.isArray(window._imgObjDimensRqd) ? window._imgObjDimensRqd : [];
-  const previewCount = dims.length ? 1 + dims.length : 3;
+  const outCount = dims.length ? dims.length : 2;
 
   let hiddenInputsHTML = '<input type="hidden" id="upCataPopFinalImageUrl" value="' + existingImgUrlAttr + '">';
-  for (let j = 1; j < previewCount; j++) {
+  for (let j = 1; j <= outCount; j++) {
    hiddenInputsHTML += '<input type="hidden" id="upCataPopG' + j + 'Input" value="">';
   }
 
   function defaultInfoText(i) {
-   if (i === 1) return '-';
    if (dims.length) {
-    const spec = parseDimSpec(dims[i - 2]);
-    return spec ? spec.w + '×' + spec.h + 'px' + (spec.sizeKB ? ' · max ' + spec.sizeKB + 'KB' : '') : (dims[i - 2] || '');
+    const spec = parseDimSpec(dims[i - 1]);
+    return spec ? spec.w + '×' + (spec.h ? spec.h + 'px' : 'auto') + (spec.sizeKB ? ' · max ' + spec.sizeKB + 'KB' : '') : (dims[i - 1] || '');
    }
-   return i === 2 ? 'max ' + DISP_MAX_WIDTH + 'px' : 'max ' + THMP_MAX_WIDTH + 'px';
+   return i === 1 ? 'max ' + DISP_MAX_WIDTH + 'px' : 'max ' + THMP_MAX_WIDTH + 'px';
   }
 
   let previewsHTML = '';
-  for (let i = 1; i <= previewCount; i++) {
-   let title, icon, color, infoText;
-   if (i === 1) {
-    title = 'Original';
-    icon = 'fa-image';
-    color = 'text-primary';
-    infoText = '-';
-   } else if (dims.length) {
-    const spec = parseDimSpec(dims[i - 2]);
-    title = spec ? spec.w + '×' + spec.h + 'px' + (spec.sizeKB ? ' · max ' + spec.sizeKB + 'KB' : '') : (dims[i - 2] || '');
-    icon = 'fa-image';
-    color = 'text-primary';
-    infoText = title;
-   } else {
-    if (i === 2) {
-     title = 'Display';
-     icon = 'fa-desktop';
-     color = 'text-success';
-     infoText = 'max ' + DISP_MAX_WIDTH + 'px';
-    } else {
-     title = 'Thumbnail';
-     icon = 'fa-th';
-     color = 'text-warning';
-     infoText = 'max ' + THMP_MAX_WIDTH + 'px';
-    }
-   }
+  for (let i = 1; i <= outCount; i++) {
+   const title = i === 1 ? 'display-img' : (i === outCount ? 'thumbnail' : 'Image ' + (i + 1));
+   const infoText = defaultInfoText(i);
    previewsHTML += `
                             <div class="col-12 border border-dark">
                                 <div class="card border rounded-3">
-                                    <div class="card-header bg-light py-2 px-3 d-flex align-items-center justify-content-between">
-                                        <span class="fw-bold small"><i class="fas ${icon} me-1 ${color}"></i> ${title}</span> ${i !== 1 ? '<span>Click for Drag/Crop</span>' : ''}
+                                    <div class="card-header ad-img-card-header py-2 px-3 d-flex align-items-center justify-content-between">
+                                        <span class="fw-bold small"><i class="fas fa-image me-1 ad-img-accent"></i> ${title}</span> <span>Click for Drag/Crop</span>
                                     </div>
-                                    <div class="card-body p-2 text-center" style="min-height:120px;max-height:200px;overflow:hidden;background:#fafafa;">
+                                    <div class="card-body p-2 text-center ad-img-preview-card">
                                         <div id="upCataPopImagePreviewContent${i}" class="d-flex align-items-center justify-content-center h-100">
-                                            <div class="text-muted small"><i class="fas ${icon} fa-2x mb-1 d-block" style="opacity:0.3"></i><span>No image</span></div>
+                                            <div class="text-muted small"><i class="fas fa-image fa-2x mb-1 d-block ad-img-empty-icon"></i><span>No image</span></div>
                                         </div>
                                     </div>
-                                    <span id="upCataPopImagePreviewInfo${i}" class="text-muted" style="font-size:0.75rem;">${infoText}</span>
+                                    <span id="upCataPopImagePreviewInfo${i}" class="text-muted ad-img-info">${infoText}</span>
                                 </div>
                             </div>`;
   }
@@ -992,12 +1074,13 @@
             <div class="modal-dialog modal-dialog-centered modal-lg">
                 <div class="modal-content shadow-lg border-0 rounded-4">
                     <div class="modal-header border-bottom bg-light rounded-top-4 px-4 py-3">
-                        <h5 class="modal-title fw-bold"><i class="fas fa-camera me-2 text-primary"></i>Add Profile Photo</h5>
+                        <h5 class="modal-title fw-bold"><i class="fas fa-camera me-2 ad-img-accent"></i>Add Profile Photo</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body px-4 py-4">
-                        <div class="mb-3">
-                            <ul class="nav nav-pills mb-2" id="upInputTabs" role="tablist" style="font-size: 12px;">
+                     <div class="d-flex flex-wrap gap-3 align-items-start">
+                        <div class="mb-3 flex-grow-1 ad-img-selection">
+                            <ul class="nav nav-pills mb-2 ad-img-tabs" id="upInputTabs" role="tablist">
                                 ${showList.includes(1) ? `<li class="nav-item" role="presentation">
                                     <button class="nav-link ${defTab === 1 ? 'active' : ''}" id="upUrlTab" data-bs-toggle="pill" data-bs-target="#upUrlPane" type="button" role="tab">
                                         <i class="fas fa-link me-1"></i>Image URL
@@ -1022,38 +1105,38 @@
                                            oninput="if(this.value && !this.value.startsWith('data:')) { upImgUrlInput(this); }">
                                 </div>
                                 <div class="tab-pane fade border border-dark ${defTab === 2 ? 'show active' : ''}" id="upUploadPane" role="tabpanel">
-                                    <input type="file" id="upCataPopFileInput" accept="image/*" style="display: none;" onchange="window.handleFileUpload(this, 'up')">
-                                    <div class="border rounded p-3 text-center bg-light upload-zone" style="border-style: dashed !important;">
-                                        <div id="upUploadZone" style="cursor: pointer;">
-                                            <button type="button" class="btn btn-outline-primary" id="upBrowseBtn">
+                                    <input type="file" id="upCataPopFileInput" accept="image/*" class="ad-img-hidden" onchange="window.handleFileUpload(this, 'up')">
+                                    <div class="border rounded p-3 text-center bg-light upload-zone ad-img-upload-zone">
+                                        <div id="upUploadZone" class="ad-img-upload-pointer">
+                                            <button type="button" class="btn ad-img-btn-outline" id="upBrowseBtn">
                                                 <i class="fas fa-folder-open me-2"></i>Browse Files
                                             </button>
                                             <p class="text-muted small mt-1 mb-0">or drag & drop image here</p>
                                         </div>
-                                        <div id="upFileInfo" style="display: none;">
+                                        <div id="upFileInfo" class="ad-img-hidden">
                                             <div class="d-flex align-items-center justify-content-between">
                                                 <div class="d-flex align-items-center gap-2">
-                                                    <i class="fas fa-file-image text-primary me-2" style="font-size: 24px;"></i>
+                                                    <i class="fas fa-file-image ad-img-accent ad-img-file-icon me-2"></i>
                                                     <div class="text-start">
                                                         <span id="upFileName" class="fw-bold small"></span><br>
-                                                        <span id="upFileSize" class="text-muted" style="font-size: 11px;"></span>
+                                                        <span id="upFileSize" class="text-muted ad-img-file-size"></span>
                                                     </div>
                                                 </div>
                                                 <button type="button" class="btn btn-sm btn-outline-danger" id="upRemoveFileBtn"><i class="fas fa-times"></i></button>
                                             </div>
-                                            <button type="button" class="btn btn-outline-primary btn-sm w-100 mt-2" id="upChangeBtn">
+                                            <button type="button" class="btn ad-img-btn-outline btn-sm w-100 mt-2" id="upChangeBtn">
                                                 <i class="fas fa-exchange-alt me-1"></i> Change Image
                                             </button>
                                         </div>
                                     </div>
                                 </div>
-                                <div class="tab-pane fade border border-dark ${defTab === 3 ? 'show active' : ''}" id="upCameraPane" role="tabpanel" style="padding:10px;">
-                                    <video id="upCameraVideo" autoplay playsinline muted style="width:100%;max-height:240px;background:#000;border-radius:6px;object-fit:contain;"></video>
-                                    <canvas id="upCameraCanvas" style="display:none;"></canvas>
-                                    <p id="upCameraMsg" class="small text-danger text-center mt-2 mb-0" style="display:none;"></p>
+                                <div class="tab-pane fade border border-dark ${defTab === 3 ? 'show active' : ''}" id="upCameraPane" role="tabpanel" class="ad-img-camera-pane">
+                                    <video id="upCameraVideo" autoplay playsinline muted class="ad-img-camera-video"></video>
+                                    <canvas id="upCameraCanvas" class="ad-img-hidden"></canvas>
+                                    <p id="upCameraMsg" class="small text-danger text-center mt-2 mb-0 ad-img-hidden"></p>
                                     <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 mt-2">
-                                        <select id="upCameraDeviceSel" class="form-select form-select-sm w-auto" style="display:none;"></select>
-                                        <button type="button" class="btn btn-sm btn-outline-primary" id="upCameraStartBtn"><i class="fas fa-camera me-1"></i>Retake</button>
+                                        <select id="upCameraDeviceSel" class="form-select form-select-sm w-auto ad-img-hidden"></select>
+                                        <button type="button" class="btn btn-sm ad-img-btn-outline" id="upCameraStartBtn"><i class="fas fa-camera me-1"></i>Retake</button>
                                         <button type="button" class="btn btn-sm btn-outline-secondary" id="upCameraFlipBtn" disabled><i class="fas fa-sync-alt me-1"></i>Flip</button>
                                         <button type="button" class="btn btn-sm btn-success" id="upCameraCaptureBtn" disabled><i class="fas fa-camera me-1"></i>Capture</button>
                                         <button type="button" class="btn btn-sm btn-outline-danger" id="upCameraStopBtn" disabled><i class="fas fa-times"></i></button>
@@ -1061,7 +1144,14 @@
                                 </div>
                             </div>
                         </div>
-                        
+                        <div id="upSelectedPreview" class="ad-selected-preview ad-img-hidden">
+                            <button type="button" class="ad-selected-thumb-btn" onclick="window.upShowFullImage()" title="View full image">
+                                <img id="upSelectedThumb" alt="Selected image">
+                            </button>
+                            <span id="upSelectedInfo" class="text-muted small"></span>
+                        </div>
+                     </div>
+
                         <!-- Hidden fields -->
                         ${hiddenInputsHTML}
                         
@@ -1080,20 +1170,6 @@
             </div>
         </div>`;
 
-  // Add custom styles if not already present
-  if (!document.getElementById('adImgCustomStyles')) {
-   const styleEl = document.createElement('style');
-   styleEl.id = 'adImgCustomStyles';
-   styleEl.textContent = `
-                .border-dashed { border-style: dashed !important; }
-                #upUploadZone:hover { border-color: #0d6efd !important; background-color: #f0f7ff !important; }
-                #upUploadZone { transition: all 0.2s ease; }
-                #upInputTabs .nav-link:not(.active) { color: #000 !important; }
-                #upInputTabs .nav-link:not(.active) i { color: #000 !important; }
-            `;
-   document.head.appendChild(styleEl);
-  }
-
   // Append modal to body
   document.body.insertAdjacentHTML('beforeend', modalHTML);
 
@@ -1105,27 +1181,7 @@
   });
   modal.show();
 
-  modalElement.style.zIndex = '1080';
-
-  setTimeout(() => {
-   const md = modalElement.querySelector('.modal-dialog');
-   if (md) {
-    md.style.marginTop = '30px';
-    md.style.maxWidth = '700px';
-   }
-   const mc = modalElement.querySelector('.modal-content');
-   if (mc) {
-    mc.style.borderRadius = '8px';
-    mc.style.boxShadow = '0 12px 40px rgba(0,0,0,0.2)';
-    mc.style.border = '1px solid black';
-   }
-   const mb = modalElement.querySelector('.modal-body');
-   if (mb) {
-    mb.style.maxHeight = '65vh';
-    mb.style.overflowY = 'auto';
-    mb.style.padding = '15px 20px';
-   }
-  }, 50);
+  modalElement.classList.add('ad-img-modal-shell');
 
   // Setup handlers after modal is shown
   modalElement.addEventListener('shown.bs.modal', function () {
@@ -1159,11 +1215,13 @@
      document.getElementById('saveImageBtn').disabled = true;
 
      // Clear previews
-     for (let i = 1; i <= previewCount; i++) {
+     const selBoxClear = document.getElementById('upSelectedPreview');
+     if (selBoxClear) selBoxClear.classList.add('ad-img-hidden');
+     for (let i = 1; i <= outCount; i++) {
       const previewEl = document.getElementById('upCataPopImagePreviewContent' + i);
       const infoEl = document.getElementById('upCataPopImagePreviewInfo' + i);
       if (previewEl) {
-       previewEl.innerHTML = '<div class="text-muted small"><i class="fas fa-image fa-2x mb-1 d-block" style="opacity:0.3"></i><span>No image</span></div>';
+       previewEl.innerHTML = '<div class="text-muted small"><i class="fas fa-image fa-2x mb-1 d-block ad-img-empty-icon"></i><span>No image</span></div>';
       }
       if (infoEl) {
        infoEl.textContent = defaultInfoText(i);

@@ -289,7 +289,7 @@
    if (typeof clearPayload0 === "function") { clearPayload0(); }
    payload0.fn = 60;
    payload0.ul = "2/0e.php";
-   payload0.gt = 2;
+   payload0.gt = 8;
    payload0.la = await maxDate([{ tb: "c" }, { tb: "mr" }, { tb: "mq" }, { tb: "ma" }, { tb: "mu" }]);
    var r = await fnj4(null, payload0, 1, 1, null, 20000, 1, 1);
    //var r = await fnj4("https://my1.in/2/e.php", payload0, 1, true, null, 20000, 0, 1, 1, 1);
@@ -472,9 +472,19 @@
   var chip = isNoProfileFilter(status_) ? "adm-chip-noprof" : "adm-chip-s" + String(p.d == null ? "" : p.d);
   var stNm = shownStatusName(p);
   
-  // Mobile from table "c" where c.a = mr.e
+  // All four configured names on one line; wrap to the next line if short of space.
+  var nameParts = [p.m, p.n, p.o, p.p].map(function (v) { return esc(dash(v)); })
+   .filter(function (v) { return v && v !== "-"; });
+  var namesHtml = nameParts.length
+   ? '<div class="adm-pc-name">' + nameParts.map(function (v) { return '<span>' + v + '</span>'; }).join(' ') + '</div>'
+   : '';
+
+  // Mobile from table "c" where c.a = mr.e; digits only for the tel: dialer.
   var mobVal = mobileOfProfile(p);
-  var mobHtml = mobVal ? '<div class="adm-pc-mob"><i class="fa-solid fa-mobile-screen"></i> ' + esc(mobVal) + '</div>' : '';
+  var mobDigits = mobVal ? String(mobVal).replace(/\D/g, "") : "";
+  var mobHtml = mobVal
+   ? '<a class="adm-pc-mob" href="tel:' + esc(mobDigits) + '"><i class="fa-solid fa-mobile-screen"></i> ' + esc(mobVal) + '</a>'
+   : '';
   
   // Counts
   var countsHtml = '<div class="adm-pc-counts">Free ' + esc(d2Of(p)) + ', Paid ' + esc(d1Of(p)) + ', Used ' + esc(usedCountOf(p)) + ' Counts</div>';
@@ -484,23 +494,22 @@
   var dateHtml = added ? '<span class="adm-pc-date"><i class="fa-regular fa-calendar" style="margin-right:4px;"></i>' + esc(added) + '</span>' : '';
 
   return '<div class="adm-pc">' +
-   '<div class="adm-pc-img">' + photo + '</div>' +
+   '<div class="adm-pc-img">' + photo + countsHtml + '</div>' +
    '<div class="adm-pc-body">' +
      '<div class="adm-pc-idrow">' +
        '<span class="id">#' + esc(p.a) + '</span>' +
        '<span class="uid">' + esc(dash(p.w)) + '</span>' +
+       '<button type="button" data-act="more" class="adm-act-more" title="More" aria-label="More"><i class="fa-solid fa-ellipsis-vertical"></i></button>' +
+       '<div class="adm-pc-menu">' +
+         '<button data-act="edit" data-id="' + esc(p.a) + '" class="adm-act-edit"><i class="fa-solid fa-pen"></i> Edit</button>' +
+         '<button data-act="del" data-id="' + esc(p.a) + '" class="adm-act-del"><i class="fa-solid fa-trash"></i> Delete</button>' +
+       '</div>' +
      '</div>' +
-     '<div class="adm-pc-name">' + esc(dash(p.m)) + '</div>' +
-     countsHtml +
+     namesHtml +
      mobHtml +
      '<div class="adm-pc-statusrow">' +
        '<span class="adm-chip ' + chip + '" data-act="status" data-id="' + esc(p.a) + '" data-d="' + esc(p.d == null ? "" : p.d) + '" style="cursor:pointer;">' + esc(stNm) + '</span>' +
        dateHtml +
-     '</div>' +
-     '<div class="adm-pc-acts">' +
-       '<button data-act="view" data-id="' + esc(p.a) + '" class="adm-act-view"><i class="fa-solid fa-eye"></i> View</button>' +
-       '<button data-act="edit" data-id="' + esc(p.a) + '" class="adm-act-edit"><i class="fa-solid fa-pen"></i> Edit</button>' +
-       '<button data-act="del" data-id="' + esc(p.a) + '" class="adm-act-del"><i class="fa-solid fa-trash"></i> Delete</button>' +
      '</div>' +
    '</div>' +
    '</div>';
@@ -613,8 +622,21 @@
   root.addEventListener("click", function (e) {
    var t = e.target;
    var node = t && t.closest ? t : null;
+   var moreBtn = node ? node.closest('[data-act="more"]') : null;
+   if (moreBtn && root.contains(moreBtn)) {
+    var card = moreBtn.closest(".adm-pc");
+    var menu = card ? card.querySelector(".adm-pc-menu") : null;
+    var wasOpen = !!(menu && menu.classList.contains("open"));
+    root.querySelectorAll(".adm-pc-menu.open").forEach(function (m) { m.classList.remove("open"); });
+    if (menu && !wasOpen) menu.classList.add("open");
+    return;
+   }
+   if (!node || !node.closest(".adm-pc-menu")) {
+    root.querySelectorAll(".adm-pc-menu.open").forEach(function (m) { m.classList.remove("open"); });
+   }
    var rowBtn = node ? node.closest('[data-act="view"],[data-act="edit"],[data-act="del"]') : null;
    if (rowBtn && root.contains(rowBtn)) {
+    root.querySelectorAll(".adm-pc-menu.open").forEach(function (m) { m.classList.remove("open"); });
     var rid = rowBtn.getAttribute("data-id");
     var rAct = rowBtn.getAttribute("data-act");
     if (rAct === "view") { viewProfile(rid); }
@@ -765,7 +787,8 @@
    var ov = document.getElementById(id);
    if (ov) {
     try {
-     if (ov.style.zIndex !== "3200") { ov.style.zIndex = "3200"; }
+     var z = typeof window.my1NextLayer === "function" ? window.my1NextLayer() : null;
+     if (z !== null) ov.style.zIndex = String(z);
     } catch (eZ) { }
     clearInterval(t);
     return;
@@ -775,19 +798,15 @@
  }
 
  function openReg(id) {
-  function bump() {
-   var ov = document.getElementById(REGIS_ID);
-   if (ov) { ov.style.zIndex = "3200"; }
-  }
   try {
    loadExe2Fn("regis.js", [id, { admin: true }], [1]);
-   setTimeout(bump, 400);
+   raiseOverlay(REGIS_ID);
    return;
   } catch (eL) { }
   if (typeof showRegistrationModal === "function") {
    try {
     showRegistrationModal(id, { admin: true });
-    bump();
+    raiseOverlay(REGIS_ID);
     return;
    } catch (eR) { }
   }
@@ -867,11 +886,16 @@
    compact: true,
    body: body,
    okLabel: "Update",
-   onOk: function () {
+   onOk: async function () {
     var picked = ctl.q('#admStatusUpd input[name="admStatusUpd"]:checked');
     var v = picked ? picked.value : "";
     ctl.close();
-    updateStatus(p, v);
+    if (v === "" || String(v) === cur) return;
+    var msg = "Change status to " + statusName(v) + "?";
+    var ok = (typeof window.showConfirmModal === "function")
+     ? await window.showConfirmModal(msg, false)
+     : window.confirm(msg);
+    if (ok) updateStatus(p, v);
    },
    onCancel: function () { if (ctl) { ctl.close(); } }
   });

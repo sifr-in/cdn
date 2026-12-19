@@ -103,7 +103,7 @@ const CSH_PUSH = [
  { u: "/local-cdn/mr/ow.css" },
  { u: "/local-cdn/mr/regis.js", c: "showRegistrationModal", r: "showRegistrationModal" },
  { u: "/local-cdn/mr/fltr.js", c: "showFilterBox", r: "showFilterBox" },
- { u: "/local-cdn/mr/conta.js", c: "showContactModal", r: "showContactModal" },
+ { u: "/local-cdn/cmn/conta.js", c: "showContactModal", r: "showContactModal" },
  { u: "/local-cdn/mr/plans.js", c: "showMarriagePlans", r: "showMarriagePlans" },
  { u: "/local-cdn/mr/drwr.js", c: "showDrawer", r: "showDrawer" },
  { u: "/local-cdn/mr/prfl.js", c: "mrPrflReady", r: "mrShowProfileDtlsLazy" },
@@ -414,8 +414,10 @@ function __mrWelcomeModal() {
    ? '<img id="mr-wlcm-logo" alt="Logo" loading="eager" decoding="async" style="max-width:220px;max-height:260px;width:auto;height:auto;display:block;margin:0 auto 12px;">'
    : '';
   var overlay = document.createElement("div");
+  overlay.className = "mr-wlcm-overlay";
   overlay.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;" +
-   "background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:99999;";
+   "background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;";
+  if (typeof window.my1NextLayer === "function") overlay.style.zIndex = String(window.my1NextLayer());
   overlay.innerHTML =
    '<div style="position:relative;background:#fff;border-radius:10px;padding:30px 26px 18px;' +
    'min-width:220px;box-sizing:border-box;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25);">' +

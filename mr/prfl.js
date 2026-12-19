@@ -328,12 +328,25 @@
         closeImageViewer();
         var ov = el('<div class="mrd-viewer" id="' + IMGVIEW_ID + '">' +
             '<button type="button" class="mrd-viewer-x" data-vclose aria-label="Close"><i class="fas fa-xmark"></i></button>' +
-            '<img src="' + esc(src) + '" alt="Photo">' +
+            '<div class="mrd-viewer-load spinner-border text-light" role="status"><span class="visually-hidden">Loading...</span></div>' +
+            '<img alt="Photo">' +
             '</div>');
         document.body.appendChild(ov);
         requestAnimationFrame(function () { ov.classList.add("open"); });
         ov.addEventListener("click", function (e) { if (e.target === ov) closeImageViewer(); });
         ov.querySelector("[data-vclose]").addEventListener("click", closeImageViewer);
+        var fullImg = ov.querySelector("img");
+        var spin = ov.querySelector(".mrd-viewer-load");
+        var done = function (u) {
+            if (!ov.parentNode || !fullImg) return;
+            fullImg.src = u;
+            if (spin && spin.parentNode) spin.parentNode.removeChild(spin);
+        };
+        if (window.mrImg && typeof window.mrImg.load === "function") {
+            window.mrImg.load(src).then(done);
+        } else {
+            done(src);
+        }
     }
 
     document.addEventListener("keydown", function (e) {
@@ -345,12 +358,13 @@
     /* ---- detail modal -------------------------------------------------------------- */
     function heroHtml(profile, unlocked) {
         var thumb = profile.thumbnail || profile.originalImage;
+        var full = profile.originalImage || thumb;
         var badges = "";
         //if (String(profile.qa || "").trim()) badges += '<span class="mrd-badge mrd-badge--v"><i class="fas fa-circle-check"></i>Verified</span>';
         //if (profile.i && parseFloat(profile.i) > 0) badges += '<span class="mrd-badge mrd-badge--p"><i class="fas fa-crown"></i>Premium</span>';
         if (profile.w) badges += '<span class="mrd-badge mrd-badge--id">ID: ' + esc(profile.w) + '</span>';
         var inner = thumb
-            ? '<img id="mrdHeroImg" data-src="' + esc(thumb) + '" data-lazy="' + esc(thumb) + '" decoding="async" alt="' + esc(profile.m || "Profile") + '">'
+            ? '<img id="mrdHeroImg" data-src="' + esc(full) + '" data-lazy="' + esc(thumb) + '" decoding="async" alt="' + esc(profile.m || "Profile") + '">'
             : '<div class="mrd-hero--empty"><i class="fas fa-user"></i></div>';
         return '<div class="mrd-hero">' + inner + (badges ? '<div class="mrd-badges">' + badges + '</div>' : '') + '</div>';
     }
@@ -378,11 +392,13 @@
             ? window.mrParseGalleryImages(profile.u1) : [];
         var imgs = raw.map(function (raw) {
             var r = window.mrResolveProfileImages(raw);
-            return r.thumbnail || r.display || null;
+            var full = r.display || r.thumbnail || null;
+            var small = r.thumbnail || r.display || full;
+            return full ? { full: full, small: small } : null;
         }).filter(Boolean);
         if (!imgs.length) return "";
         return '<div class="mrd-section">Photos</div><div class="mrd-gallery">' +
-            imgs.map(function (src) { return '<img data-src="' + esc(src) + '" data-lazy="' + esc(src) + '" loading="lazy" decoding="async" alt="Photo">'; }).join("") +
+            imgs.map(function (x) { return '<img data-src="' + esc(x.full) + '" data-lazy="' + esc(x.small) + '" loading="lazy" decoding="async" alt="Photo">'; }).join("") +
             '</div>';
     }
 

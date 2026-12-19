@@ -661,7 +661,11 @@ function showFullImageModal(imageUrl) {
 
  // Create image element
  const imgElement = document.createElement('img');
- imgElement.src = imageUrl;
+ if (window.mrImg && typeof window.mrImg.load === 'function') {
+  window.mrImg.load(imageUrl).then(function (u) { if (imgElement.isConnected) imgElement.src = u; });
+ } else {
+  imgElement.src = imageUrl;
+ }
  imgElement.alt = 'Full size image';
  imgElement.style.cssText = 'max-width: 100%; max-height: 85vh; object-fit: contain; display: block; transition: opacity 0.3s ease;';
  imgElement.style.opacity = '0';

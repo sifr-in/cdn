@@ -43,7 +43,7 @@
    ".lui-overlay{",
    "--lui-green:#2fa94b;--lui-green-deep:#1f8438;--lui-ink:#14311c;--lui-muted:#5d6b60;",
    "--lui-surface:#ffffff;--lui-mint:#eafaf0;",
-   "position:fixed;inset:0;z-index:1047;display:flex;align-items:center;justify-content:center;",
+   "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;",
    "padding:16px;background:rgba(20,40,26,.55);backdrop-filter:blur(3px);",
    "opacity:0;transition:opacity .26s ease;box-sizing:border-box;}",
    ".lui-overlay.open{opacity:1;}",
@@ -132,6 +132,7 @@
   close();
 
   var ov = el('<div class="lui-overlay" id="' + MODAL_ID + '"></div>');
+  if (typeof window.my1NextLayer === "function") ov.style.zIndex = String(window.my1NextLayer());
   var box = el(
    '<div class="lui-box">' +
    '<div class="lui-head">' +

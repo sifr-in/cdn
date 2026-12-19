@@ -78,7 +78,6 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
         width: 100%;
         height: 100%;
         background-color: rgba(0, 0, 0, 0.5);
-        z-index: 1040;
         opacity: 0;
         transition: opacity 0.3s ease;
         display: none;
@@ -95,7 +94,6 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
         max-width: 320px;
         height: 100%;
         background: linear-gradient(135deg, var(--surface) 0%, var(--gold-pale) 100%);
-        z-index: 1041;
         overflow-y: auto;
         transition: ${position === 'left' ? 'left' : 'right'} 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
         box-shadow: 4px 0 25px rgba(78, 12, 35, 0.2);
@@ -103,6 +101,13 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
         flex-direction: column;
         display: none;
     `;
+
+ // Ask core for the next layer so the drawer stacks above current overlays.
+ if (typeof window.my1NextLayer === "function") {
+  const z = window.my1NextLayer();
+  backdrop.style.zIndex = String(z);
+  drawer.style.zIndex = String(z + 1);
+ }
 
  // Create drawer header with gradient
  const drawerHeader = document.createElement('div');

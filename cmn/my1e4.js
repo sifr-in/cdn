@@ -218,11 +218,8 @@ window.showConfirmModal = function (message, isDanger = 0) {
     if (md) {
      md.classList.add('modal-dialog-centered');
      md.style.maxWidth = 'auto';
-     md.style.zIndex = '2147483647';
     }
-    modalElement.style.zIndex = '2147483647';
-    const bds = document.querySelectorAll('.modal-backdrop');
-    if (bds.length) bds[bds.length - 1].style.zIndex = '2147483646';
+    my1SetModalLayer(modalElement, true);
    }, 50);
 
    let settled = false;
@@ -304,7 +301,38 @@ if (typeof monthFullNms === 'undefined') var monthFullNms = ['January', 'Februar
 if (typeof monthShortNms === 'undefined') var monthShortNms = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 var modalStack = (typeof modalStack !== 'undefined' && modalStack !== null) ? modalStack : [];
-var modalZIndexCounter = (typeof modalZIndexCounter !== 'undefined' && modalZIndexCounter !== null) ? modalZIndexCounter : 1050;
+// Single stacking allocator: every overlay asks for the next free layer instead
+// of carrying hard-coded z-index values. CSS keeps only the base layer values.
+var MY1_LAYER_GAP = 10;
+var my1LayerFloor = 0;
+
+function my1TopLayer() {
+ var top = 1000;
+ var sel = '.modal, .modal-backdrop, .rg-overlay, .adm-ovl, .lui-overlay, .mr-wlcm-overlay, #drawerBackdrop, #mobileDrawer, #mrAdminPage';
+ document.querySelectorAll(sel).forEach(function (el) {
+  var z = parseInt(getComputedStyle(el).zIndex, 10);
+  if (isFinite(z) && z > top) top = z;
+ });
+ return Math.max(top, my1LayerFloor);
+}
+function my1NextLayer() {
+ var z = my1TopLayer() + MY1_LAYER_GAP;
+ my1LayerFloor = z;
+ return z;
+}
+function my1SetBackdropLayer(z) {
+ var bds = document.querySelectorAll('.modal-backdrop');
+ if (bds.length) bds[bds.length - 1].style.zIndex = String(z);
+}
+function my1SetModalLayer(modal, syncBackdrop) {
+ var z = my1NextLayer();
+ if (modal && modal.style) modal.style.zIndex = String(z + 1);
+ if (syncBackdrop) my1SetBackdropLayer(z);
+ return z;
+}
+window.my1NextLayer = my1NextLayer;
+window.my1SetModalLayer = my1SetModalLayer;
+
 var wakeLock = (typeof wakeLock !== 'undefined') ? wakeLock : null;
 var isWakeLockSupported = (typeof isWakeLockSupported !== 'undefined') ? isWakeLockSupported : ('wakeLock' in navigator);
 var backButtonPressCount = (typeof backButtonPressCount !== 'undefined' && backButtonPressCount !== null) ? backButtonPressCount : 0;
@@ -361,8 +389,8 @@ function attachModalListeners() {
   const modalId = modal.id;
 
   if (!modalStack.includes(modalId)) {
-   // Set increasing z-index for proper stacking
-   modal.style.zIndex = modalZIndexCounter++;
+   // Allocate the next free layer for this modal
+   my1SetModalLayer(modal);
    modalStack.push(modalId);
 
    // Push state to history when modal opens
@@ -372,6 +400,13 @@ function attachModalListeners() {
     modalStack: [...modalStack]
    }, '');
   }
+ });
+
+ // Bootstrap creates the backdrop after show; keep it one layer below its modal.
+ document.addEventListener('shown.bs.modal', function (event) {
+  var modal = event.target;
+  var z = parseInt(modal.style.zIndex, 10);
+  if (isFinite(z)) my1SetBackdropLayer(z - 1);
  });
 
  // Listen for Bootstrap modal hide events
@@ -2438,20 +2473,129 @@ var backButtonHandlerInitialized =
   ? backButtonHandlerInitialized
   : false;
 
+// ---- device-aware back button (WebView bridge) ----
+// Native calls window.my1Back(); JS reports whether it closed something.
+// Native owns the exit decision when nothing is left open.
+var my1BackEnvState = null;
+var my1LastBackAt = 0;
+
+function my1BackEnv() {
+ if (my1BackEnvState) return my1BackEnvState;
+ var ua = navigator.userAgent || '';
+ var androidBridge = !!(window.My1App && typeof window.My1App.requestExit === 'function');
+ var iosBridge = !!(window.webkit && window.webkit.messageHandlers &&
+  window.webkit.messageHandlers.my1ExitRequest &&
+  typeof window.webkit.messageHandlers.my1ExitRequest.postMessage === 'function');
+ var android = /Android/i.test(ua);
+ var ios = /iPad|iPhone|iPod/i.test(ua);
+ my1BackEnvState = {
+  android: android,
+  ios: ios,
+  webview: androidBridge || iosBridge || /; wv/i.test(ua) || (ios && !!navigator.standalone),
+  bridge: androidBridge || iosBridge,
+  androidBridge: androidBridge,
+  iosBridge: iosBridge
+ };
+ return my1BackEnvState;
+}
+
+function my1HideOverlay(el) {
+ if (!el) return false;
+ try {
+  if (el.classList) el.classList.remove('open');
+  if (el.style) el.style.display = 'none';
+  if (el.parentNode) el.parentNode.removeChild(el);
+ } catch (e) { }
+ return true;
+}
+
+function my1CloseTopBackLayer() {
+ try {
+  // Bootstrap modals first (same stack the core already manages).
+  var modal = document.querySelector('.modal.show');
+  if (modal && closeModalElement(modal)) return true;
+
+  // Admin confirmation/dialog overlays.
+  var dlg = document.querySelector('.adm-ovl');
+  if (dlg) {
+   var cancel = dlg.querySelector('[data-sure="cancel"]');
+   if (cancel) { cancel.click(); return true; }
+   return my1HideOverlay(dlg);
+  }
+
+  // Registration / unlock-info / welcome custom overlays.
+  var sel = ['.rg-overlay.open', '.lui-overlay.open', '.mr-wlcm-overlay'];
+  for (var i = 0; i < sel.length; i++) {
+   var ov = document.querySelector(sel[i]);
+   if (!ov || (ov.style && ov.style.display === 'none')) continue;
+   var closeBtn = ov.querySelector('[data-close], [data-mr-wlcm="x"], .lui-x, .rg-x');
+   if (closeBtn) { closeBtn.click(); return true; }
+   return my1HideOverlay(ov);
+  }
+
+  // Admin page.
+  var adm = document.getElementById('mrAdminPage');
+  if (adm && adm.style.display !== 'none') {
+   var admClose = adm.querySelector('[data-act="close"]');
+   if (admClose) { admClose.click(); return true; }
+   return my1HideOverlay(adm);
+  }
+
+  // Mobile drawer.
+  var drawer = document.getElementById('mobileDrawer');
+  if (drawer && drawer.style.display !== 'none' &&
+      (drawer.style.left === '0%' || drawer.style.right === '0%')) {
+   var drawerClose = drawer.querySelector('[data-close], .drawer-close');
+   if (drawerClose) { drawerClose.click(); return true; }
+   var bd = document.getElementById('drawerBackdrop');
+   if (bd) my1HideOverlay(bd);
+   return my1HideOverlay(drawer);
+  }
+ } catch (e) { }
+ return false;
+}
+
+function handleNativeBack() {
+ return my1CloseTopBackLayer() ? 'handled' : 'not-handled';
+}
+
+window.my1Back = function () {
+ var env = my1BackEnv();
+ var now = Date.now();
+ if (now - my1LastBackAt < 350) return 'handled'; // popstate + native double-fire guard
+ my1LastBackAt = now;
+ if (env.bridge) return handleNativeBack();
+ return handleUniversalBackButton() ? 'handled' : 'not-handled';
+};
+
+window.my1ExitRequest = function () {
+ var env = my1BackEnv();
+ try {
+  if (env.androidBridge) { window.My1App.requestExit(); return true; }
+  if (env.iosBridge) {
+   window.webkit.messageHandlers.my1ExitRequest.postMessage({ exit: true });
+   return true;
+  }
+ } catch (e) { }
+ return false;
+};
+
 function initializeUniversalBackButtonHandler() {
  if (backButtonHandlerInitialized) return;
 
 
- // Method 1: History API approach
- initializeHistoryState();
+ // Method 1: History API approach (browsers/PWA only; native drives WebView back)
+ if (!my1BackEnv().bridge) initializeHistoryState();
 
  // Method 2: Direct back button interception
  window.addEventListener('popstate', function (event) {
-  handleUniversalBackButton();
+  if (my1BackEnv().bridge) window.my1Back();
+  else handleUniversalBackButton();
  });
 
  // Method 3: Fallback for PWA direct launch
  window.addEventListener('pagehide', function (event) {
+  if (my1BackEnv().bridge) return;
   if (areAnyModalsOpen()) {
    event.preventDefault();
    handleUniversalBackButton();
@@ -2615,7 +2759,6 @@ function closeAllModalsUniversally() {
  // Force cleanup
  cleanupModalArtifacts();
  modalStack = [];
- modalZIndexCounter = 1050;
 
  return closedCount;
 }
@@ -2797,7 +2940,7 @@ function create_modal_dynamically(modalId = 'dynamicModal', opts = {}) {
  modal.setAttribute('aria-hidden', 'true');
 
  // âœ… FIX: Set z-index for proper stacking (Bootstrap backdrop is 1040-1050)
- modal.style.zIndex = modalZIndexCounter + 10; // Ensure modal is above backdrop
+ my1SetModalLayer(modal); // allocate above everything currently open
 
  const modalContentId = `${modalId}_modal_content`;
 
@@ -2857,7 +3000,7 @@ ${innerHtml}
   }
 
   // âœ… FIX: Ensure modal z-index is properly set when shown
-  modal.style.zIndex = modalZIndexCounter + 10;
+  // Layer is allocated at creation; do not reassign on show.
  });
 
  // Add event listener for when modal is hidden
@@ -2865,7 +3008,7 @@ ${innerHtml}
   removeModalFromStack(modalId);
   // âœ… FIX: Reset z-index counter if this was the topmost modal
   if (modalStack.length === 0) {
-   modalZIndexCounter = 1050;
+   // Layer floor is monotonic; no reset on close.
   }
   cleanupOrphanModalBackdrops();
  });
