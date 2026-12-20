@@ -17,9 +17,16 @@ When working on any such project, also use the `my1in` reference to inspect the 
 
 - All app JavaScript and CSS lives under `local-cdn\<app>\`; do not put JS in the app folder.
 - **Common/shared modules always live in `local-cdn\cmn\`.** Never keep a copy of a `cmn` file in an app folder. Before editing a shared module (`my1img.js`, `my1xi.js`, `ei.js`, `conta.js`, `prvc.js`, `trms.js`, `my1ap.js`, ...), confirm the path the loader uses — core `csh` item 11 loads `/local-cdn/cmn/my1img.js`. A duplicate in `mr/` once caused edits to be invisible because the app loaded the `cmn` copy. Deleted stale duplicates: `mr/my1img.js`, `mr/conta.js`, `mr/prvc.js`, `mr/trms.js`.
+- **Never use inline CSS**: no `style="..."` strings, no `style.cssText`, no color/font literals in JS. Dynamic values may be passed only as CSS custom properties (`element.style.setProperty('--x', ...)`) read by app CSS.
+- Every new modal / window / page must be reusable in different apps. Each app owns its CSS (`local-cdn\<app>\...css`) and the owner may customize it. After customization the component must follow the change: declare defaults in JS (`MR_STYLE_DEFAULTS` in `mr.js`), allow extensions in `app.da` (`mr.da`), and let `0.da` curb/override them. Precedence: defaults → app.da → 0.da.
 - UTF-8 **without BOM** for every edited file. Never introduce mojibake such as `ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¹`, `Ã—`, `Â·`.
 - Prefer small targeted edits over rewrites. Verify with `node --check` (JS) and `php -l` (PHP).
 - Keep each PHP fragment's own `switch`; shared functions live in `2\0f.php`, loaded in library mode via `$MR_PROFILE_FN_LIB_ONLY = 1`.
+
+## Git discipline (ALWAYS)
+
+- **Never run `git commit` or `git push` unless the user explicitly instructs it** (e.g. "commit and deploy mr"). Do not include commit/push steps in a plan or execute them as part of an implementation unless the user asked for deployment in that same request.
+- Editing/creating files and verifying syntax (`node --check`, `php -l`) is always fine; committing and pushing is not.
 
 ## CDN / deploy
 
@@ -33,16 +40,16 @@ When working on any such project, also use the `my1in` reference to inspect the 
 
 ## Image handling (all projects, specs are per-project)
 
-- Config-driven `imgObjDimensRqd` in the app `.da`. Height `0` = keep source aspect ratio.
-- Never upscale auto-height derivatives; cap width at the source width.
-- Skip a derivative when the source width is <= the next smaller configured width; leave a note in that preview card.
-- Warn via core `showelsemodal` when the source is below a required size, but still generate allowed derivatives.
-- Crop/zoom editor only for fixed-size specs (height > 0); auto-height specs skip it.
-- Full-screen viewers keep `contain` and show the whole image; fixed frames use `cover` with top alignment so the excess bottom is hidden.
-- Original preview card starts collapsed to its title and expands on click.
-- Card headers show icon + short label only; dimension/size info appears once in the card info line.
-- Lazy card images show a spinner, never a broken-image icon; unavailable images fall back to the app Logo.
-- Mobile portrait default ratio is **19.5:9** (e.g. 1080x2340 / 400x867) unless a project config says otherwise (20:9 is the alternative).
+- Config-driven `imgObjDimensRqd` in the app `.da`. Each spec `WxH` is the **exact output frame**: source fitted with contain, never upscaled. `~1` = width-driven (height follows when `0`), `~2` = height-driven, no `~` = both exact. `-Nkb` is the output size cap.
+- No skip rule. If over the `-Nkb` cap, reduce quality first, then shrink in **1% steps**; warn if still over.
+- Fullscreen editor shows a **centered fixed constraint box** derived from the selected spec's `WxH` (no 6th param), outside dimmed only **30%**, pointer-events none. Drag/zoom/rotate the image underneath; Apply samples the box into the exact `WxH` output.
+- Show preview cards **two per row**, each consecutive card smaller (step from 15% down so the last card is never below 50%). Card headers show icon + short label only; dimension/size info appears once in the info line.
+- Cards have no inline drag/click-to-zoom. Clicking a card opens a **fullscreen** editor showing the whole image fitted to the viewport, with drag, wheel/pinch zoom and shrink, and corner-drag rotation. Apply writes that card and its hidden `G<n>` value.
+- **No host-ratio 6th argument** — no host class/window; the constraint box comes from the selected spec's `WxH`. Whenever `my1img` is used, ask which dimensions apply.
+- Add-image modal footer uses a **Preview** button (not "Use This Image"). It opens a separate small modal showing the final constrained image(s) with **Use This Image** inside; the fullscreen editor only has Apply/Cancel.
+- Fill white only for **JPEG** output; **PNG and WebP keep transparency**.
+- Keep PNG/WebP alpha; full-size viewers use `contain`; lazy images show a spinner and fall back to the app Logo.
+- Mobile portrait default ratio is **19.5:9** (e.g. 1080x2340 / 400x867) unless the project config says otherwise.
 - Apply server responses from image/update calls, reload from DB, then re-render.
 
 ## Admin profile / quota (mr, and same pattern elsewhere)
@@ -57,6 +64,13 @@ When working on any such project, also use the `my1in` reference to inspect the 
   `select * from <tn>mr order by a asc limit <alodCnt>;` and return via `re(..., "l")` so clients read `response.mr.l`.
   Other tables keep their incremental `b > la` filter.
 - `2\0v.php` case 130 = advocate change; case 131 = admin create.
+
+## Configuration ownership
+
+- `0.da` is **ours** (super-admin controlled; no one else should edit it). `mr.da` is **owner-editable**.
+- Filter fields are declared in `fltr.js` defaults (`FLTR_DEFAULT_FIELDS`, including x2/x3); `colsToShowOnFilter` stays in `0.da`. `filterFields` merge order: fltr.js defaults → `mr.da` → `0.da`. Owner-facing descriptions (e.g. Hindi text for x2/x3) belong in `mr.da`.
+- Allowed option values: defaults live in `MR_TONE_CONFIG.fields[field].vals` in `mr.js`; `<field>_alod_vals` in `mr.da` then `0.da` narrow them (0.da wins). Only allowed values render in pickers, filters and profile detail; a stored disallowed value in profile detail shows as plain text without tone color.
+- `fieldNameMap` defaults live in `mr.js` (`MR_DEFAULT_FIELD_NAMES`). `mr.da` holds only overrides/extensions; a value starting with `+` appends that text to the default label (e.g. `x2: "+ / अंतर-जाति स्वीकार्य"`). `mr.js` merges them into `cfg.fieldNameMap` after config load so all consumers see the result.
 
 ## fnj4 permission gate
 

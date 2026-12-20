@@ -333,6 +333,13 @@ function my1SetModalLayer(modal, syncBackdrop) {
 window.my1NextLayer = my1NextLayer;
 window.my1SetModalLayer = my1SetModalLayer;
 
+// Live image preview: mark any <img data-my1img-preview> to follow my1img edits.
+document.addEventListener('my1img-preview', function (e) {
+ var u = e && e.detail && e.detail.dataUrl;
+ if (!u) return;
+ document.querySelectorAll('[data-my1img-preview]').forEach(function (im) { im.src = u; });
+});
+
 var wakeLock = (typeof wakeLock !== 'undefined') ? wakeLock : null;
 var isWakeLockSupported = (typeof isWakeLockSupported !== 'undefined') ? isWakeLockSupported : ('wakeLock' in navigator);
 var backButtonPressCount = (typeof backButtonPressCount !== 'undefined' && backButtonPressCount !== null) ? backButtonPressCount : 0;
@@ -1412,7 +1419,10 @@ function my1ShowUsageExpiredModal(fn) {
    '<input class="form-check-input" type="checkbox" id="' + cbId + '">' +
    '<label class="form-check-label" for="' + cbId + '">we got the permision extended.</label>' +
    '</div>' +
+   '<div class="d-flex justify-content-end gap-2">' +
+   '<button type="button" class="btn btn-secondary" data-my1-expired-ok>OK</button>' +
    '<button type="button" class="btn btn-primary d-none" id="' + btnId + '">re-check</button>' +
+   '</div>' +
    '</div>';
   var m = (typeof create_modal_dynamically === 'function')
    ? create_modal_dynamically(modalId, { bodyHtml: body })
@@ -1420,14 +1430,15 @@ function my1ShowUsageExpiredModal(fn) {
   if (!m || !m.modalInstance) { resolve(false); return; }
   var cb = m.contentElement.querySelector('#' + cbId);
   var btn = m.contentElement.querySelector('#' + btnId);
+  var okBtn = m.contentElement.querySelector('[data-my1-expired-ok]');
   var done = false;
+  if (okBtn) okBtn.addEventListener('click', function () { m.modalInstance.hide(); });
   if (cb && btn) {
    cb.addEventListener('change', function () { btn.classList.toggle('d-none', !cb.checked); });
-   btn.addEventListener('click', async function () {
-    btn.disabled = true;
-    var expired = await my1FnExpired(fn);
-    btn.disabled = false;
-    if (!expired) { done = true; m.modalInstance.hide(); resolve(true); }
+   btn.addEventListener('click', function () {
+    done = true;
+    m.modalInstance.hide();
+    resolve(true);
    });
   }
   m.modalElement.addEventListener('hidden.bs.modal', function () {

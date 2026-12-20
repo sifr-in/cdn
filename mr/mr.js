@@ -1,3 +1,133 @@
+const MR_DEFAULT_FIELD_NAMES = {
+  "a": "Id",
+  "w": "unique ID",
+  "e": "Mobile of registering customer",
+  "g": "Birth date",
+  "h": "Height",
+  "i": "Package Lk",
+  "j": "Marital status",
+  "k": "Religious",
+  "k1": "caste;",
+  "k2": "sub caste / type;",
+  "l": "Contact no. to display",
+  "a7": "Diplay contact no. is of:",
+  "m": "First name",
+  "n": "Surname;",
+  "o": "Father's first name;",
+  "p": "Mother's frist name;",
+  "q": "Job type",
+  "qa": "Position",
+  "qb": "Business",
+  "qc": "Business type",
+  "r": "Education",
+  "rd": "registered date & time",
+  "s": "Degrees",
+  "t": "Qualifications e.g. Sci, Com, Be, M.tech, ...",
+  "u": "DP Display Picture;",
+  "ut": "Thumbnail;",
+  "va": "Relative surnames (comma separated);",
+  "x": "Siblings;",
+  "z": "Blood group",
+  "a1": "Weight (kg);",
+  "a2": "City currently working in सिटी - अभी जहां जॉब कर रहे हो",
+  "a3": "Working state",
+  "a4": "Working district",
+  "a5": "Working taluka",
+  "a6": "Working city",
+  "c8": "Gender",
+  "a8": "No. of own Home / shop",
+  "b1": "No. of own Vehicle",
+  "a9": "Languages known",
+  "b2": "Native city मूल शहर",
+  "b3": "Native state",
+  "b4": "Native district",
+  "b5": "Native taluka",
+  "b6": "Native city (id)",
+  "u1": "Image Gallery",
+  "b9": "Drinking habit",
+  "c2": "Disability (if any)",
+  "d5": "lives with family 1=yes, 2=no;",
+  "c3": "Currently living in City सिटी - अभी जहां रह रहे हो",
+  "c4": "Living state",
+  "c5": "Living district",
+  "c6": "Living taluka",
+  "c7": "Living city (id)",
+  "d2": "Free profile count;",
+  "c9": "Living Address In Details वर्तमान निवास का पता",
+  "d1": "Paid profile count",
+  "h1": "Manglik status: 1=manglik, 2=non-manglik, 3=angshik (partial manglik)",
+  "h2": "horoscope available 1=yes, 2=no;",
+  "i1": "islamic sect 1=sunni,2=shia,127=other;",
+  "i2": "islamic mazhab, school of thought 1=Hanafi,2=Shafi,3=Maliki,4=Hanbali,127=other;",
+  "i3": "namaz practice 1,2,3,4,5,-1=occasional, -2=rarely;",
+  "i4": "quran learning 1=basic,2=intermediate,3=hafiz,4=alim,",
+  "i5": "quraan reciting: 1=daily, 2=occasionally, 3=rarely;",
+  "i6": "burkha 1=yes, 2=no",
+  "i7": "beard 1=yes, 2=no",
+  "i8": "believe in dargah 1=yes, 2=no, 3=strictly yes, 4=strictly no",
+  "x1": "expectations eng+lolg e.g. 'Well Educated and Well Settled. Cool and calm in nature. No bad habits. Should have good family background.'",
+  "x2": "Inter-Caste",
+  "x3": "Inter-Religion",
+  "v": "relative surnames (comma separated) eng;",
+  "f": "Constraint no.;",
+  "b": "Recorded",
+  "c": "fn no",
+  "d": "Status;"
+};
+
+// Shared tone configuration for signed scale arrays (inter-caste / inter-religion).
+// Renderers only decide whether to apply the tone; colours live in mr.css keyed by data-ad-tone.
+window.MR_TONE_CONFIG = {
+  arrays: ['var_inter_caste', 'var_inter_religion'],
+  fields: {
+    x2: { arr: 'var_inter_caste', vals: [-9,-8,-7,-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6,7,8,9] },
+    x3: { arr: 'var_inter_religion', vals: [-9,-8,-7,-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6,7,8,9] }
+  },
+  min: -9,
+  max: 9,
+  circle: true,
+  twoColumns: true
+};
+window.mrAllowedVals = function (field) {
+  var f = (window.MR_TONE_CONFIG.fields || {})[field];
+  var vals = (f && Array.isArray(f.vals)) ? f.vals.slice() : [];
+  var pg = (window.my1uzr && window.my1uzr.worknOnPg) ? window[window.my1uzr.worknOnPg] : {};
+  var app = window.da_mr || (pg && pg.clientConfig) || {};
+  var adm = (pg && pg.clientConfigByAdm) || {};
+  if (Array.isArray(app[field + '_alod_vals'])) vals = app[field + '_alod_vals'].slice();
+  if (Array.isArray(adm[field + '_alod_vals'])) vals = adm[field + '_alod_vals'].slice();
+  return vals;
+};
+window.mrToneFieldForArray = function (name) {
+  var f = window.MR_TONE_CONFIG.fields || {};
+  for (var k in f) { if (f[k] && f[k].arr === name) return k; }
+  return null;
+};
+
+// Style defaults for reusable components. Owners may extend in app.da (mr.da);
+// 0.da declarations curb/override. Precedence: defaults -> app.da -> 0.da.
+window.MR_STYLE_DEFAULTS = {
+  filterDialogMaxHeight: '80vh',
+  filterDialogMargin: '10vh auto',
+  filterBodyHeight: 'calc(80vh - 130px)',
+  previewCardStep: 15,
+  previewCardMin: 50,
+  fullBoxMaxW: 0.85,
+  fullBoxMaxH: 0.85,
+  fullOverlayBg: 'rgba(0,0,0,.9)',
+  fullViewMaxW: '94vw',
+  fullViewMaxH: '84vh'
+};
+window.mrStyleValue = function (key) {
+  var val = window.MR_STYLE_DEFAULTS[key];
+  var pg = (window.my1uzr && window.my1uzr.worknOnPg) ? window[window.my1uzr.worknOnPg] : {};
+  var appCfg = window.da_mr || (pg && pg.clientConfig) || {};
+  if (appCfg.styleOverrides && key in appCfg.styleOverrides) val = appCfg.styleOverrides[key];
+  var admCfg = (pg && pg.clientConfigByAdm) || {};
+  if (admCfg.styleOverrides && key in admCfg.styleOverrides) val = admCfg.styleOverrides[key];
+  return val;
+};
+
 (function () {
  function u() {
   try {
@@ -179,6 +309,22 @@ window.__mrInitPromise = (async function initMr() {
 
   var cfg = __cfgPromise ? await __cfgPromise : null;
   if (!cfg || typeof cfg !== "object") throw new Error("bad config");
+
+  // fieldNameMap defaults live in this file; mr.da holds only overrides.
+  // A leading '+' means append the text to the existing label.
+  try {
+   var merged = {};
+   Object.keys(MR_DEFAULT_FIELD_NAMES).forEach(function (k) { merged[k] = MR_DEFAULT_FIELD_NAMES[k]; });
+   var ext = cfg.fieldNameMap;
+   if (ext && typeof ext === 'object') {
+    Object.keys(ext).forEach(function (k) {
+     var v = ext[k];
+     if (typeof v === 'string' && v.charAt(0) === '+') merged[k] = (merged[k] || '') + v.slice(1);
+     else merged[k] = v;
+    });
+   }
+   cfg.fieldNameMap = merged;
+  } catch (e) { }
 
   try { window.da_mr = cfg; } catch (e) { }
   try { if (!window[my1uzr.worknOnPg]) window[my1uzr.worknOnPg] = {}; window[my1uzr.worknOnPg].clientConfig = cfg; } catch (e) { }
@@ -1734,6 +1880,7 @@ function createProfileCard(profile) {
                 <img data-lazy="${__mrEscHtml(profile.thumbnail || '')}"
                      alt="${__mrEscHtml(firstName)}"
                      class="profile-thumbnail"
+                     data-my1img-preview
                      decoding="async">
                 <div class="profile-overlay"></div>
                 ${isPremium ? '<span class="app-card__premium"><i class="fas fa-crown"></i>Premium</span>' : ''}

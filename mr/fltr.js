@@ -32,7 +32,15 @@ async function showFilterBox() {
  if (typeof window.__mrSyncModalBackdrops === 'function') { try { window.__mrSyncModalBackdrops(); } catch (e) { } }
  // Create modal dynamically
  const modal = create_modal_dynamically('filterModal');
+ const filterDialog = modal.modalElement.querySelector('.modal-dialog');
+ if (filterDialog) {
+  filterDialog.style.setProperty('--ad-filter-max-h', window.mrStyleValue('filterDialogMaxHeight'));
+  filterDialog.style.setProperty('--ad-filter-margin', window.mrStyleValue('filterDialogMargin'));
+  filterDialog.classList.add('ad-filter-dialog');
+ }
  const modalContent = modal.contentElement; // .modal-body
+ modalContent.style.setProperty('--ad-filter-body-h', window.mrStyleValue('filterBodyHeight'));
+ modalContent.classList.add('ad-filter-body');
  const modalContentEl = modal.modalElement.querySelector('.modal-content'); // flex column container
  const modalInstance = modal.modalInstance;
 
@@ -115,116 +123,115 @@ maritalStatusOptions.forEach(status => {
     `;
 });
 
-// Set modal content with dynamic HTML
-modalContent.innerHTML = `
-<div class="container-fluid p-2">
-<form id="filterForm" novalidate onsubmit="event.preventDefault();">
-<!-- Basic Filters Section -->
-<div class="filter-section mb-1">
-  <div class="dropdown mb-2">
-    <button class="btn btn-outline-primary w-100 text-start dropdown-toggle d-flex justify-content-between align-items-center filter-dropdown marital-dropdown" 
-      type="button" 
-      id="maritalStatusDropdown" 
-      data-bs-toggle="dropdown" 
-      data-bs-auto-close="outside"
-      aria-expanded="false">
-      <span id="maritalStatusText"><i class="fas fa-ring me-2" style="color: var(--primary-color);"></i>Marital Status</span>
-      <i class="fas fa-chevron-down ms-auto text-muted"></i>
-    </button>
-    <ul class="dropdown-menu w-100 p-2 filter-dropdown-menu" aria-labelledby="maritalStatusDropdown">
-      ${maritalStatusHtmlWithSaved}
-    </ul>
-  </div>
+// ---- config-driven filter fields ----
+// Defaults live here (ours). 0.da (super-admin config) may extend/override.
+const FLTR_DEFAULT_COLS = 'j,s,b2,c3,a2,age,h,i,a';
+const FLTR_DEFAULT_FIELDS = {
+ j: { label:'Marital Status', icon:'fas fa-ring', type:'multi', arr:'marital_status', param:'marital_status', column:'j', op:'in', dropdownId:'maritalStatusDropdown', textId:'maritalStatusText' },
+ s: { label:'Education', icon:'fas fa-graduation-cap', type:'multi', arr:'var_degres', param:'degree', column:'s', op:'like', search:1, dropdownId:'degreeDropdown', textId:'degreeText', hiddenId:'selectedDegrees', listId:'degreeList', searchId:'degreeSearch' },
+ b2: { label:'Native place', icon:'fas fa-map-marker-alt', type:'place', param:'native_city', countryCfg:'fltrNativeCntry' },
+ c3: { label:'Living place', icon:'fas fa-map-pin', type:'place', param:'living_city', countryCfg:'fltrLivingCntry' },
+ a2: { label:'Working place', icon:'fas fa-briefcase', type:'place', param:'working_city', countryCfg:'fltrWorkingCntry' },
+ age: { label:'Age (years)', icon:'fas fa-birthday-cake', type:'agerange', paramMin:'min_age', paramMax:'max_age', min:18, max:99 },
+ h: { label:'Height (ft.in)', icon:'fas fa-ruler-vertical', type:'range', paramMin:'min_height', paramMax:'max_height', column:'h', min:4.9, max:7.11, phMin:'5.10', phMax:'6.00' },
+ i: { label:'Yearly Income (Lakhs)', icon:'fas fa-rupee-sign', type:'range', paramMin:'min_income', paramMax:'max_income', column:'i', phMin:'Min e.g. 2.4', phMax:'Max e.g. 6' },
+ a: { label:'Specific Profile ID', icon:'fas fa-id-card', type:'text', param:'specific_profile_id', column:'w', pattern:'^[0-9a-z]{6,8}$', maxlength:8 },
+ x2: { label:'Inter-caste', icon:'fas fa-users', type:'multi', arr:'var_inter_caste', param:'inter_caste', column:'x2', op:'in' },
+ x3: { label:'Inter-religion', icon:'fas fa-dharmachakra', type:'multi', arr:'var_inter_religion', param:'inter_religion', column:'x3', op:'in' }
+};
+function fltrDefs() {
+ var pg = (window.my1uzr && window.my1uzr.worknOnPg) ? window[window.my1uzr.worknOnPg] : {};
+ var adm = pg.clientConfigByAdm || {};
+ var cols = (FLTR_DEFAULT_COLS + ',' + (adm.colsToShowOnFilter || '')).split(',')
+  .map(function (x) { return String(x).trim(); })
+  .filter(function (x, i, a) { return !!x && a.indexOf(x) === i; });
+ var fields = {};
+ Object.keys(FLTR_DEFAULT_FIELDS).forEach(function (k) { fields[k] = FLTR_DEFAULT_FIELDS[k]; });
+ var app = window.da_mr || (pg && pg.clientConfig) || {};
+ if (app.filterFields && typeof app.filterFields === 'object') {
+  Object.keys(app.filterFields).forEach(function (k) { fields[k] = app.filterFields[k]; });
+ }
+ if (adm.filterFields && typeof adm.filterFields === 'object') {
+  Object.keys(adm.filterFields).forEach(function (k) { fields[k] = adm.filterFields[k]; });
+ }
+ return { cols: cols, fields: fields };
+}
+function fltrHiddenVal(id) { var el = document.getElementById(id); return el ? el.value : ''; }
+function fltrSaved(name) { return (savedFilters && savedFilters[name] != null) ? savedFilters[name] : ''; }
+function fltrChecked(name, v) {
+ var s = fltrSaved(name);
+ return Array.isArray(s) && s.map(String).indexOf(String(v)) >= 0 ? 'checked' : '';
+}
+function fltrToneCfg() { return window.MR_TONE_CONFIG || null; }
+function fltrToneOn(arr) { var c = fltrToneCfg(); return !!(c && Array.isArray(c.arrays) && c.arrays.indexOf(arr) >= 0); }
+function fltrToneLabel(v) { var n = Number(v) || 0; return (n > 0 ? '+' : '') + n; }
+function fltrToneItem(o, f) {
+ var ck = fltrChecked(f.param, o.a);
+ return '<li class="dropdown-item p-0 filter-item ad-tone-item" data-ad-tone="' + o.a + '">' +
+  '<div class="form-check m-0"><input class="form-check-input" type="checkbox" value="' + o.a + '" ' + ck + '>' +
+  '<label class="form-check-label w-100 d-flex align-items-center"><span class="ad-tone-num">' + fltrToneLabel(o.a) + '</span>' + o.e + '</label></div></li>';
+}
+function fltrToneGrid(list, f, fieldKey) {
+ var out = '<div class="ad-tone-grid">';
+ var max = ((fltrToneCfg() || {}).max || 9);
+ var allowed = (typeof window.mrAllowedVals === 'function' && fieldKey) ? window.mrAllowedVals(fieldKey) : null;
+ if (allowed && allowed.length) list = list.filter(function (x) { return allowed.map(String).indexOf(String(x.a)) >= 0; });
+ for (var n = max; n >= 1; n--) {
+  var pos = list.find(function (x) { return Number(x.a) === n; });
+  var neg = list.find(function (x) { return Number(x.a) === -n; });
+  out += '<div class="ad-tone-row">' + (pos ? fltrToneItem(pos, f) : '<div></div>') + (neg ? fltrToneItem(neg, f) : '<div></div>') + '</div>';
+ }
+ return out + '</div>';
+}
 
-  <div class="filter-group mb-2" data-place="b2">
-    <input type="hidden" id="flt-b2" name="flt-b2" value="">
-    <div class="flt-place-box filter-input" id="fltbox-b2"></div>
-  </div>
-
-  <div class="filter-group mb-2" data-place="c3">
-    <input type="hidden" id="flt-c3" name="flt-c3" value="">
-    <div class="flt-place-box filter-input" id="fltbox-c3"></div>
-  </div>
-
-  <div class="filter-group mb-2" data-place="a2">
-    <input type="hidden" id="flt-a2" name="flt-a2" value="">
-    <div class="flt-place-box filter-input" id="fltbox-a2"></div>
-  </div>
-
-  <div class="dropdown mb-0">
-    <button class="btn btn-outline-primary w-100 text-start dropdown-toggle d-flex justify-content-between align-items-center filter-dropdown"
-      type="button"
-      id="degreeDropdown"
-      data-bs-toggle="dropdown"
-      data-bs-auto-close="outside"
-      aria-expanded="false">
-      <span id="degreeText"><i class="fas fa-graduation-cap me-2" style="color: var(--primary-color);"></i>Education</span>
-      <i class="fas fa-chevron-down ms-auto text-muted"></i>
-    </button>
-    <ul class="dropdown-menu w-100 p-2 filter-dropdown-menu" style="max-height: 220px; overflow-y: auto;" aria-labelledby="degreeDropdown">
-      <li class="dropdown-item p-1 filter-search-li"><input type="text" class="form-control form-control-sm" id="degreeSearch" placeholder="Search education..."></li>
-      <div id="degreeList"></div>
-      <input type="hidden" id="selectedDegrees" value="">
-    </ul>
-  </div>
-</div>
-
-<!-- Demographics Section -->
-<div class="filter-section mb-1">
-  <div class="row g-2">
-    <div class="col-6">
-      <div class="filter-group filter-range mb-0 flex-column align-items-start">
-        <label class="form-label filter-label w-100 mb-1">
-          <i class="fas fa-birthday-cake me-1"></i>Age (years)
-        </label>
-        <div class="d-flex w-100 gap-1">
-            <input type="number" class="form-control form-control-sm filter-input" name="min_age" placeholder="Min" min="18" max="99" inputmode="numeric" maxlength="2" value="${getSavedValue('min_age')}" aria-label="Min age" title="Age must be between 18 and 99" data-bs-toggle="tooltip" data-bs-placement="top" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,2);">
-          <span class="text-muted align-self-center">-</span>
-            <input type="number" class="form-control form-control-sm filter-input" name="max_age" placeholder="Max" min="18" max="99" inputmode="numeric" maxlength="2" value="${getSavedValue('max_age')}" aria-label="Max age" title="Age must be between 18 and 99" data-bs-toggle="tooltip" data-bs-placement="top" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,2);">
-        </div>
-      </div>
-    </div>
-    <div class="col-6">
-      <div class="filter-group filter-range mb-0 flex-column align-items-start">
-        <label class="form-label filter-label w-100 mb-1">
-          <i class="fas fa-ruler-vertical me-1"></i>Height (ft.in)
-        </label>
-        <div class="d-flex w-100 gap-1">
-            <input type="text" class="form-control form-control-sm filter-input" name="min_height" placeholder="5.10" pattern="^\\d(\\.\\d{1,2})?$" value="${getSavedValue('min_height')}" title="Height: 1 digit . up to 2 decimals (e.g. 5.10)" data-bs-toggle="tooltip" data-bs-placement="top" oninput="var v=this.value.replace(/[^0-9.]/g,'').replace(/(\\..*)\\./g,'$1'); var m=v.match(/^(\\d)(\\.\\d{0,2})?/); this.value=m?m[0]:v.slice(0,1);">
-          <span class="text-muted align-self-center">-</span>
-            <input type="text" class="form-control form-control-sm filter-input" name="max_height" placeholder="6.00" pattern="^\\d(\\.\\d{1,2})?$" value="${getSavedValue('max_height')}" title="Height: 1 digit . up to 2 decimals (e.g. 6.00)" data-bs-toggle="tooltip" data-bs-placement="top" oninput="var v=this.value.replace(/[^0-9.]/g,'').replace(/(\\..*)\\./g,'$1'); var m=v.match(/^(\\d)(\\.\\d{0,2})?/); this.value=m?m[0]:v.slice(0,1);">
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="filter-group filter-range mt-2 mb-0 flex-column align-items-start">
-    <label class="form-label filter-label w-100 mb-1">
-      <i class="fas fa-rupee-sign me-1"></i>Yearly Income (Lakhs)
-    </label>
-    <div class="d-flex w-100 gap-1">
-        <input type="text" class="form-control form-control-sm filter-input" name="min_income" placeholder="Min e.g. 2.4" pattern="^(\\d{1,4})(\\.\\d{1,2})?$" value="${getSavedValue('min_income')}" oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\\..*?)\\./g, '$1');">
-      <span class="text-muted align-self-center">-</span>
-        <input type="text" class="form-control form-control-sm filter-input" name="max_income" placeholder="Max e.g. 6" pattern="^(\\d{1,4})(\\.\\d{1,2})?$" value="${getSavedValue('max_income')}" oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\\..*?)\\./g, '$1');">
-    </div>
-  </div>
-</div>
-
-<!-- Specific Profile Section -->
-<div class="filter-section mb-0">
-  <div class="filter-group mb-0">
-    <label class="form-label filter-label" for="specific_profile_id">
-      <i class="fas fa-id-card me-1"></i>Specific Profile ID
-    </label>
-    <div class="filter-range-field">
-      <input type="text" class="form-control form-control-sm filter-input" id="specific_profile_id" name="specific_profile_id" placeholder="6-8 chars (a-z, 0-9)" pattern="^[0-9a-z]{6,8}$" maxlength="8" value="${getSavedValue('specific_profile_id')}" style="text-transform: lowercase;" oninput="this.value = this.value.replace(/[^0-9a-z]/g, '').toLowerCase();">
-      <div class="invalid-feedback small">Profile ID must be 6-8 characters (a-z, 0-9)</div>
-    </div>
-  </div>
-</div>
-</form>
-</div>
-`;
+function fltrFieldHtml(k, f) {
+ var icon = f.icon || 'fas fa-filter';
+ var label = f.label || k;
+ if (f.type === 'place') {
+  return '<div class="filter-group mb-2" data-place="' + k + '">' +
+   '<input type="hidden" id="flt-' + k + '" name="flt-' + k + '" value="' + fltrSaved(f.param) + '">' +
+   '<div class="flt-place-box filter-input" id="fltbox-' + k + '"></div></div>';
+ }
+ if (f.type === 'multi') {
+  var did = f.dropdownId || ('flt-drop-' + k);
+  var tid = f.textId || ('flt-text-' + k);
+  var hid = f.hiddenId || ('flt-sel-' + k);
+  var list = window[f.arr] || [];
+  var items = fltrToneOn(f.arr) ? fltrToneGrid(list, f, k) : list.map(function (o) {
+   if (f.skipZero && String(o.a) === '0') return '';
+   return '<li class="dropdown-item p-0 filter-item"><div class="form-check m-0">' +
+    '<input class="form-check-input" type="checkbox" value="' + o.a + '" ' + fltrChecked(f.param, o.a) + '>' +
+    '<label class="form-check-label w-100 d-flex align-items-center">' + o.e + '</label></div></li>';
+  }).join('');
+  var extra = f.search ? '<li class="dropdown-item p-1 filter-search-li"><input type="text" class="form-control form-control-sm" id="' + (f.searchId || 'degreeSearch') + '" placeholder="Search ' + label + '..."></li><div id="' + (f.listId || 'degreeList') + '"></div>' : '';
+  return '<div class="dropdown mb-2"><button class="btn btn-outline-primary w-100 text-start dropdown-toggle d-flex justify-content-between align-items-center filter-dropdown" type="button" id="' + did + '" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">' +
+   '<span id="' + tid + '"><i class="' + icon + ' me-2" style="color:var(--primary-color);"></i>' + label + '</span><i class="fas fa-chevron-down ms-auto text-muted"></i></button>' +
+   '<ul class="dropdown-menu w-100 p-2 filter-dropdown-menu"' + (f.search ? ' style="max-height:220px;overflow-y:auto;"' : '') + '>' + extra + items +
+   '<input type="hidden" id="' + hid + '" value="' + fltrSaved(f.param) + '"></ul></div>';
+ }
+ if (f.type === 'agerange' || f.type === 'range') {
+  var mn = fltrSaved(f.paramMin), mx = fltrSaved(f.paramMax);
+  var num = f.type === 'agerange';
+  return '<div class="filter-group filter-range mt-2 mb-0 flex-column align-items-start">' +
+   '<label class="form-label filter-label w-100 mb-1"><i class="' + icon + ' me-1"></i>' + label + '</label>' +
+   '<div class="d-flex w-100 gap-1">' +
+   '<input type="' + (num ? 'number' : 'text') + '" class="form-control form-control-sm filter-input" name="' + f.paramMin + '" placeholder="' + (f.phMin || 'Min') + '" value="' + mn + '">' +
+   '<span class="text-muted align-self-center">-</span>' +
+   '<input type="' + (num ? 'number' : 'text') + '" class="form-control form-control-sm filter-input" name="' + f.paramMax + '" placeholder="' + (f.phMax || 'Max') + '" value="' + mx + '">' +
+   '</div></div>';
+ }
+ return '<div class="filter-group mb-0"><label class="form-label filter-label" for="flt-' + k + '"><i class="' + icon + ' me-1"></i>' + label + '</label>' +
+  '<input type="text" class="form-control form-control-sm filter-input" id="flt-' + k + '" name="' + f.param + '" value="' + fltrSaved(f.param) + '"' +
+  (f.pattern ? ' pattern="' + f.pattern + '"' : '') + (f.maxlength ? ' maxlength="' + f.maxlength + '"' : '') + '></div>';
+}
+function fltrFieldsHtml(defs) {
+ var out = defs.cols.map(function (k) {
+  var f = defs.fields[k];
+  return f ? '<div class="filter-section mb-1">' + fltrFieldHtml(k, f) + '</div>' : '';
+ }).join('');
+ return '<div class="container-fluid p-2"><form id="filterForm" novalidate onsubmit="event.preventDefault();">' + out + '</form></div>';
+}
+modalContent.innerHTML = fltrFieldsHtml(fltrDefs());
 
 // Append footer as a direct sibling of .modal-body (inside .modal-content)
 modalContentEl.insertAdjacentHTML('beforeend', `
@@ -402,7 +409,24 @@ async function applyFilters() {
  }
  
  // Original filter logic for non-specific ID searches
- const filters = {marital_status: getSelectedValuesFromDropdown('maritalStatusDropdown'),min_age: getInputValue('min_age'),max_age: getInputValue('max_age'),native_city: getInputValue('flt-b2'),living_city: getInputValue('flt-c3'),working_city: getInputValue('flt-a2'),min_height: getInputValue('min_height'),max_height: getInputValue('max_height'),min_income: getInputValue('min_income'),max_income: getInputValue('max_income'),degree: getDegreeValues(),occupation: getOccupationValues()};
+ const defs = fltrDefs();
+ const filters = {};
+ defs.cols.forEach(function (k) {
+  var f = defs.fields[k];
+  if (!f) return;
+  if (f.type === 'multi') {
+   var hid = f.hiddenId || ('flt-sel-' + k);
+   var v = fltrHiddenVal(hid);
+   filters[f.param] = v ? v.split(',').filter(Boolean) : getSelectedValuesFromDropdown(f.dropdownId || ('flt-drop-' + k));
+  } else if (f.type === 'place') {
+   filters[f.param] = getInputValue('flt-' + k);
+  } else if (f.type === 'agerange' || f.type === 'range') {
+   filters[f.paramMin] = getInputValue(f.paramMin);
+   filters[f.paramMax] = getInputValue(f.paramMax);
+  } else if (f.type === 'text') {
+   filters[f.param] = getInputValue(f.param);
+  }
+ });
  
  if (filters.min_age && filters.max_age) { const minAge = parseInt(filters.min_age);const maxAge = parseInt(filters.max_age);if (minAge > maxAge) { showToast('Minimum age cannot be greater than maximum age', { type: 'error' });return; } }
  if (filters.min_height && filters.max_height) { const minHeight = parseFloat(filters.min_height);const maxHeight = parseFloat(filters.max_height);if (minHeight > maxHeight) { showToast('Minimum height cannot be greater than maximum height', { type: 'error' });return; } }
@@ -969,6 +993,7 @@ function validateHeight() {
 function resetFilters() {
  document.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = false; });
  document.querySelectorAll('input[type="text"], input[type="number"]').forEach(input => { input.value = ''; });
+ document.querySelectorAll('input[type="hidden"][id^="flt-sel-"], input[type="hidden"][id="selectedDegrees"]').forEach(input => { input.value = ''; });
 
  const degreeText = document.getElementById('degreeText');
  const hiddenDegree = document.getElementById('selectedDegrees');
@@ -1147,15 +1172,32 @@ async function fetchFilteredRecords(filters) {
   }
   
   if (!filters.specific_profile_id) {
-   if (filters.marital_status && filters.marital_status.length > 0) { whereConditions.push(`j IN (${filters.marital_status.join(',')})`); }
-   if (filters.min_age || filters.max_age) { const currentDate = new Date(); if (filters.min_age) { const minDate = new Date(); minDate.setFullYear(currentDate.getFullYear() - parseInt(filters.min_age)); whereConditions.push(`g <= '${convertDateFormatToComputer(minDate)}'`); } if (filters.max_age) { const maxDate = new Date(); maxDate.setFullYear(currentDate.getFullYear() - parseInt(filters.max_age)); whereConditions.push(`g >= '${convertDateFormatToComputer(maxDate)}'`); } }
-   if (filters.native_city) { const cN = placeSqlCondition('b2', filters.native_city); if (cN) whereConditions.push(cN); }
-   if (filters.living_city) { const cL = placeSqlCondition('c3', filters.living_city); if (cL) whereConditions.push(cL); }
-   if (filters.working_city) { const cW = placeSqlCondition('a2', filters.working_city); if (cW) whereConditions.push(cW); }
-   if (filters.min_height || filters.max_height) { const minHeight = parseFloat(filters.min_height) || 4.9; const maxHeight = parseFloat(filters.max_height) || 7.11; whereConditions.push(`h BETWEEN ${minHeight} AND ${maxHeight}`); }
-   if (filters.min_income || filters.max_income) { if (filters.min_income && filters.max_income) { whereConditions.push(`i BETWEEN ${parseFloat(filters.min_income)} AND ${parseFloat(filters.max_income)}`); } else if (filters.min_income) { whereConditions.push(`i >= ${parseFloat(filters.min_income)}`); } else if (filters.max_income) { whereConditions.push(`i <= ${parseFloat(filters.max_income)}`); } }
-   if (filters.degree && filters.degree.length > 0) { const degreeConditions = filters.degree.map(deg => `s LIKE '%${deg}%'`); whereConditions.push(`(${degreeConditions.join(' OR ')})`); }
-   if (filters.occupation && filters.occupation.length > 0) { const occConditions = filters.occupation.map(occ => `qa LIKE '%${occ}%'`); whereConditions.push(`(${occConditions.join(' OR ')})`); }
+   var d2 = fltrDefs();
+   d2.cols.forEach(function (k) {
+    var f = d2.fields[k];
+    if (!f) return;
+    if (f.type === 'multi') {
+     var vals = filters[f.param] || [];
+     if (vals.length) {
+      if (f.op === 'like') whereConditions.push('(' + vals.map(function (v) { return f.column + " LIKE '%" + v + "%'"; }).join(' OR ') + ')');
+      else whereConditions.push(f.column + ' IN (' + vals.join(',') + ')');
+     }
+    } else if (f.type === 'place') {
+     var pc = placeSqlCondition(k, filters[f.param]);
+     if (pc) whereConditions.push(pc);
+    } else if (f.type === 'agerange') {
+     var cd = new Date();
+     if (filters[f.paramMin]) { var dMin = new Date(); dMin.setFullYear(cd.getFullYear() - parseInt(filters[f.paramMin])); whereConditions.push("g <= '" + convertDateFormatToComputer(dMin) + "'"); }
+     if (filters[f.paramMax]) { var dMax = new Date(); dMax.setFullYear(cd.getFullYear() - parseInt(filters[f.paramMax])); whereConditions.push("g >= '" + convertDateFormatToComputer(dMax) + "'"); }
+    } else if (f.type === 'range') {
+     var lo = filters[f.paramMin], hi = filters[f.paramMax], col = f.column;
+     if (lo && hi) whereConditions.push(col + ' BETWEEN ' + parseFloat(lo) + ' AND ' + parseFloat(hi));
+     else if (lo) whereConditions.push(col + ' >= ' + parseFloat(lo));
+     else if (hi) whereConditions.push(col + ' <= ' + parseFloat(hi));
+    } else if (f.type === 'text') {
+     if (filters[f.param]) whereConditions.push(f.column + " = '" + filters[f.param] + "'");
+    }
+   });
   }
   
   const whereClause = whereConditions.length > 0 ? whereConditions.join(' AND ') : '';

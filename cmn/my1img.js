@@ -291,7 +291,16 @@
  }
  function adToDataUrl(canvas, quality) {
   const t = adOutputType();
-  return t === 'image/png' ? canvas.toDataURL('image/png') : canvas.toDataURL(t, quality);
+  if (t === 'image/png') return canvas.toDataURL('image/png');
+  if (t === 'image/webp') return canvas.toDataURL('image/webp', quality);
+  const tmp = document.createElement('canvas');
+  tmp.width = canvas.width;
+  tmp.height = canvas.height;
+  const c = tmp.getContext('2d');
+  c.fillStyle = '#ffffff';
+  c.fillRect(0, 0, tmp.width, tmp.height);
+  c.drawImage(canvas, 0, 0);
+  return tmp.toDataURL('image/jpeg', quality);
  }
  function adEncodeFitted(canvas, maxSizeKB, quality, redraw) {
   let q = quality;
@@ -304,8 +313,8 @@
   }
   if (maxSizeKB > 0) {
    while (data.length > maxSizeKB * 1024 && canvas.width > 100) {
-    const w = Math.max(100, Math.round(canvas.width * 0.9));
-    const h = Math.max(1, Math.round(canvas.height * 0.9));
+    const w = Math.max(100, Math.round(canvas.width * 0.99));
+    const h = Math.max(1, Math.round(canvas.height * 0.99));
     if (typeof redraw === 'function') redraw(w, h);
     else { canvas.width = w; canvas.height = h; }
     data = adToDataUrl(canvas, q);
@@ -353,57 +362,51 @@
  }
 
  // Convert image into an exact WxH frame (cover crop), optionally honoring an interactive crop state {z, cx, cy}
+ // Convert image into the exact spec WxH canvas. The whole source is fitted
+ // (contain) so the user can drag/zoom inside the frame in fullscreen.
+ // Convert image into a canvas no larger than spec WxH, keeping source aspect.
+ // Convert image into the exact spec WxH frame, fitting the source with contain.
  function convertToSpec(dataUrl, spec, maxSizeKB, crop) {
   return new Promise((resolve, reject) => {
    const img = new Image();
    img.onload = function () {
     const iw = img.width, ih = img.height;
     let cw = spec.w, ch = spec.h;
-    if (!ch) {
-     // auto height: keep the source aspect ratio, never upscale
-     cw = Math.min(cw, iw);
-     ch = Math.max(1, Math.round(cw * ih / iw));
-    } else {
-     const scale = Math.min(1, cw / iw, ch / ih);
-     cw = Math.max(1, Math.round(cw * scale));
-     ch = Math.max(1, Math.round(ch * scale));
-    }
+    if (!cw && spec.side === 2) cw = Math.max(1, Math.round(ch * iw / ih));
+    if (!ch) ch = Math.max(1, Math.round(cw * ih / iw));
+    cw = Math.max(1, cw); ch = Math.max(1, ch);
     const z = crop && isFinite(crop.z) && crop.z > 0 ? crop.z : 1;
+    const rot = crop && isFinite(crop.rot) ? crop.rot : 0;
     const cx = crop && isFinite(crop.cx) ? crop.cx : iw / 2;
     const cy = crop && isFinite(crop.cy) ? crop.cy : ih / 2;
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     function drawFrame(fw, fh) {
-     const baseScale = Math.max(fw / iw, fh / ih);
-     const effScale = baseScale * z;
-     const sw = Math.min(iw, fw / effScale);
-     const sh = Math.min(ih, fh / effScale);
-     const sx = cx - sw / 2;
-     const sy = cy - sh / 2;
      canvas.width = fw;
      canvas.height = fh;
-     const srcX0 = Math.max(0, sx);
-     const srcY0 = Math.max(0, sy);
-     const srcX1 = Math.min(iw, sx + sw);
-     const srcY1 = Math.min(ih, sy + sh);
-     const srcW = srcX1 - srcX0;
-     const srcH = srcY1 - srcY0;
-     if (srcW > 0 && srcH > 0) {
-      ctx.drawImage(img, srcX0, srcY0, srcW, srcH, (srcX0 - sx) / sw * fw, (srcY0 - sy) / sh * fh, srcW / sw * fw, srcH / sh * fh);
-     }
+     ctx.clearRect(0, 0, fw, fh);
+     ctx.save();
+     ctx.translate(fw / 2, fh / 2);
+     ctx.rotate(rot);
+     const s = Math.min(fw / iw, fh / ih) * z;
+     ctx.drawImage(img, -cx * s, -cy * s, iw * s, ih * s);
+     ctx.restore();
     }
     drawFrame(cw, ch);
-
     resolve(adEncodeFitted(canvas, maxSizeKB, 0.85, drawFrame));
    };
-   img.onerror = function () {
-    reject(new Error('Failed to load image for conversion'));
-   };
+   img.onerror = function () { reject(new Error('Failed to load image for conversion')); };
    img.src = dataUrl;
   });
  }
-
  // Handle image URL input (used internally after file selection)
+ function adSetSaveButtons(disabled) {
+  ['saveImageBtn', 'saveImageDirectBtn'].forEach(function (id) {
+   var b = document.getElementById(id);
+   if (b) b.disabled = !!disabled;
+  });
+ }
+
  window.handleImageUrlInput = async function (url, prefix, fileType) {
   if (!url) return;
   adSetOutputType(url, fileType);
@@ -457,13 +460,8 @@
    if (selBox) selBox.classList.remove('ad-img-hidden');
 
    if (dims.length) {
-    // Convert to each required dimension. Skip a size when the source width
-    // is not above the next smaller configured width.
+    // Convert to each configured canvas frame.
     const warnings = [];
-    const allWidths = dims.map(function (d) {
-     var s = parseDimSpec(d);
-     return s ? s.w : 0;
-    }).filter(function (w) { return w > 0; });
     for (let j = 0; j < dims.length; j++) {
      if (window._adImgLoadSeq !== mySeq) return;
      const spec = parseDimSpec(dims[j]);
@@ -472,30 +470,13 @@
      const pv = document.getElementById(pfx + 'CataPopImagePreviewContent' + idx);
      const pi = document.getElementById(pfx + 'CataPopImagePreviewInfo' + idx);
      const gInput = document.getElementById(pfx + 'CataPopG' + idx + 'Input');
-     const smallerWidths = allWidths.filter(function (w) { return w < spec.w; });
-     const nextSmaller = smallerWidths.length ? Math.max.apply(null, smallerWidths) : 0;
-     if (nextSmaller && img.width <= nextSmaller) {
-      const note = 'Skipped ' + spec.w + 'px output: source width ' + img.width +
-       'px is not above the next size (' + nextSmaller + 'px).';
-      if (pv) pv.innerHTML = '<div class="ad-img-skipped text-muted small p-2">' + note + '</div>';
-      if (pi) pi.textContent = note;
-      if (gInput) gInput.value = '';
-      warnings.push(note);
-      continue;
-     }
-     if (spec.w > img.width) {
-      warnings.push('Image will be better if width is more than ' + spec.w +
-       'px (source ' + img.width + 'px); ' + spec.w + 'px output was capped.');
-     }
-     if (spec.h && img.height < spec.h) {
-      warnings.push('Image will be better if height is more than ' + spec.h +
-       'px (source ' + img.height + 'px).');
+     if (spec.w > img.width || (spec.h && img.height < spec.h)) {
+      warnings.push('Source ' + img.width + 'x' + img.height + 'px is smaller than the ' +
+       spec.w + 'x' + spec.h + 'px frame; the image was fitted inside it.');
      }
      const result = await convertToSpec(originalDataUrl, spec, spec.sizeKB || 0);
      if (pv) {
-      pv.innerHTML = `<div class="text-center"><img src="${result.dataUrl}" class="rounded ad-img-preview-img" title="Click to zoom / reposition"></div>`;
-      pv.style.cursor = 'pointer';
-      pv.onclick = function () { window.openCropEditor(idx); };
+      pv.innerHTML = `<div class="text-center"><img src="${result.dataUrl}" class="rounded ad-img-preview-img" data-preview-idx="${idx}"></div>`;
      }
      if (pi) {
       pi.textContent = `${result.width}×${result.height}px · ${formatSize(result.size)}`;
@@ -544,9 +525,8 @@
    const finalUrlInput = document.getElementById(pfx + 'CataPopFinalImageUrl');
    if (finalUrlInput) finalUrlInput.value = originalDataUrl;
 
-   // Enable save button
-   const saveBtn = document.getElementById('saveImageBtn');
-   if (saveBtn) saveBtn.disabled = false;
+   // Enable save / preview buttons
+   adSetSaveButtons(false);
 
    // Show file info
    const fileInfo = document.getElementById('upFileInfo');
@@ -566,8 +546,7 @@
    window._upProdImageFailed = true;
    if (window._adImgLoadSeq !== mySeq) return;
 
-   const saveBtn = document.getElementById('saveImageBtn');
-   if (saveBtn) saveBtn.disabled = true;
+   adSetSaveButtons(true);
 
    const fileInfo = document.getElementById('upFileInfo');
    const uploadZone = document.getElementById('upUploadZone');
@@ -634,188 +613,292 @@
   window.handleImageUrlInput(v, 'up');
  };
 
- // Open inline crop/zoom editor for a specific preview (exact fixed WxH frame)
+ // Open fullscreen editor: whole image fitted to viewport, drag/zoom/rotate.
  window.openCropEditor = function (idx) {
   const dims = Array.isArray(window._imgObjDimensRqd) ? window._imgObjDimensRqd : [];
   const spec = parseDimSpec(dims[idx - 1]);
   const img = window._adOrigImg;
-  const pv = document.getElementById('upCataPopImagePreviewContent' + idx);
-  if (!spec || !spec.h || !img || !pv) return;
-  pv.onclick = null;
-
-  const iw = img.naturalWidth || img.width;
-  const ih = img.naturalHeight || img.height;
-  const cw = spec.w, ch = spec.h;
-  const baseScale = Math.max(cw / iw, ch / ih);
-  const zMin = 1;
+  if (!spec || !img) return;
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const cw = spec.w;
+  const ch = spec.h || Math.max(1, Math.round(cw * ih / iw));
+  const modalId = 'adFullEdit_' + Date.now();
+  const body =
+   '<div class="ad-full-edit">' +
+     '<div class="ad-full-stage" id="' + modalId + '_stage">' +
+       '<canvas id="' + modalId + '_canvas"></canvas>' +
+       '<div class="ad-full-box" id="' + modalId + '_box"></div>' +
+     '</div>' +
+     '<div class="ad-full-tools mt-2">' +
+       '<button type="button" class="btn btn-sm btn-outline-secondary" data-mode="zoom"><i class="fas fa-magnifying-glass me-1"></i>Zoom</button>' +
+       '<button type="button" class="btn btn-sm btn-outline-secondary" data-mode="pan"><i class="fas fa-arrows-alt me-1"></i>Pan</button>' +
+       '<button type="button" class="btn btn-sm btn-outline-secondary" data-mode="rotate"><i class="fas fa-rotate me-1"></i>Rotate</button>' +
+       '<button type="button" class="btn btn-sm btn-outline-secondary" data-act="reset"><i class="fas fa-undo"></i></button>' +
+       '<button type="button" class="btn btn-sm btn-outline-danger" data-act="cancel">Cancel</button>' +
+       '<button type="button" class="btn btn-sm btn-primary" data-act="apply"><i class="fas fa-check me-1"></i>Apply</button>' +
+     '</div>' +
+     '<div class="ad-full-subtools" id="' + modalId + '_sub"></div>' +
+   '</div>';
+  const m = (typeof create_modal_dynamically === 'function')
+   ? create_modal_dynamically(modalId, { dialogClass: 'modal-dialog modal-fullscreen', bodyHtml: body })
+   : null;
+  if (!m || !m.modalInstance) return;
+  const ce = m.contentElement;
+  const stage = ce.querySelector('#' + modalId + '_stage');
+  const canvas = ce.querySelector('#' + modalId + '_canvas');
+  const box = ce.querySelector('#' + modalId + '_box');
+  const sub = ce.querySelector('#' + modalId + '_sub');
+  const ctx = canvas.getContext('2d');
+  let mode = '';
+  let rotStart = null;
 
   if (!window._adCropStates) window._adCropStates = {};
   let st = window._adCropStates[idx];
-  if (!st) {
-   st = { z: zMin, cx: iw / 2, cy: ih / 2 };
-   window._adCropStates[idx] = st;
+  if (!st) { st = { z: 1, panX: 0, panY: 0, rot: 0 }; }
+  let FW = 0, FH = 0, baseView = 1;
+
+  function sizeCanvas() {
+   const r = stage.getBoundingClientRect();
+   FW = Math.max(1, Math.round(r.width || window.innerWidth));
+   FH = Math.max(1, Math.round(r.height || (window.innerHeight - 130)));
+   canvas.width = FW;
+   canvas.height = FH;
+   baseView = Math.min(FW / iw, FH / ih);
   }
-
-  const prevHTML = pv.innerHTML;
-  const cardBody = pv.closest('.card-body');
-  const prevBodyCss = cardBody ? cardBody.style.cssText : '';
-
-  pv.innerHTML = `
-            <div class="crop-editor w-100" data-crop-idx="${idx}">
-                <div class="crop-frame ad-img-crop-frame">
-                    <canvas id="cropCanvas_${idx}" class="ad-img-crop-canvas"></canvas>
-                </div>
-                <div class="d-flex flex-wrap justify-content-center gap-1 mt-2">
-                    <button type="button" class="btn btn-sm btn-outline-secondary crop-zoom-out" title="Zoom out"><i class="fas fa-minus"></i></button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary crop-reset" title="Reset"><i class="fas fa-undo"></i></button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary crop-zoom-in" title="Zoom in"><i class="fas fa-plus"></i></button>
-                    <button type="button" class="btn btn-sm ad-img-btn-outline crop-cancel">Cancel</button>
-                    <button type="button" class="btn btn-sm btn-primary crop-apply"><i class="fas fa-check me-1"></i>Apply</button>
-                </div>
-                <small class="d-block text-muted mt-1 ad-img-hint">Drag or arrow keys to move · Scroll / +/- to zoom</small>
-            </div>`;
-
-  if (cardBody) {
-   cardBody.style.maxHeight = 'none';
-   cardBody.style.overflowY = 'auto';
+  function layoutBox() {
+   const ratio = cw / ch;
+   var sv = function (k, d) { return typeof window.mrStyleValue === 'function' ? window.mrStyleValue(k) : d; };
+   const maxW = FW * sv('fullBoxMaxW', 0.85), maxH = FH * sv('fullBoxMaxH', 0.85);
+   let w = maxW, h = w / ratio;
+   if (h > maxH) { h = maxH; w = h * ratio; }
+   box.style.setProperty('--ad-box-w', Math.round(w) + 'px');
+   box.style.setProperty('--ad-box-h', Math.round(h) + 'px');
+   box.style.setProperty('--ad-box-x', Math.round((FW - w) / 2) + 'px');
+   box.style.setProperty('--ad-box-y', Math.round((FH - h) / 2) + 'px');
   }
-
-  const editor = pv.querySelector('.crop-editor');
-  const frame = pv.querySelector('.crop-frame');
-  const canvas = pv.querySelector('#cropCanvas_' + idx);
-  canvas.width = cw;
-  canvas.height = ch;
-  const ctx = canvas.getContext('2d');
-
-  // Fit the frame inside the card without overlapping borders
-  function layoutFrame() {
-   const maxW = Math.max(80, Math.min(360, (cardBody ? cardBody.clientWidth : 360) - 12));
-   const maxH = 200;
-   const ratio = ch / cw;
-   let dw = maxW;
-   let dh = Math.round(dw * ratio);
-   if (dh > maxH) { dh = maxH; dw = Math.round(dh / ratio); }
-   frame.style.width = dw + 'px';
-   frame.style.height = dh + 'px';
-   canvas.style.width = '100%';
-   canvas.style.height = '100%';
+  function boxRect() {
+   const r = stage.getBoundingClientRect();
+   const sx = FW / r.width, sy = FH / r.height;
+   return {
+    x: Math.max(0, Math.min(FW - 1, box.offsetLeft * sx)),
+    y: Math.max(0, Math.min(FH - 1, box.offsetTop * sy)),
+    w: Math.min(FW - box.offsetLeft * sx, box.offsetWidth * sx),
+    h: Math.min(FH - box.offsetTop * sy, box.offsetHeight * sy)
+   };
   }
-  layoutFrame();
-
+  let lastPreviewAt = 0;
+  function emitPreview() {
+   const now = Date.now();
+   if (now - lastPreviewAt < 200) return;
+   lastPreviewAt = now;
+   try {
+    const r = boxRect();
+    const small = document.createElement('canvas');
+    small.width = 240;
+    small.height = Math.max(1, Math.round(240 * r.h / r.w));
+    small.getContext('2d').drawImage(canvas, r.x, r.y, r.w, r.h, 0, 0, small.width, small.height);
+    document.dispatchEvent(new CustomEvent('my1img-preview', {
+     detail: { dataUrl: adToDataUrl(small, 0.7), idx: idx }
+    }));
+   } catch (e) { }
+  }
   function draw() {
-   const effScale = baseScale * st.z;
-   st.cx = Math.max(0, Math.min(iw, st.cx));
-   st.cy = Math.max(0, Math.min(ih, st.cy));
-
-   ctx.clearRect(0, 0, cw, ch);
-   ctx.fillStyle = '#ffffff';
-   ctx.fillRect(0, 0, cw, ch);
-
-   const iwPx = iw * effScale;
-   const ihPx = ih * effScale;
-   ctx.drawImage(img, cw / 2 - st.cx * effScale, ch / 2 - st.cy * effScale, iwPx, ihPx);
+   ctx.clearRect(0, 0, FW, FH);
+   ctx.save();
+   ctx.translate(FW / 2 + (st.panX || 0), FH / 2 + (st.panY || 0));
+   ctx.rotate(st.rot || 0);
+   const s = baseView * st.z;
+   ctx.drawImage(img, -iw * s / 2, -ih * s / 2, iw * s, ih * s);
+   ctx.restore();
+   emitPreview();
   }
-
-  // Nudge the image with arrow keys
-  function onKey(e) {
-   if (!e.key.startsWith('Arrow')) return;
-   e.preventDefault();
-   const effScale = baseScale * st.z;
-   const step = 24 / effScale;
-   if (e.key === 'ArrowUp') st.cy -= step;
-   else if (e.key === 'ArrowDown') st.cy += step;
-   else if (e.key === 'ArrowLeft') st.cx -= step;
-   else if (e.key === 'ArrowRight') st.cx += step;
+  function setZoom(next) { st.z = Math.max(0.2, Math.min(8, next)); draw(); }
+  function stepZoomPx(dir) {
+   var s = iw * baseView;
+   setZoom((s * st.z + dir) / s);
+  }
+  function stepPan(dx, dy) {
+   st.panX = (st.panX || 0) + dx;
+   st.panY = (st.panY || 0) + dy;
    draw();
   }
-  document.addEventListener('keydown', onKey);
-  window._adCropCleanup = function () {
-   document.removeEventListener('keydown', onKey);
-   if (cardBody) cardBody.style.cssText = prevBodyCss;
-  };
-
-  function restorePreview(html) {
-   document.removeEventListener('keydown', onKey);
-   pv.innerHTML = html;
-   pv.style.cursor = 'pointer';
-   pv.onclick = function () { window.openCropEditor(idx); };
-   if (cardBody) cardBody.style.cssText = prevBodyCss;
-   window._adCropCleanup = null;
+  function bindHold(btn, action) {
+   var delay = 400, t1 = null, t2 = null;
+   function stop() { clearTimeout(t1); clearInterval(t2); t1 = t2 = null; delay = 400; }
+   btn.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    action();
+    t1 = setTimeout(function () {
+     t2 = setInterval(function () {
+      action();
+      delay = Math.max(30, Math.round(delay * 0.75));
+      clearInterval(t2);
+      t2 = setInterval(action, delay);
+     }, delay);
+    }, 400);
+   });
+   ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { btn.addEventListener(ev, stop); });
   }
+  function imagePointAt(clientX, clientY) {
+   var r = canvas.getBoundingClientRect();
+   var px = (clientX - r.left) / r.width * FW;
+   var py = (clientY - r.top) / r.height * FH;
+   var s = baseView * st.z;
+   return {
+    x: (px - FW / 2 - (st.panX || 0)) / s + iw / 2,
+    y: (py - FH / 2 - (st.panY || 0)) / s + ih / 2
+   };
+  }
+  function pivotViewport(p) {
+   var r = canvas.getBoundingClientRect();
+   var s = baseView * st.z;
+   var dx = (p.x - iw / 2) * s, dy = (p.y - ih / 2) * s;
+   var cos = Math.cos(st.rot || 0), sin = Math.sin(st.rot || 0);
+   var sx = FW / 2 + (st.panX || 0) + dx * cos - dy * sin;
+   var sy = FH / 2 + (st.panY || 0) + dx * sin + dy * cos;
+   return { x: r.left + sx / FW * r.width, y: r.top + sy / FH * r.height, r: r };
+  }
+  function setMode(next) {
+   mode = next;
+   ce.querySelectorAll('[data-mode]').forEach(function (b) {
+    b.classList.toggle('active', b.getAttribute('data-mode') === next);
+   });
+   if (!sub) return;
+   sub.innerHTML = '';
+   if (next === 'zoom') {
+    sub.innerHTML = '<button type="button" class="ad-full-step" data-zoom-step="1" title="Zoom in 1px"><i class="fas fa-magnifying-glass-plus"></i></button>' +
+     '<button type="button" class="ad-full-step" data-zoom-step="-1" title="Zoom out 1px"><i class="fas fa-magnifying-glass-minus"></i></button>';
+    sub.querySelectorAll('[data-zoom-step]').forEach(function (b) {
+     bindHold(b, function () { stepZoomPx(parseInt(b.getAttribute('data-zoom-step'), 10)); });
+    });
+   } else if (next === 'pan') {
+    sub.innerHTML = '<button type="button" class="ad-full-step" data-pan="up" title="Pan up"><i class="fas fa-arrow-up"></i></button>' +
+     '<button type="button" class="ad-full-step" data-pan="left" title="Pan left"><i class="fas fa-arrow-left"></i></button>' +
+     '<button type="button" class="ad-full-step" data-pan="down" title="Pan down"><i class="fas fa-arrow-down"></i></button>' +
+     '<button type="button" class="ad-full-step" data-pan="right" title="Pan right"><i class="fas fa-arrow-right"></i></button>';
+    sub.querySelectorAll('[data-pan]').forEach(function (b) {
+     var dir = b.getAttribute('data-pan');
+     bindHold(b, function () {
+      stepPan(dir === 'left' ? -1 : (dir === 'right' ? 1 : 0), dir === 'up' ? -1 : (dir === 'down' ? 1 : 0));
+     });
+    });
+   } else if (next === 'rotate') {
+    sub.innerHTML = '<div class="ad-full-rotate-hint">click on the point on image, to hold to rotate</div>';
+   }
+  }
+  function close() {
+   window.removeEventListener('resize', onResize);
+   window._adCropStates[idx] = st;
+   try { m.modalInstance.hide(); } catch (e) { }
+  }
+  function onResize() { sizeCanvas(); layoutBox(); draw(); }
+  m.modalElement.addEventListener('shown.bs.modal', function () { sizeCanvas(); layoutBox(); draw(); });
+  window.addEventListener('resize', onResize);
 
-  // Pan by dragging anywhere on the frame (mouse + touch)
-  let dragging = false, lastX = 0, lastY = 0;
-  frame.addEventListener('pointerdown', function (e) {
-   dragging = true;
-   lastX = e.clientX; lastY = e.clientY;
-   frame.setPointerCapture(e.pointerId);
+  const pointers = new Map();
+  let pinchDist = 0, pinchZ = 1;
+  function dist() {
+   const pts = Array.from(pointers.values());
+   return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  }
+  canvas.addEventListener('pointerdown', function (e) {
+   if (mode === 'rotate') {
+    rotStart = { pivot: imagePointAt(e.clientX, e.clientY), v0: { x: e.clientX, y: e.clientY }, r0: st.rot || 0 };
+    canvas.setPointerCapture(e.pointerId);
+    e.preventDefault();
+    return;
+   }
+   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+   canvas.setPointerCapture(e.pointerId);
+   if (pointers.size === 2) { pinchDist = dist(); pinchZ = st.z; }
    e.preventDefault();
   });
-  frame.addEventListener('pointermove', function (e) {
-   if (!dragging) return;
-   const rect = frame.getBoundingClientRect();
-   const pxScale = canvas.width / rect.width;
-   const effScale = baseScale * st.z;
-   st.cx -= (e.clientX - lastX) * pxScale / effScale;
-   st.cy -= (e.clientY - lastY) * pxScale / effScale;
-   lastX = e.clientX; lastY = e.clientY;
+  canvas.addEventListener('pointermove', function (e) {
+   if (mode === 'rotate') {
+    if (!rotStart) return;
+    const a = Math.atan2(e.clientY - rotStart.v0.y, e.clientX - rotStart.v0.x);
+    st.rot = rotStart.r0 + (a + Math.PI / 2);
+    const vp = pivotViewport(rotStart.pivot);
+    st.panX = (st.panX || 0) + (rotStart.v0.x - vp.x) / vp.r.width * FW;
+    st.panY = (st.panY || 0) + (rotStart.v0.y - vp.y) / vp.r.height * FH;
+    draw();
+    return;
+   }
+   if (!pointers.has(e.pointerId)) return;
+   const prev = pointers.get(e.pointerId);
+   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+   if (pointers.size >= 2) {
+    const d = dist();
+    if (pinchDist > 0) setZoom(pinchZ * d / pinchDist);
+    return;
+   }
+   const r = canvas.getBoundingClientRect();
+   st.panX = (st.panX || 0) + (e.clientX - prev.x) / r.width * FW;
+   st.panY = (st.panY || 0) + (e.clientY - prev.y) / r.height * FH;
    draw();
   });
-  frame.addEventListener('pointerup', function () { dragging = false; });
-  frame.addEventListener('pointercancel', function () { dragging = false; });
-
-  // Zoom with mouse wheel (keep the point under the cursor stable)
-  frame.addEventListener('wheel', function (e) {
+  function release(e) {
+   pointers.delete(e.pointerId);
+   if (pointers.size < 2) pinchDist = 0;
+   if (mode === 'rotate') rotStart = null;
+  }
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('wheel', function (e) {
    e.preventDefault();
-   const rect = frame.getBoundingClientRect();
-   const px = (e.clientX - rect.left) / rect.width * cw;
-   const py = (e.clientY - rect.top) / rect.height * ch;
-   const effScale = baseScale * st.z;
-   const sx = st.cx + (px - cw / 2) / effScale;
-   const sy = st.cy + (py - ch / 2) / effScale;
-   st.z = Math.max(zMin, Math.min(8, st.z * (e.deltaY < 0 ? 1.15 : 0.87)));
-   const effScale2 = baseScale * st.z;
-   st.cx = sx - (px - cw / 2) / effScale2;
-   st.cy = sy - (py - ch / 2) / effScale2;
+   const r = canvas.getBoundingClientRect();
+   const px = (e.clientX - r.left) / r.width * FW;
+   const py = (e.clientY - r.top) / r.height * FH;
+   const s1 = baseView * st.z;
+   const ix = (px - FW / 2 - (st.panX || 0)) / s1;
+   const iy = (py - FH / 2 - (st.panY || 0)) / s1;
+   setZoom(st.z * (e.deltaY < 0 ? 1.15 : 0.87));
+   const s2 = baseView * st.z;
+   st.panX = px - FW / 2 - ix * s2;
+   st.panY = py - FH / 2 - iy * s2;
    draw();
   }, { passive: false });
 
-  editor.querySelector('.crop-zoom-in').addEventListener('click', function () {
-   st.z = Math.min(8, st.z * 1.2); draw();
+  ce.querySelectorAll('[data-mode]').forEach(function (b) {
+   b.addEventListener('click', function () { setMode(b.getAttribute('data-mode')); });
   });
-  editor.querySelector('.crop-zoom-out').addEventListener('click', function () {
-   st.z = Math.max(zMin, st.z / 1.2); draw();
+  setMode('zoom');
+  ce.querySelector('[data-act="reset"]').addEventListener('click', function () {
+   st.z = 1; st.panX = 0; st.panY = 0; st.rot = 0;
+   draw();
   });
-  editor.querySelector('.crop-reset').addEventListener('click', function () {
-   st.z = zMin; st.cx = iw / 2; st.cy = ih / 2; draw();
-  });
-  editor.querySelector('.crop-cancel').addEventListener('click', function () {
-   delete window._adCropStates[idx];
-   restorePreview(prevHTML);
-  });
-  editor.querySelector('.crop-apply').addEventListener('click', function () {
-   const btn = editor.querySelector('.crop-apply');
+  ce.querySelector('[data-act="cancel"]').addEventListener('click', close);
+  ce.querySelector('[data-act="apply"]').addEventListener('click', function () {
+   const btn = ce.querySelector('[data-act="apply"]');
    btn.disabled = true;
-   btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Applying...';
-   const outCrop = { z: Math.max(st.z, 1), cx: st.cx, cy: st.cy };
-   convertToSpec(window._adOrigDataUrl, spec, spec.sizeKB || 0, outCrop).then(function (result) {
-    window._adCropStates[idx] = outCrop;
+   try {
+    const r = boxRect();
+    const out = document.createElement('canvas');
+    out.width = cw;
+    out.height = ch;
+    const outCtx = out.getContext('2d');
+    if (adOutputType() === 'image/jpeg') {
+     outCtx.fillStyle = '#ffffff';
+     outCtx.fillRect(0, 0, cw, ch);
+    }
+    outCtx.drawImage(canvas, r.x, r.y, r.w, r.h, 0, 0, cw, ch);
+    const result = adEncodeFitted(out, spec.sizeKB || 0, 0.85, null);
+    window._adCropStates[idx] = st;
     const gInput = document.getElementById('upCataPopG' + idx + 'Input');
     if (gInput) gInput.value = result.dataUrl;
     const pi = document.getElementById('upCataPopImagePreviewInfo' + idx);
-    if (pi) pi.textContent = result.width + '×' + result.height + 'px · ' + formatSize(result.size);
-    restorePreview(`<div class="text-center"><img src="${result.dataUrl}" class="rounded ad-img-preview-img" title="Click to zoom / reposition"></div>`);
-   }).catch(function (err) {
+    if (pi) pi.textContent = result.width + 'x' + result.height + 'px - ' + formatSize(result.size);
+    const pv = document.getElementById('upCataPopImagePreviewContent' + idx);
+    if (pv) pv.innerHTML = '<div class="text-center"><img src="' + result.dataUrl + '" class="rounded ad-img-preview-img" data-preview-idx="' + idx + '"></div>';
+    close();
+   } catch (err) {
     console.error('Crop apply error:', err);
     window.showelsemodal('Failed to apply crop');
     btn.disabled = false;
-    btn.innerHTML = '<i class="fas fa-check me-1"></i>Apply';
-   });
+   }
   });
-
-  draw();
+  m.modalInstance.show();
  };
-
  // ==================== Camera capture support ====================
  window._upCamStream = null;
  window._upCamFacing = 'environment';
@@ -943,9 +1026,9 @@
    }
    const ov = document.createElement('div');
    ov.className = 'ad-full-image-overlay';
-   ov.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:rgba(0,0,0,.9);';
-   if (typeof window.my1NextLayer === 'function') ov.style.zIndex = String(window.my1NextLayer());
-   ov.innerHTML = '<img src="' + src + '" alt="Selected image" style="max-width:94vw;max-height:84vh;object-fit:contain;"><div style="color:#fff;margin-top:10px;">' + info + '</div>';
+   ov.style.setProperty('--ad-overlay-bg', typeof window.mrStyleValue === 'function' ? window.mrStyleValue('fullOverlayBg') : 'rgba(0,0,0,.9)');
+   if (typeof window.my1NextLayer === 'function') ov.style.setProperty('--ad-overlay-layer', String(window.my1NextLayer()));
+   ov.innerHTML = '<img src="' + src + '" alt="Selected image" class="ad-full-image-overlay-img"><div class="ad-full-image-overlay-info">' + info + '</div>';
    ov.addEventListener('click', function () { if (ov.parentNode) ov.parentNode.removeChild(ov); });
    document.body.appendChild(ov);
   };
@@ -1048,15 +1131,26 @@
    return i === 1 ? 'max ' + DISP_MAX_WIDTH + 'px' : 'max ' + THMP_MAX_WIDTH + 'px';
   }
 
+  function cardWidthPct(i, n) {
+   if (n <= 1) return 100;
+   var sv = function (k, d) { return typeof window.mrStyleValue === 'function' ? window.mrStyleValue(k) : d; };
+   var baseStep = sv('previewCardStep', 15);
+   var minPct = sv('previewCardMin', 50);
+   let step = Math.min(baseStep, (100 - minPct) / (n - 1));
+   step = Math.max(5, Math.floor(step / 5) * 5);
+   return Math.max(minPct, 100 - (i - 1) * step);
+  }
+
   let previewsHTML = '';
   for (let i = 1; i <= outCount; i++) {
    const title = i === 1 ? 'display-img' : (i === outCount ? 'thumbnail' : 'Image ' + (i + 1));
    const infoText = defaultInfoText(i);
+   const pct = cardWidthPct(i, outCount);
    previewsHTML += `
-                            <div class="col-12 border border-dark">
-                                <div class="card border rounded-3">
+                            <div class="col-6">
+                                <div class="card border rounded-3 ad-preview-card" data-preview-card="${i}" data-card-pct="${pct}">
                                     <div class="card-header ad-img-card-header py-2 px-3 d-flex align-items-center justify-content-between">
-                                        <span class="fw-bold small"><i class="fas fa-image me-1 ad-img-accent"></i> ${title}</span> <span>Click for Drag/Crop</span>
+                                        <span class="fw-bold small"><i class="fas fa-image me-1 ad-img-accent"></i> ${title}</span>
                                     </div>
                                     <div class="card-body p-2 text-center ad-img-preview-card">
                                         <div id="upCataPopImagePreviewContent${i}" class="d-flex align-items-center justify-content-center h-100">
@@ -1162,7 +1256,10 @@
                     </div>
                     <div class="modal-footer border-top bg-light rounded-bottom-4 px-4 py-3">
                         <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
-                        <button type="button" class="btn btn-success rounded-pill px-4" id="saveImageBtn" onclick="saveProfileImage()" disabled>
+                        <button type="button" class="btn btn-success rounded-pill px-4" id="saveImageBtn" onclick="window.upShowPreview()" disabled>
+                            <i class="fas fa-image me-1"></i> Preview
+                        </button>
+                        <button type="button" class="btn btn-outline-success rounded-pill px-4" id="saveImageDirectBtn" onclick="window.saveProfileImage()" disabled>
                             <i class="fas fa-check me-1"></i> Use This Image
                         </button>
                     </div>
@@ -1172,6 +1269,13 @@
 
   // Append modal to body
   document.body.insertAdjacentHTML('beforeend', modalHTML);
+  document.querySelectorAll('#addImageModal [data-card-pct]').forEach(function (el) {
+   el.style.setProperty('--ad-card-w', el.getAttribute('data-card-pct'));
+  });
+  document.getElementById('addImageModal').addEventListener('click', function (e) {
+   var card = e.target && e.target.closest ? e.target.closest('[data-preview-card]') : null;
+   if (card) window.openCropEditor(parseInt(card.getAttribute('data-preview-card'), 10));
+  });
 
   // Initialize and show modal
   const modalElement = document.getElementById('addImageModal');
@@ -1212,7 +1316,7 @@
      window._adCropStates = {};
      document.getElementById('upFileInfo').style.display = 'none';
      document.getElementById('upUploadZone').style.display = 'block';
-     document.getElementById('saveImageBtn').disabled = true;
+     adSetSaveButtons(true);
 
      // Clear previews
      const selBoxClear = document.getElementById('upSelectedPreview');
@@ -1288,6 +1392,36 @@
  };
 
  // Save profile image
+ window.upShowPreview = function () {
+  const finalUrl = document.getElementById('upCataPopFinalImageUrl')?.value || '';
+  const items = [];
+  let gi = 1;
+  while (document.getElementById('upCataPopG' + gi + 'Input')) {
+   const v = document.getElementById('upCataPopG' + gi + 'Input').value || '';
+   if (v) items.push(v);
+   gi++;
+  }
+  if (!finalUrl && !items.length) { window.showelsemodal('Please add an image first'); return; }
+  const imgs = items.length ? items : [finalUrl];
+  const id = 'my1ImgPreviewModal_' + Date.now();
+  const html = '<div class="p-3"><div class="row g-2">' +
+   imgs.map(function (src, i) {
+    return '<div class="col-6"><img class="img-fluid rounded" src="' + src + '" alt="Preview ' + (i + 1) + '"></div>';
+   }).join('') +
+   '</div><div class="d-flex justify-content-end gap-2 mt-3">' +
+   '<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>' +
+   '<button type="button" class="btn btn-success" id="' + id + '_use"><i class="fas fa-check me-1"></i>Use This Image</button>' +
+   '</div></div>';
+  if (typeof create_modal_dynamically !== 'function') { window.saveProfileImage(); return; }
+  const m = create_modal_dynamically(id, { bodyHtml: html });
+  const use = m.contentElement.querySelector('#' + id + '_use');
+  if (use) use.addEventListener('click', function () {
+   try { m.modalInstance.hide(); } catch (e) { }
+   window.saveProfileImage();
+  });
+  m.modalInstance.show();
+ };
+
  window.saveProfileImage = async function () {
   const finalImageUrl = document.getElementById('upCataPopFinalImageUrl')?.value || '';
 

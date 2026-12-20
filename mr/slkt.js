@@ -895,6 +895,36 @@ font-weight: 500 !important;
   }
  }
 
+ function mrToneCfg() { return window.MR_TONE_CONFIG || null; }
+ function mrToneEnabled(name) {
+  var c = mrToneCfg();
+  return !!(c && Array.isArray(c.arrays) && c.arrays.indexOf(name) >= 0);
+ }
+ function mrToneLabel(v) { var n = Number(v) || 0; return (n > 0 ? '+' : '') + n; }
+ function mrToneItemHtml(item, currentValueArray) {
+  var id = getItemId(item), name = getItemDisplayName(item);
+  var sel = currentValueArray.indexOf(String(id)) >= 0;
+  return '<div class="select-item ad-tone-item' + (sel ? ' selected' : '') + '" data-item-id="' + id + '"' +
+   ' data-item-name="' + escapeHtml(name) + '" data-has-children="false"' +
+   ' data-ad-tone="' + id + '">' +
+   '<span class="ad-tone-num">' + mrToneLabel(id) + '</span>' +
+   '<span class="item-name">' + escapeHtml(name) + '</span></div>';
+ }
+ function mrToneItemsHtml(items, currentValueArray, fieldKey) {
+  var allowed = (typeof window.mrAllowedVals === 'function' && fieldKey) ? window.mrAllowedVals(fieldKey) : null;
+  if (allowed && allowed.length) items = items.filter(function (x) { return allowed.map(String).indexOf(String(getItemId(x))) >= 0; });
+  var out = '<div class="ad-tone-grid">';
+  var max = ((mrToneCfg() || {}).max || 9);
+  for (var n = max; n >= 1; n--) {
+   var pos = items.find(function (x) { return Number(getItemId(x)) === n; });
+   var neg = items.find(function (x) { return Number(getItemId(x)) === -n; });
+   out += '<div class="ad-tone-row">' +
+    (pos ? mrToneItemHtml(pos, currentValueArray) : '<div></div>') +
+    (neg ? mrToneItemHtml(neg, currentValueArray) : '<div></div>') +
+    '</div>';
+  }
+  return out + '</div>';
+ }
  function renderItems(searchTerm = '', preserveNavigation = false) {
   const container = document.getElementById(`itemsListContainer_${modalId}`);
   const searchInput = document.getElementById(`commonSelectSearch_${modalId}`);
@@ -972,6 +1002,9 @@ font-weight: 500 !important;
 
   let html = searchInfoHtml + '<div class="items-container">';
 
+  if (mrToneEnabled(arrayName)) {
+   html += mrToneItemsHtml(filteredData, currentValueArray, (typeof window.mrToneFieldForArray === 'function' ? window.mrToneFieldForArray(arrayName) : null));
+  } else {
   filteredData.forEach(item => {
    const itemId = getItemId(item);
    const itemName = getItemDisplayName(item);
@@ -1013,6 +1046,7 @@ font-weight: 500 !important;
             `;
   });
 
+  }
   html += '</div>';
   container.innerHTML = html;
 
@@ -1358,11 +1392,20 @@ function setValByProprtyToElm(inputId, value, divId, key, fullObject) {
 
   // Create individual tag element
   const tagElement = document.createElement('span');
-  tagElement.className = 'badge mra_-relation-badge';
-  //long labels (e.g. a degree name) must wrap inside the field box: a nowrap
-  //badge would set the row's min-content width and push past the modal edge
-  tagElement.style.cssText = 'display: inline-block; background: linear-gradient(135deg, var(--primary-color, #7B1FA2), var(--primary-dark, #4A148C)); color: white; padding: 6px 12px; border-radius: 20px; font-size: 0.875rem; font-weight: 500; transition: all 0.2s ease; max-width: 100%; white-space: normal; overflow-wrap: anywhere; word-break: break-word; line-height: 1.3; text-align: center;';
-  tagElement.textContent = matchedLabel;
+  tagElement.className = 'badge mra_-relation-badge ad-sel-badge';
+  var toneField = (typeof window.mrToneFieldForArray === 'function') ? window.mrToneFieldForArray(arrayName) : null;
+  if (toneField && typeof window.mrAllowedVals === 'function') {
+   var allowed = window.mrAllowedVals(toneField);
+   if (allowed.map(String).indexOf(String(singleValue)) >= 0) {
+    tagElement.classList.add('ad-tone-item');
+    tagElement.setAttribute('data-ad-tone', String(singleValue));
+    var badgeNum = document.createElement('span');
+    badgeNum.className = 'ad-tone-num';
+    badgeNum.textContent = (Number(singleValue) > 0 ? '+' : '') + singleValue;
+    tagElement.appendChild(badgeNum);
+   }
+  }
+  tagElement.appendChild(document.createTextNode(matchedLabel));
 
   if (fullPathName && fullPathName !== matchedLabel) {
    tagElement.title = fullPathName;

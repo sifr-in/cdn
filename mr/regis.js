@@ -2,6 +2,10 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
 (function () {
  "use strict";
 
+ // Select arrays used by x2/x3; keep available even when e.js is not loaded.
+ if (!window.var_inter_caste) window.var_inter_caste = [{"a":0,"e":"Not specified","d":"Prefer not to say or not yet set"},{"a":9,"e":"Fully open to any caste","d":"No caste restriction at all, actively welcoming"},{"a":8,"e":"Very open to any caste","d":"Open, with only rare exceptions"},{"a":7,"e":"Open to any caste","d":"Comfortable with any caste"},{"a":6,"e":"Open to most castes","d":"Some castes excluded, but flexible"},{"a":5,"e":"Open to many castes","d":"Several castes acceptable"},{"a":4,"e":"Open to select castes","d":"A specific list of castes acceptable"},{"a":3,"e":"Slightly open","d":"A few castes acceptable"},{"a":2,"e":"Cautiously open","d":"Only well-known or family-approved castes"},{"a":1,"e":"Barely open","d":"Almost same caste, with rare exceptions"},{"a":-1,"e":"Slightly prefer same caste","d":"Same caste preferred, but not rigid"},{"a":-2,"e":"Prefer same caste","d":"Same caste preferred"},{"a":-3,"e":"Strongly prefer same caste","d":"Same caste strongly preferred"},{"a":-4,"e":"Same caste likely only","d":"Very unlikely to go outside the caste"},{"a":-5,"e":"Same caste only","d":"Same caste only"},{"a":-6,"e":"Strictly same caste","d":"Same caste, no exceptions"},{"a":-7,"e":"Strongly strict same caste","d":"Same caste, family-enforced"},{"a":-8,"e":"Same caste essential","d":"Same caste is a hard requirement"},{"a":-9,"e":"Same caste absolutely","d":"Non-negotiable, same caste only"}];
+ if (!window.var_inter_religion) window.var_inter_religion = [{"a":0,"e":"Not specified","d":"Prefer not to say or not yet set"},{"a":9,"e":"Fully open to any religion","d":"No religion restriction at all, actively welcoming"},{"a":8,"e":"Very open to any religion","d":"Open, with only rare exceptions"},{"a":7,"e":"Open to any religion","d":"Comfortable with any religion"},{"a":6,"e":"Open to most religions","d":"Some religions excluded, but flexible"},{"a":5,"e":"Open to many religions","d":"Several religions acceptable"},{"a":4,"e":"Open to select religions","d":"A specific list of religions acceptable"},{"a":3,"e":"Slightly open","d":"A few religions acceptable"},{"a":2,"e":"Cautiously open","d":"Only well-known or family-approved religions"},{"a":1,"e":"Barely open","d":"Almost same religion, with rare exceptions"},{"a":-1,"e":"Slightly prefer same religion","d":"Same religion preferred, but not rigid"},{"a":-2,"e":"Prefer same religion","d":"Same religion preferred"},{"a":-3,"e":"Strongly prefer same religion","d":"Same religion strongly preferred"},{"a":-4,"e":"Same religion likely only","d":"Very unlikely to go outside the religion"},{"a":-5,"e":"Same religion only","d":"Same religion only"},{"a":-6,"e":"Strictly same religion","d":"Same religion, no exceptions"},{"a":-7,"e":"Strongly strict same religion","d":"Same religion, family-enforced"},{"a":-8,"e":"Same religion essential","d":"Same religion is a hard requirement"},{"a":-9,"e":"Same religion absolutely","d":"Non-negotiable, same religion only"}];
+
  var MODAL_ID = "rgRegistrationModal";
  var rgAdmOpen = 0;
  var rgAdmEntIndId = null;
@@ -1122,7 +1126,18 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
    var cls = "rg-view-item" +
     (fullSet[k] ? " full" : "") +
     (PLACE_GROUPS[k] ? " rg-view-place" : "");
-   return '<div class="' + cls + '">' +
+   var tone = "";
+   var toneField = (window.MR_TONE_CONFIG && window.MR_TONE_CONFIG.fields && window.MR_TONE_CONFIG.fields[k]);
+   if (toneField && typeof window.mrAllowedVals === "function") {
+    var raw = profile[k];
+    var allowed = window.mrAllowedVals(k);
+    if (allowed.map(String).indexOf(String(raw)) >= 0) {
+     cls += " ad-tone-item";
+     tone = ' data-ad-tone="' + raw + '"';
+     valHtml = '<span class="ad-tone-num">' + (Number(raw) > 0 ? "+" : "") + raw + '</span>' + valHtml;
+    }
+   }
+   return '<div class="' + cls + '"' + tone + '>' +
     '<span class="rg-view-key">' + esc(r.label) + '</span>' +
     '<span class="rg-view-val">' + valHtml + '</span></div>';
   }
