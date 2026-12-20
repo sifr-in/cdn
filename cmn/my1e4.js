@@ -308,7 +308,7 @@ var my1LayerFloor = 0;
 
 function my1TopLayer() {
  var top = 1000;
- var sel = '.modal, .modal-backdrop, .rg-overlay, .adm-ovl, .lui-overlay, .mr-wlcm-overlay, #drawerBackdrop, #mobileDrawer, #mrAdminPage';
+ var sel = '.modal, .modal-backdrop, .rg-overlay, .adm-ovl, .lui-overlay, .mr-wlcm-overlay, .mrd-viewer, .mrp-overlay, .ht-modal-overlay, #drawerBackdrop, #mobileDrawer, #mrAdminPage';
  document.querySelectorAll(sel).forEach(function (el) {
   var z = parseInt(getComputedStyle(el).zIndex, 10);
   if (isFinite(z) && z > top) top = z;
@@ -2599,12 +2599,20 @@ function my1CloseTopBackLayer() {
    return my1HideOverlay(dlg);
   }
 
-  // Registration / unlock-info / welcome custom overlays.
-  var sel = ['.rg-overlay.open', '.lui-overlay.open', '.mr-wlcm-overlay'];
-  for (var i = 0; i < sel.length; i++) {
-   var ov = document.querySelector(sel[i]);
-   if (!ov || (ov.style && ov.style.display === 'none')) continue;
-   var closeBtn = ov.querySelector('[data-close], [data-mr-wlcm="x"], .lui-x, .rg-x');
+  // Custom overlays: close the highest visible layer (photo viewer over the
+  // profile detail, plans over detail, unlock info, welcome, ...).
+  var sel = '.mrd-viewer.open, .ht-modal-overlay.open, .mrp-overlay.open, ' +
+   '.rg-overlay.open, .lui-overlay.open, .mr-wlcm-overlay';
+  var candidates = [];
+  document.querySelectorAll(sel).forEach(function (ov) {
+   if (ov.style && ov.style.display === 'none') return;
+   var z = parseInt(getComputedStyle(ov).zIndex, 10);
+   candidates.push({ el: ov, z: isFinite(z) ? z : 0 });
+  });
+  candidates.sort(function (a, b) { return b.z - a.z; });
+  for (var i = 0; i < candidates.length; i++) {
+   var ov = candidates[i].el;
+   var closeBtn = ov.querySelector('[data-close], [data-vclose], [data-mr-wlcm="x"], .lui-x, .rg-x, .ht-cont-x');
    if (closeBtn) { closeBtn.click(); return true; }
    return my1HideOverlay(ov);
   }
@@ -2635,10 +2643,13 @@ function handleNativeBack() {
  return my1CloseTopBackLayer() ? 'handled' : 'not-handled';
 }
 
-window.my1Back = function () {
+// fromNative = true for an explicit native back press: never rate-limit it, so
+// two quick presses can close two stacked layers (or trigger double-press exit).
+// Unflagged calls come from popstate and keep the double-fire guard.
+window.my1Back = function (fromNative) {
  var env = my1BackEnv();
  var now = Date.now();
- if (now - my1LastBackAt < 350) return 'handled'; // popstate + native double-fire guard
+ if (!fromNative && now - my1LastBackAt < 350) return 'handled'; // popstate double-fire guard
  my1LastBackAt = now;
  if (env.bridge) return handleNativeBack();
  return handleUniversalBackButton() ? 'handled' : 'not-handled';
