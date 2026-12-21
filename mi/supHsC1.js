@@ -352,7 +352,7 @@ window.showSupplierCollectionHistory = async function (e, f, selectedPersonKey) 
         #collectionHistoryModal, #collectionHistoryModal * { box-sizing: border-box; }
         @keyframes cmFadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes cmZoomIn { from { opacity: 0; transform: scale(0.95) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
-        #collectionHistoryModal .cm-modal { background: #fff; border-radius: 18px; max-width: 1100px; width: 100%; max-height: 95vh; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 25px 70px rgba(0,0,0,0.35), 0 4px 12px rgba(0,0,0,0.15); animation: cmZoomIn 0.3s ease; }
+        #collectionHistoryModal .cm-modal { background: #fff; border-radius: 18px; max-width: none; width: calc(100vw - 40px); max-height: 95vh; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 25px 70px rgba(0,0,0,0.35), 0 4px 12px rgba(0,0,0,0.15); animation: cmZoomIn 0.3s ease; }
         #collectionHistoryModal .cm-head { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
         #collectionHistoryModal .cm-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
         #collectionHistoryModal .cm-title-icon { width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
@@ -379,6 +379,9 @@ window.showSupplierCollectionHistory = async function (e, f, selectedPersonKey) 
         #collectionHistoryModal .cm-input:focus { border-color: #667eea; outline: none; box-shadow: 0 0 0 3px rgba(102,126,234,0.15); }
         #collectionHistoryModal .cm-btn { border: none; border-radius: 8px; padding: 7px 14px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
         #collectionHistoryModal .cm-btn-apply { background: #667eea; color: #fff; }
+        #collectionHistoryModal .cm-btn-report { background: rgba(255,255,255,0.2); color: #fff; }
+        #collectionHistoryModal .cm-amount-bar { background:linear-gradient(135deg, #2e7d32, #4caf50); color:white; text-align:center; padding:8px; font-size:14px; font-weight:700; display:flex; justify-content:space-between; gap:8px; }
+        #collectionHistoryModal .history-card strong { font-size:13px; }
         #collectionHistoryModal .cm-btn-reset { background: #6c757d; color: #fff; }
         #collectionHistoryModal .cm-btn:hover { filter: brightness(0.95); }
         #collectionHistoryModal .cm-range-chip { text-align: center; font-size: 11px; color: #555; margin-top: 2px; padding: 5px 8px; background: #e8eaf6; border-radius: 8px; }
@@ -419,6 +422,7 @@ window.showSupplierCollectionHistory = async function (e, f, selectedPersonKey) 
               <div class="cm-title-sub">${supplierDisplayName}<span class="cm-count-badge">${milkCount + paymentCount} All</span></div>
             </div>
           </div>
+          <button class="cm-btn cm-btn-report" onclick="window.openSupplierReport()" title="Report"><i class="fas fa-chart-line"></i> Report</button>
           <button class="cm-close" onclick="window.closeModal('collectionHistoryModal')" title="Close">&times;</button>
         </div>
         <div class="cm-body">
@@ -624,6 +628,20 @@ window.showSupplierCollectionHistory = async function (e, f, selectedPersonKey) 
   }, 100);
 };
 
+function formatShortDate(dateStr) {
+  if (!dateStr) return "-";
+  var d = new Date(dateStr);
+  if (isNaN(d.getTime())) return "-";
+  var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return String(d.getDate()).padStart(2, "0") + "-" + months[d.getMonth()];
+}
+function historySessionSymbol(record) {
+  return record && record.g == 1 ? "🌅" : (record && record.g == 2 ? "🌙" : "-");
+}
+function historyAnimalSymbol(animalType) {
+  return animalType == 1 ? "🐃" : (animalType == 2 ? "🐄" : "-");
+}
+
 // ============================================================
 // POPULATE MILK TABLE
 // ============================================================
@@ -644,13 +662,8 @@ function populateMilkTable(personRecords, pricingMap, personPayments) {
     var animalType = record.k
       ? parseInt(record.h) || 0
       : parseInt(pricing.f || pricing.a) || 0;
-    var personNm = personNameOf(record);
-    var animalName =
-      (animalType == 1 ? "🐃 " : animalType == 2 ? "🐄 " : "") +
-      (personNm ||
-        (animalType == 1 ? "Buffalo" : animalType == 2 ? "Cow" : "-"));
-    var sessionName =
-      record.g == 1 ? "🌅 Morning" : record.g == 2 ? "🌙 Evening" : "-";
+    var animalName = historyAnimalSymbol(animalType);
+    var sessionName = historySessionSymbol(record);
     var qty = parseFloat(record.i) || 0;
     var rate = parseFloat(pricing.i) || 0;
     var amount = parseFloat(record.j) || qty * rate;
@@ -713,14 +726,8 @@ function populateMilkCards(personRecords, pricingMap) {
     var animalType = record.k
       ? parseInt(record.h) || 0
       : parseInt(pricing.f || pricing.a) || 0;
-    var personNm = personNameOf(record);
-    var animalName =
-      (animalType == 1 ? "🐃 " : animalType == 2 ? "🐄 " : "") +
-      (personNm ||
-        (animalType == 1 ? "Buffalo" : animalType == 2 ? "Cow" : "-"));
-    var sessionName =
-      record.g == 1 ? "🌅 Morning" : record.g == 2 ? "🌙 Evening" : "-";
-    var sessionBadgeColor = record.g == 1 ? "#f9a825" : "#5c6bc0";
+    var animalName = historyAnimalSymbol(animalType);
+    var sessionName = historySessionSymbol(record);
     var qty = parseFloat(record.i) || 0;
     var snf = parseFloat(pricing.h) || 0;
     var fat = parseFloat(pricing.g) || 0;
@@ -729,20 +736,18 @@ function populateMilkCards(personRecords, pricingMap) {
 
     html += `
       <div class="history-card" data-date="${record.f}" data-animal="${animalType}" data-amount="${amount.toFixed(2)}" style="background:white; border-radius:12px; overflow:hidden; border:1.2px solid #444; box-shadow:0 2px 8px rgba(0,0,0,0.06);">
-        <div style="padding:8px 10px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; border-bottom:1px solid #f0f0f0;">
-          <span style="font-size:10px; font-weight:700; color:#1a237e; background:#e8eaf6; border:1px solid #c5cae9; padding:3px 8px; border-radius:12px; white-space:nowrap;">${formatDateDisplay(record.f)}</span>
-          <span style="font-size:10px; font-weight:700; color:white; background:${animalType == 1 ? '#e65100' : '#1565c0'}; padding:3px 8px; border-radius:12px; white-space:nowrap;">${animalName}</span>
-          <span style="font-size:9px; font-weight:700; color:white; background:${sessionBadgeColor}; padding:3px 8px; border-radius:12px; white-space:nowrap;">${sessionName}</span>
-        </div>
         <div style="padding:8px 10px;">
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px 8px; background:#f8f9fa; border-radius:8px; padding:6px 8px; font-size:10px; color:#666;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px 8px; background:#f8f9fa; border-radius:8px; padding:6px 8px; font-size:12px; color:#666;">
             <span>Liter <strong style="color:#1b5e20;">${window.fmtMilk(qty)}</strong></span>
             <span>Rate <strong style="color:#5c6bc0;">₹${rate.toFixed(2)}</strong></span>
             <span>Fat <strong style="color:#1565c0;">${window.fmtFat(fat)}</strong></span>
             <span>SNF <strong style="color:#e65100;">${window.fmtSnf(snf)}</strong></span>
           </div>
         </div>
-        <div style="background:linear-gradient(135deg, #2e7d32, #4caf50); color:white; text-align:center; padding:8px; font-size:14px; font-weight:700;">Total - ₹${amount.toFixed(2)}</div>
+        <div class="cm-amount-bar">
+          <span>${animalName} ${formatShortDate(record.f)} ${historySessionSymbol(record)}</span>
+          <span>Total - ₹${amount.toFixed(2)}</span>
+        </div>
       </div>
     `;
   });

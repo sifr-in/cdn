@@ -269,8 +269,8 @@ function showUserInfoModal() {
   `;
  const userTitle = modalContent.querySelector('#userInfoTitle');
  if (userTitle) {
-  userTitle.addEventListener('click', function () {
-   if (confirm("Do you want to log out?")) {
+  userTitle.addEventListener('click', async function () {
+   if (await window.my1Modal.confirm("Do you want to log out?")) {
     my1uzr = null;
     localStorage.setItem('my1uzr', null);
     modalResult.modalInstance.hide();
@@ -467,7 +467,7 @@ function setupL3EventListeners() {
          }
      });
  }
- 
+
  if (loginName) {
      loginName.addEventListener("input", validateGetOtpForm);
      loginName.addEventListener("blur", function () {
@@ -483,7 +483,7 @@ function setupL3EventListeners() {
          }
      });
  }
- 
+
  if (localName) {
      localName.addEventListener("blur", function () {
          const errorElement = document.getElementById("localNameError");
@@ -537,7 +537,7 @@ function setupL3EventListeners() {
    //if (name.length < 2) { document.getElementById("nameError").classList.remove("d-none"); loginName.classList.add("is-invalid"); return; }
    //if (!localNameSection.classList.contains("d-none") && localName.value.trim() !== "") {
    //    const hasEnglishChars = /[A-Za-z0-9]/.test(localName.value);
-   //    if (hasEnglishChars) { alert("Local name must not contain English letters or numbers"); document.getElementById("localNameError").classList.remove("d-none"); localName.classList.add("is-invalid"); return; }
+   //    if (hasEnglishChars) { my1Modal.ok("Local name must not contain English letters or numbers"); document.getElementById("localNameError").classList.remove("d-none"); localName.classList.add("is-invalid"); return; }
    //}
 
    let allDigitsFilled = true;
@@ -894,7 +894,7 @@ function set_innerHTML_of_shoLgnO() {
                     <!--
                     <div class="mb-3">
                         <label for="loginName" class="form-label">
-                            Name in English 
+                            Name in English
                             <i class="fas fa-expand-alt ms-1 text-muted" id="expandLocalName" style="cursor: pointer; font-size: 0.8rem;" title="Add name in local language"></i>
                         </label>
                         <input type="text" id="loginName" class="form-control" placeholder="Enter your name (min 2 chars)">
@@ -961,12 +961,12 @@ function setupOtpTextToggleLO() {
  const otpTextToggle = document.getElementById("lo-otpTextToggle");
  if (otpTextToggle) {
   updateOtpTextAppearanceLO();
-  otpTextToggle.addEventListener("click", function () {
+  otpTextToggle.addEventListener("click", async function () {
    if (isOtpSuppressed) {
     //keep this both massages as is;
-    if (confirm("Do you want to enable?")) { isOtpSuppressed = false; updateOtpTextAppearanceLO(); }
+    if (await window.my1Modal.confirm("Do you want to enable?")) { isOtpSuppressed = false; updateOtpTextAppearanceLO(); }
    } else {
-    if (confirm("Do you want to disable?")) { isOtpSuppressed = true; updateOtpTextAppearanceLO(); }
+    if (await window.my1Modal.confirm("Do you want to disable?")) { isOtpSuppressed = true; updateOtpTextAppearanceLO(); }
    }
   });
  }

@@ -3,7 +3,6 @@
 
     //var API = "https://my1.in/3/d.php";
     var MODAL_ID = "mrProfileDtlsModal";
-    var IMGVIEW_ID = "mrImageViewer";
 
     /* ---- unlock state (mirrors the old public app) -------------------------------- */
     var proflFullData = null;
@@ -321,38 +320,39 @@
         setTimeout(function () { if (ov.parentNode) ov.parentNode.removeChild(ov); }, 260);
     }
     function closeDetail() { closeModalById(MODAL_ID); }
-    function closeImageViewer() { closeModalById(IMGVIEW_ID); }
 
+    // Thin wrapper: the viewer itself lives in cmn/my1img.js so every app can use it.
+    var viewerWaitTimer = null;
     function openImageViewer(src) {
         if (!src) return;
-        closeImageViewer();
-        var ov = el('<div class="mrd-viewer" id="' + IMGVIEW_ID + '">' +
-            '<button type="button" class="mrd-viewer-x" data-vclose aria-label="Close"><i class="fas fa-xmark"></i></button>' +
-            '<div class="mrd-viewer-load spinner-border text-light" role="status"><span class="visually-hidden">Loading...</span></div>' +
-            '<img alt="Photo">' +
-            '</div>');
-        document.body.appendChild(ov);
-        requestAnimationFrame(function () { ov.classList.add("open"); });
-        ov.addEventListener("click", function (e) { if (e.target === ov) closeImageViewer(); });
-        ov.querySelector("[data-vclose]").addEventListener("click", closeImageViewer);
-        var fullImg = ov.querySelector("img");
-        var spin = ov.querySelector(".mrd-viewer-load");
-        var done = function (u) {
-            if (!ov.parentNode || !fullImg) return;
-            fullImg.src = u;
-            if (spin && spin.parentNode) spin.parentNode.removeChild(spin);
+        var opts = {
+            alt: "Photo",
+            resolve: (window.mrImg && typeof window.mrImg.load === "function") ? window.mrImg.load : null
         };
-        if (window.mrImg && typeof window.mrImg.load === "function") {
-            window.mrImg.load(src).then(done);
-        } else {
-            done(src);
+        if (window.my1img && typeof window.my1img.openViewer === "function") {
+            window.my1img.openViewer(src, opts);
+            return;
         }
+        if (viewerWaitTimer) clearInterval(viewerWaitTimer);
+        var tries = 0;
+        viewerWaitTimer = setInterval(function () {
+            if (window.my1img && typeof window.my1img.openViewer === "function") {
+                clearInterval(viewerWaitTimer);
+                viewerWaitTimer = null;
+                window.my1img.openViewer(src, opts);
+            } else if (++tries >= 40) {
+                clearInterval(viewerWaitTimer);
+                viewerWaitTimer = null;
+                toast("Image viewer is still loading. Please try again.", "warning");
+            }
+        }, 50);
     }
 
     document.addEventListener("keydown", function (e) {
         if (e.key !== "Escape") return;
-        if (document.getElementById(IMGVIEW_ID)) closeImageViewer();
-        else if (document.getElementById(MODAL_ID)) closeDetail();
+        // The shared viewer listens for Escape itself; don't also close the detail modal.
+        if (document.querySelector(".my1iv-overlay.open")) return;
+        if (document.getElementById(MODAL_ID)) closeDetail();
     });
 
     /* ---- detail modal -------------------------------------------------------------- */

@@ -651,12 +651,12 @@ function shareApp(opts) {
  var url = opts.url || window.location.href;
  var title = opts.title || document.title || 'My App';
  var text = opts.text || 'Check out this profile!';
- if (typeof Android !== 'undefined' && Android) {
-  if (typeof Android.shareApp === 'function') {
-   try { Android.shareApp(url, title, text); return; } catch (e) { }
-   try { Android.shareApp(); return; } catch (e) { }
+ var bridge = window.My1App || (typeof Android !== 'undefined' ? Android : null);
+ if (bridge) {
+  if (typeof bridge.shareApp === 'function') {
+   try { bridge.shareApp(url, title, text); return; } catch (e) { }
   }
-  if (typeof Android.shareUrl === 'function') { try { Android.shareUrl(url); return; } catch (e) { } }
+  if (typeof bridge.shareUrl === 'function') { try { bridge.shareUrl(url); return; } catch (e) { } }
  }
  if (navigator.share) {
   navigator.share({ title: title, text: text, url: url }).catch(function () { fallbackShare(url); });
@@ -667,7 +667,7 @@ function shareApp(opts) {
 
 function fallbackShare(url) {
  url = url || window.location.href;
- try { prompt('Copy this link:', url); } catch (e) { }
+ if (typeof window.my1CopyLink === 'function') window.my1CopyLink(url);
 }
 
 // Updated toggle button function with profile
@@ -692,7 +692,7 @@ function createDrawerToggleButton(menuItems = [], title = 'Menu', position = 'le
         `;
 
   toggleButton.innerHTML = `
-            <img data-lazy="${profileImageUrl}" 
+            <img data-lazy="${profileImageUrl}"
                  style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;"
                  alt="Profile"
                  loading="lazy" decoding="async"

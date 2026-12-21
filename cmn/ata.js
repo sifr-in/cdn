@@ -14,7 +14,7 @@ async function open_ata(...args) {
     //if modal apply these property to modal else apply to 'id_of_dv_to_set_processed_ata_dom_object'
     swh_ata_0replace_1append = args[3] || 0;
     //if 1 append the DOM HTML to 'id_of_dv_to_set_processed_ata_dom_object' else replace content of 'id_of_dv_to_set_processed_ata_dom_object'
-    
+
     fn_ata_generateAttendanceReport();
 }
 async function fn_ata_generateAttendanceReport() {
@@ -30,7 +30,7 @@ async function fn_ata_generateAttendanceReport() {
        await new Promise(resolve => setTimeout(resolve, 1000));
     }
   }else{
-    alert(response.ms);
+    my1Modal.ok(response.ms);
   }
 
   const classInfo = {
@@ -61,7 +61,7 @@ appData.divs = ["a","b","u"];
  modal.innerHTML = `
         <div class="at_modal_content" style="max-width: 95vw; width: 90%; padding: 2%;">
             <span class="at_modal_close">&times;</span>
-            
+
             <!-- New horizontally scrollable div for selects -->
             <div class="at_controls_container" style="overflow-x: auto; white-space: nowrap; padding-bottom: 10px;">
                 <div id="dv_ata_selects" style="display: inline-flex; gap: 20px; align-items: center;">
@@ -88,7 +88,7 @@ appData.divs = ["a","b","u"];
                     </div>
                 </div>
             </div>
-            
+
             <!-- Horizontal scrollable container for controls -->
             <div class="at_controls_container" style="overflow-x: auto; white-space: nowrap; padding-bottom: 10px;">
                 <div id="dv_ata_ctrls" style="display: inline-flex; gap: 20px; align-items: center;">
@@ -100,7 +100,7 @@ appData.divs = ["a","b","u"];
                         <label for="at_report_to_date"><i class="fas fa-calendar-alt"></i> To Date:</label><br>
                         <input type="date" id="at_report_to_date" class="at_date_picker" style="width: 150px;">
                     </div>
-                    
+
                     <div class="at_switch_container" style="display: inline-block;">
                         <span class="at_switch_label"><i class="fas fa-calendar-day"></i> Daily columns</span>
                         <label class="at_switch">
@@ -108,7 +108,7 @@ appData.divs = ["a","b","u"];
                             <span class="at_slider"></span>
                         </label>
                     </div>
-                    
+
                     <div class="at_switch_container" style="display: inline-block;">
                         <span class="at_switch_label"><i class="fas fa-percent"></i> Percentage sign</span>
                         <label class="at_switch">
@@ -116,7 +116,7 @@ appData.divs = ["a","b","u"];
                             <span class="at_slider"></span>
                         </label>
                     </div>
-                    
+
                     <div class="at_report_actions" style="display: inline-block;">
                         <button id="at_generate_report" class="at_primary_button">
                             <i class="fas fa-chart-bar"></i> Generate
@@ -124,7 +124,7 @@ appData.divs = ["a","b","u"];
                     </div>
                 </div>
             </div>
-            
+
             <div id="at_report_results_container" style="display: none; margin-top: 20px;">
                 <div class="at_report_table_container" style="max-height: 44vh; overflow: auto; border: 1px solid #ddd; margin-top: 10px;">
                     <table class="at_report_table" style="width: 100%; border-collapse: collapse;">
@@ -133,7 +133,7 @@ appData.divs = ["a","b","u"];
                         <tfoot></tfoot>
                     </table>
                 </div>
-                
+
                 <div class="at_report_export_actions" style="position: sticky; bottom: 0; background: white; color:black;border-top: 1px solid #ddd; display: flex; gap: 10px;">
                     <button id="at_export_pdf" class="at_export_button" title="Export PDF">
                         <i class="fas fa-file-pdf"></i>
@@ -189,52 +189,52 @@ subjectSelect.addEventListener('change', () => {
     const showPercentageSign = modal.querySelector('#at_show_percentage_sign').checked;
     const selectedClass = modal.querySelector('#at_select_class').value;
     const selectedDivision = modal.querySelector('#at_select_division').value;
-    
+
     // Get all selected subjects
     const selectedSubjects = Array.from(modal.querySelector('#at_select_subject').selectedOptions)
         .map(option => option.value);
-    
+
     // Save switch states to localStorage
     localStorage.setItem('attendanceReport_showDetailedColumns', showDetailedColumns);
     localStorage.setItem('attendanceReport_showPercentageSign', showPercentageSign);
-    
+
     if (!fromDate || !toDate) {
         showToast("Please select both dates");
         return;
     }
-    
+
     if (fromDate > toDate) {
         showToast("From date cannot be after To date");
         return;
     }
-    
+
     if (selectedSubjects.length === 0) {
         showToast("Please select at least one subject");
         return;
     }
-    
+
     try {
         const allAttendanceRecords = await dbDexieManager.getAllRecords(dbnm, `at${curYr}`) || [];
-        
+
         // Filter attendance records based on selections
-        const attendanceRecords = allAttendanceRecords.filter(record => 
-            record.f == selectedClass && 
-            record.g == selectedDivision && 
+        const attendanceRecords = allAttendanceRecords.filter(record =>
+            record.f == selectedClass &&
+            record.g == selectedDivision &&
             selectedSubjects.includes(record.h.toString())
         );
-        
+
         if (attendanceRecords.length === 0) {
             showToast("No attendance records found for this class");
-            alert("no records");
+            my1Modal.ok("no records");
             return;
         }
-        
+
         // Process the data to create a report
         const reportData = fn_ata_processAttendanceData(attendanceRecords, classInfo, fromDate, toDate, selectedSubjects);
-        
+
         // Display the report
         fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedColumns, showPercentageSign, selectedSubjects);
-        
+
     } catch (error) {
         console.error("Error generating report:", error);
         showToast("Error generating report");
@@ -267,30 +267,30 @@ function fn_ata_processAttendanceData(records, classInfo, fromDate, toDate, sele
             allDates: [] // Store all dates including Sundays
         }
     };
-    
+
     // Calculate total days in date range and actual days (excluding Sundays)
     const currentDate = new Date(fromDate);
     const endDate = new Date(toDate);
-    
+
     while (currentDate <= endDate) {
         report.summary.allDates.push(new Date(currentDate));
         report.summary.totalDays++;
-        
+
         // Check if it's not Sunday (day 0)
         if (currentDate.getDay() !== 0) {
             report.summary.actualDays++;
         }
-        
+
         currentDate.setDate(currentDate.getDate() + 1);
     }
-    
+
     // Group records by student roll number
     const studentsMap = {};
-    
+
     records.forEach(record => {
         const rollNumber = record.i;
         const subjectIndex = selectedSubjects.indexOf(record.h.toString());
-        
+
         if (!studentsMap[rollNumber]) {
             studentsMap[rollNumber] = {
                 rollNumber: rollNumber,
@@ -299,16 +299,16 @@ function fn_ata_processAttendanceData(records, classInfo, fromDate, toDate, sele
                 dailyStatus: Array(selectedSubjects.length).fill(null).map(() => ({}))
             };
         }
-        
+
         // Check each day in the date range for this subject
         report.summary.allDates.forEach(date => {
             const dayOfYear = getDayOfYear(date);
-            
+
             if (date.getDay() !== 0) {
                 // Only process weekdays
                 const status = record[`d${dayOfYear}`] || 0;
                 studentsMap[rollNumber].dailyStatus[subjectIndex][dayOfYear] = status;
-                
+
                 if (status === 1) {
                     studentsMap[rollNumber].presentCount[subjectIndex]++;
                     report.summary.presentDays[subjectIndex]++;
@@ -322,10 +322,10 @@ function fn_ata_processAttendanceData(records, classInfo, fromDate, toDate, sele
             }
         });
     });
-    
+
     // Convert the map to an array
     report.students = Object.values(studentsMap);
-    
+
     return report;
 }
 function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedColumns, showPercentageSign, selectedSubjects) {
@@ -333,24 +333,24 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
     const tableHead = modal.querySelector('.at_report_table thead');
     const tableBody = modal.querySelector('.at_report_table tbody');
     const tableFoot = modal.querySelector('.at_report_table tfoot');
-    
+
     // Show results container
     resultsContainer.style.display = 'block';
-    
+
     // Clear previous results
     tableHead.innerHTML = '';
     tableBody.innerHTML = '';
     tableFoot.innerHTML = '';
-    
+
     // Create table header
     const headerRow1 = document.createElement('tr');
     const headerRow2 = document.createElement('tr');
-    
+
     // Always show basic columns
     headerRow1.innerHTML = `
         <th rowspan="2" style="border: 1px solid #eee; padding: 8px; position: sticky; top: 0; background: white;color:black"><i class="fas fa-hashtag"></i>Ro.</th>
     `;
-    
+
     if (showDetailedColumns) {
         // Add date columns for all dates, including Sundays
         reportData.summary.allDates.forEach(date => {
@@ -364,7 +364,7 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
             dayNumCell.style.color = 'black';
             dayNumCell.style.whiteSpace = 'nowrap';
             dayNumCell.textContent = date.getDate(); // Just the day number
-            
+
             // Weekday initial cell (bottom row)
             const weekdayCell = document.createElement('th');
             weekdayCell.style.border = '1px solid #eee';
@@ -374,20 +374,20 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
             weekdayCell.style.background = date.getDay() === 0 ? '#f9f9f9' : 'white';
             weekdayCell.style.color = date.getDay() === 0 ? '#999' : 'black';
             weekdayCell.style.whiteSpace = 'nowrap';
-            
+
             // Get first letter of weekday
             const weekday = date.toLocaleDateString('en-US', { weekday: 'short' })[0];
             weekdayCell.textContent = weekday;
-            
+
             headerRow1.appendChild(dayNumCell);
             headerRow2.appendChild(weekdayCell);
         });
     }
-    
+
     // Add subject columns
     selectedSubjects.forEach((subjectId, index) => {
         const subjectName = reportData.subjectNames[index];
-        
+
         // Present header
         const presentHeader = document.createElement('th');
         presentHeader.colSpan = 2;
@@ -399,7 +399,7 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
         presentHeader.style.background = 'white';
         presentHeader.style.color = 'black';
         headerRow1.appendChild(presentHeader);
-        
+
         // Individual headers for P and A
         const pHeader = document.createElement('th');
         pHeader.textContent = 'P';
@@ -410,7 +410,7 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
         pHeader.style.background = 'white';
         pHeader.style.color = 'black';
         headerRow2.appendChild(pHeader);
-        
+
         const aHeader = document.createElement('th');
         aHeader.textContent = 'A';
         aHeader.style.border = '1px solid #eee';
@@ -421,7 +421,7 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
         aHeader.style.color = 'black';
         headerRow2.appendChild(aHeader);
     });
-    
+
     // Add total columns
     const totalHeader = document.createElement('th');
     totalHeader.colSpan = 3;
@@ -433,7 +433,7 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
     totalHeader.style.background = 'white';
     totalHeader.style.color = 'black';
     headerRow1.appendChild(totalHeader);
-    
+
     // Individual headers for Total P, Total A, and %
     const totalPHeader = document.createElement('th');
     totalPHeader.textContent = 'P';
@@ -444,7 +444,7 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
     totalPHeader.style.background = 'white';
     totalPHeader.style.color = 'black';
     headerRow2.appendChild(totalPHeader);
-    
+
     const totalAHeader = document.createElement('th');
     totalAHeader.textContent = 'A';
     totalAHeader.style.border = '1px solid #eee';
@@ -454,7 +454,7 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
     totalAHeader.style.background = 'white';
     totalAHeader.style.color = 'black';
     headerRow2.appendChild(totalAHeader);
-    
+
     const percentHeader = document.createElement('th');
     percentHeader.textContent = '%';
     percentHeader.style.border = '1px solid #eee';
@@ -464,32 +464,32 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
     percentHeader.style.background = 'white';
     percentHeader.style.color = 'black';
     headerRow2.appendChild(percentHeader);
-    
+
     tableHead.appendChild(headerRow1);
     tableHead.appendChild(headerRow2);
-    
+
     // Add student rows
     reportData.students.forEach(student => {
         const row = document.createElement('tr');
-        
+
         // Roll number column
         row.innerHTML = `<td style="border: 1px solid #eee; padding: 8px;">${student.rollNumber}</td>`;
-        
+
         if (showDetailedColumns) {
             // Add daily status cells for all dates
             reportData.summary.allDates.forEach(date => {
                 const dayOfYear = getDayOfYear(date);
-                
+
                 // For multiple subjects, we need to show status for each subject
                 selectedSubjects.forEach((subjectId, subjectIndex) => {
                     const status = student.dailyStatus[subjectIndex] ? student.dailyStatus[subjectIndex][dayOfYear] || 0 : 0;
-                    
+
                     const statusCell = document.createElement('td');
                     statusCell.style.border = '1px solid #eee';
                     statusCell.style.padding = '8px';
                     statusCell.style.textAlign = 'center';
                     statusCell.style.background = date.getDay() === 0 ? '#f9f9f9' : '';
-                    
+
                     if (date.getDay() === 0) {
                         statusCell.innerHTML = ''; // Blank for Sunday
                     } else if (status === 1) {
@@ -499,23 +499,23 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
                     } else {
                         statusCell.innerHTML = '-';
                     }
-                    
+
                     row.appendChild(statusCell);
                 });
             });
         }
-        
+
         // Add subject columns for each student
         let totalPresent = 0;
         let totalAbsent = 0;
-        
+
         selectedSubjects.forEach((subjectId, subjectIndex) => {
             const presentDays = student.presentCount[subjectIndex] || 0;
             const absentDays = student.absentCount[subjectIndex] || 0;
-            
+
             totalPresent += presentDays;
             totalAbsent += absentDays;
-            
+
             // Present days cell
             const presentCell = document.createElement('td');
             presentCell.style.border = '1px solid #eee';
@@ -523,7 +523,7 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
             presentCell.style.textAlign = 'center';
             presentCell.textContent = presentDays;
             row.appendChild(presentCell);
-            
+
             // Absent days cell
             const absentCell = document.createElement('td');
             absentCell.style.border = '1px solid #eee';
@@ -532,11 +532,11 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
             absentCell.textContent = absentDays;
             row.appendChild(absentCell);
         });
-        
+
         // Add total columns
         const totalDays = reportData.summary.actualDays * selectedSubjects.length;
         const percentage = totalDays > 0 ? Math.round((totalPresent / totalDays) * 100) : 0;
-        
+
         // Total present cell
         const totalPresentCell = document.createElement('td');
         totalPresentCell.style.border = '1px solid #eee';
@@ -544,7 +544,7 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
         totalPresentCell.style.textAlign = 'center';
         totalPresentCell.textContent = totalPresent;
         row.appendChild(totalPresentCell);
-        
+
         // Total absent cell
         const totalAbsentCell = document.createElement('td');
         totalAbsentCell.style.border = '1px solid #eee';
@@ -552,7 +552,7 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
         totalAbsentCell.style.textAlign = 'center';
         totalAbsentCell.textContent = totalAbsent;
         row.appendChild(totalAbsentCell);
-        
+
         // Percentage cell
         const percentCell = document.createElement('td');
         percentCell.style.border = '1px solid #eee';
@@ -560,18 +560,18 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
         percentCell.style.textAlign = 'center';
         percentCell.textContent = `${percentage}${showPercentageSign ? '%' : ''}`;
         row.appendChild(percentCell);
-        
+
         tableBody.appendChild(row);
     });
-    
+
     // Add footer with totals
     const footerRow = document.createElement('tr');
     footerRow.style.fontWeight = 'bold';
     footerRow.style.backgroundColor = '#f5f5f5';
-    
+
     // Roll number column
     footerRow.innerHTML = `<td style="border: 1px solid #eee; padding: 8px;">Total</td>`;
-    
+
     if (showDetailedColumns) {
         // Add empty cells for detailed columns
         const colspan = reportData.summary.allDates.length * selectedSubjects.length;
@@ -579,18 +579,18 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
             ${reportData.summary.allDates.length} days
         </td>`;
     }
-    
+
     // Add subject totals
     let grandTotalPresent = 0;
     let grandTotalAbsent = 0;
-    
+
     selectedSubjects.forEach((subjectId, subjectIndex) => {
         const subjectPresent = reportData.summary.presentDays[subjectIndex] || 0;
         const subjectAbsent = reportData.summary.absentDays[subjectIndex] || 0;
-        
+
         grandTotalPresent += subjectPresent;
         grandTotalAbsent += subjectAbsent;
-        
+
         footerRow.innerHTML += `
             <td style="border: 1px solid #eee; padding: 8px; text-align: center;">
                 ${subjectPresent}
@@ -600,11 +600,11 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
             </td>
         `;
     });
-    
+
     // Add grand totals
     const totalDays = reportData.summary.actualDays * selectedSubjects.length;
     const percentage = totalDays > 0 ? Math.round((grandTotalPresent / totalDays) * 100) : 0;
-    
+
     footerRow.innerHTML += `
         <td style="border: 1px solid #eee; padding: 8px; text-align: center;">
             ${grandTotalPresent}
@@ -616,20 +616,20 @@ function fn_ata_displayReportResults(reportData, classInfo, modal, showDetailedC
             ${percentage}${showPercentageSign ? '%' : ''}
         </td>
     `;
-    
+
     tableFoot.appendChild(footerRow);
-    
+
     // Set up export buttons
     modal.querySelector('#at_export_pdf').addEventListener('click', () => {
         playClickSound();
         fn_ata_exportToPDF(reportData, classInfo, showDetailedColumns, showPercentageSign, selectedSubjects);
     });
-    
+
     modal.querySelector('#at_export_csv').addEventListener('click', () => {
         playClickSound();
         fn_ata_exportToCSV(reportData, classInfo, showDetailedColumns, showPercentageSign, selectedSubjects);
     });
-    
+
     modal.querySelector('#at_print_report').addEventListener('click', () => {
         playClickSound();
         fn_ata_printReport(reportData, classInfo, showDetailedColumns, showPercentageSign, selectedSubjects);
@@ -794,12 +794,12 @@ function createModal(content) {
             ${content}
         </div>
     `;
-    
+
     // Close modal functionality
     modal.querySelector('.close').addEventListener('click', () => {
         modal.style.display = 'none';
     });
-    
+
     return modal;
 }
 function applyDisplayProperties(element) {
@@ -816,60 +816,60 @@ style.textContent = `
         margin: 20px;
         overflow-x: auto;
     }
-    
+
     .date-filters {
         padding: 10px;
         background: #f5f5f5;
         border-radius: 5px;
     }
-    
+
     .date-filters label {
         margin: 0 10px;
     }
-    
+
     .date-filters input {
         margin-right: 20px;
         padding: 5px;
     }
-    
+
     .attendance-table {
         width: 100%;
         border-collapse: collapse;
         margin-top: 10px;
     }
-    
+
     .attendance-table th,
     .attendance-table td {
         border: 1px solid #ddd;
         padding: 8px;
         text-align: center;
     }
-    
+
     .attendance-table th {
         background-color: #f2f2f2;
         font-weight: bold;
     }
-    
+
     .status-cell {
         width: 40px;
         height: 40px;
     }
-    
+
     .status-present {
         background-color: #4CAF50;
         color: white;
     }
-    
+
     .status-orange {
         background-color: #FF9800;
         color: white;
     }
-    
+
     .status-absent {
         background-color: #e0e0e0;
         color: #666;
     }
-    
+
     .modal {
         display: block;
         position: fixed;
@@ -880,7 +880,7 @@ style.textContent = `
         height: 100%;
         background-color: rgba(0,0,0,0.5);
     }
-    
+
     .modal-content {
         background-color: #fefefe;
         margin: 5% auto;
@@ -892,7 +892,7 @@ style.textContent = `
         overflow-y: auto;
         position: relative;
     }
-    
+
     .close {
         color: #aaa;
         float: right;
@@ -903,7 +903,7 @@ style.textContent = `
         right: 20px;
         top: 10px;
     }
-    
+
     .close:hover {
         color: black;
     }

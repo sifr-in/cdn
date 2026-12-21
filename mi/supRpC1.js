@@ -296,17 +296,66 @@
 
   function animalOf(r, pricingMap) {
     if (r.k) return parseInt(r.h) || 0;
-    var p = pricingMap[r.h];
+    var p = pricingMap[r.animalCode || r.h];
     return p ? parseInt(p.f || p.a) || 0 : 0;
   }
 
   function pricingOf(r, pricingMap) {
-    var id = r.k || r.h;
+    var id = r.k || r.animalCode || r.h;
     return pricingMap[id] || {};
   }
 
   function billLabel() {
     return T[state.lang] || T.mr;
+  }
+
+  function applyReportRange(personKey) {
+    var supFrom = "";
+    var supTo = "";
+    var supplRec =
+      (dataStore.c || []).find(function (x) {
+        return parseInt(x && x.a) === parseInt(supplier.a);
+      }) || null;
+    if (supplRec) {
+      var supplC1 = parseC1Value(supplRec.c1);
+      var supplMlk = (supplC1 && supplC1.mlk) || {};
+      Object.keys(supplMlk).some(function (sid) {
+        var entries = mlkEntries(supplMlk[sid]);
+        for (var i = 0; i < entries.length; i++) {
+          var one = entries[i] || {};
+          var pk = String(sid) + "_" + String(one.ty === undefined || one.ty === null ? "" : one.ty);
+          if (personKey && pk !== String(personKey)) continue;
+          var b = one.b || {};
+          var fr = convertDDMMYYYY(b.fr);
+          var to = convertDDMMYYYY(b.to);
+          if (fr && to) {
+            supFrom = fr;
+            supTo = to;
+            return true;
+          }
+        }
+        return false;
+      });
+    }
+    if (!supFrom || !supTo) {
+      var supDates = (dataStore.mi || [])
+        .filter(function (r) {
+          if (parseInt(r.e) !== parseInt(supplier.a) || !r.f) return false;
+          if (personKey && String(r.animalCode) !== String(personKey)) return false;
+          return true;
+        })
+        .map(function (r) { return r.f; })
+        .sort();
+      if (supDates.length) {
+        supFrom = supDates[0];
+        supTo = supDates[supDates.length - 1];
+      }
+    }
+    var range = currentMonthRange();
+    state.from = supFrom || range.from;
+    state.to = supTo || range.to;
+    state.billNo =
+      "BILL-" + (supplier.a || "") + "-" + state.from.substr(0, 7).replace("-", "");
   }
 
   window.showCollectionReports = async function (selectedPersonKey) {
@@ -365,7 +414,7 @@
               var rt = d.rt || {};
               if (d.i === undefined && d.j === undefined) return;
               allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 1, h: ty, i: d.i, j: d.j, k: null, animalCode: personKey });
-              allPricing.push({ a: ty, f: ty, g: rt.g, h: rt.h, i: rt.i });
+              allPricing.push({ a: ty, f: ty, g: rt.g, h: rt.h, i: rt.i, animalCode: personKey });
             });
             Object.keys(e).forEach(function (date) {
               var d = e[date] || {};
@@ -453,56 +502,8 @@
       return;
     }
 
-    // Default the report range to the supplier's c1 billing period (or the
-    // span of their milk records) instead of the current calendar month, so
-    // historical collection data is visible immediately.
-    var supFrom = "";
-    var supTo = "";
-    var supplRec =
-      (allSuppliers || []).find(function (x) {
-        return parseInt(x && x.a) === parseInt(supplier.a);
-      }) || null;
-    if (supplRec) {
-      var supplC1 = parseC1Value(supplRec.c1);
-      var supplMlk = (supplC1 && supplC1.mlk) || {};
-      Object.keys(supplMlk).some(function (sid) {
-        var entries = mlkEntries(supplMlk[sid]);
-        for (var i = 0; i < entries.length; i++) {
-          var one = entries[i] || {};
-          var pk = String(sid) + "_" + String(one.ty === undefined || one.ty === null ? "" : one.ty);
-          if (selectedPersonKey && pk !== selectedPersonKey) continue;
-          var b = one.b || {};
-          var fr = convertDDMMYYYY(b.fr);
-          var to = convertDDMMYYYY(b.to);
-          if (fr && to) {
-            supFrom = fr;
-            supTo = to;
-            return true;
-          }
-        }
-        return false;
-      });
-    }
-    if (!supFrom || !supTo) {
-      var supDates = (dataStore.mi || [])
-        .filter(function (r) {
-          if (parseInt(r.e) !== parseInt(supplier.a) || !r.f) return false;
-          if (selectedPersonKey && String(r.animalCode) !== String(selectedPersonKey)) return false;
-          return true;
-        })
-        .map(function (r) { return r.f; })
-        .sort();
-      if (supDates.length) {
-        supFrom = supDates[0];
-        supTo = supDates[supDates.length - 1];
-      }
-    }
-
-    var range = currentMonthRange();
-    state.from = supFrom || range.from;
-    state.to = supTo || range.to;
-    state.billNo =
-      "BILL-" + (supplier.a || "") + "-" + state.from.substr(0, 7).replace("-", "");
+    // Default the report range to the selected person's billing period / data span.
+    applyReportRange(selectedPersonKey);
 
     // Open preselected on the chip's person when one was chosen; otherwise
     // default to the first animal id actually present for this account
@@ -919,17 +920,10 @@
     var supplierId = parseInt(supplier.a);
     var rows = [];
     var ws = window[my1uzr.worknOnPg] || {};
-    var filterByPerson = parseInt((ws.clientConfig && ws.clientConfig.reptsDeductByPerson) || 0, 10) === 1;
-    var selectedSid = state.personSid ? String(state.personSid) : null;
-    if (!selectedSid && filterByPerson) {
-      var list = supplierPersons();
-      for (var pi = 0; pi < list.length; pi++) {
-        if (String(list[pi].ty) === String(state.animal)) { selectedSid = list[pi].sid; break; }
-      }
-    }
+    var selectedSid = state.personSid ? String(state.personSid) : "";
     dataStore.r.forEach(function (rec) {
       if (parseInt(rec.h) !== supplierId) return;
-      if (filterByPerson && selectedSid && String(rec.animalCode) !== selectedSid) return;
+      if (selectedSid && String(rec.animalCode) !== selectedSid) return;
       var dStr = rec.k || "";
       if (!dStr) return;
       var inRange = (dStr >= state.from && dStr <= state.to);
@@ -986,9 +980,11 @@
     state.billNo = billNo;
 
     var supplierId = parseInt(supplier.a);
+    var selectedSid = state.personSid ? String(state.personSid) : "";
     var pricingMap = {};
     dataStore.mb.forEach(function (p) {
       pricingMap[p.a] = p;
+      if (p.animalCode) pricingMap[p.animalCode] = p;
     });
 
     var fromDate = parseDateLocal(from);
@@ -998,6 +994,7 @@
     var rowsMap = {};
     dataStore.mi.forEach(function (r) {
       if (parseInt(r.e) !== supplierId) return;
+      if (selectedSid && String(r.animalCode) !== selectedSid) return;
       if (animalOf(r, pricingMap) !== animal) return;
       var dObj = parseDateLocal(r.f);
       if (fromDate && dObj < fromDate) return;
@@ -1293,6 +1290,7 @@
         }
       }
     }
+    applyReportRange(state.personSid);
     syncSegActive();
     repRender();
   };

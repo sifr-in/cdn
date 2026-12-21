@@ -88,7 +88,7 @@ function handl_o_rspons(response) {
             } else {
 
                 if (response.ms != null) {
-                    alert(response.ms);
+                    my1Modal.ok(response.ms);
                 }
             }
         } catch (error) {
@@ -130,17 +130,17 @@ dbDexieManager.updateRecord = async function (dbName, tableName, record, keyFiel
             await table.put(record);
             return true;
         }
-        
+
         // Fallback to raw IndexedDB
         const db = await new Promise((resolve, reject) => {
             const request = indexedDB.open(dbName);
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
         });
-        
+
         const transaction = db.transaction([tableName], 'readwrite');
         const store = transaction.objectStore(tableName);
-        
+
         return new Promise((resolve, reject) => {
             const request = store.put(record);
             request.onsuccess = () => {

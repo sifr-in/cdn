@@ -2,9 +2,27 @@ class DexieDBManager {
  constructor() {
   this.dbCache = new Map();
   this.versionCache = new Map();
+  this.versionStorageKey = "my1_in_indexedDBs_ver";
   this.operationQueue = new Map(); // Queue for each database
   this.maxRetries = 3; // Maximum retry attempts for locked DB
   this.retryDelay = 100; // Initial delay between retries in ms
+ }
+ getPersistedVersion(dbName) {
+  try {
+   const store = JSON.parse(localStorage.getItem(this.versionStorageKey) || "{}");
+   return parseInt(store[dbName], 10) || 0;
+  } catch (e) {
+   return 0;
+  }
+ }
+ setPersistedVersion(dbName, version) {
+  try {
+   const store = JSON.parse(localStorage.getItem(this.versionStorageKey) || "{}");
+   store[dbName] = version;
+   localStorage.setItem(this.versionStorageKey, JSON.stringify(store));
+  } catch (e) {
+   console.warn("Failed to persist version for " + dbName, e);
+  }
  }
  // Helper method to queue operations
  async queueOperation(dbName, operation) {
@@ -80,7 +98,12 @@ class DexieDBManager {
    for (let attempt = 1; attempt <= this.maxRetries; attempt++) {
     try {
      let db = this.dbCache.get(dbName) || new Dexie(dbName);
-     const currentVersion = this.versionCache.get(dbName) || 1;
+     const storedVersion = this.getPersistedVersion(dbName);
+     const currentVersion = Math.max(
+      this.versionCache.get(dbName) || 0,
+      storedVersion,
+      db.verno || 0
+     );
      const newVersion = currentVersion + 1;
 
      if (db.isOpen()) await db.close();
@@ -110,6 +133,7 @@ class DexieDBManager {
       if (db && db.isOpen()) await db.close();
       this.dbCache.set(dbName, tempDb);
       this.versionCache.set(dbName, newVersion);
+      this.setPersistedVersion(dbName, newVersion);
       return;
      } catch (openError) {
       await tempDb.close();
@@ -400,6 +424,26 @@ class DexieDBManager {
 
   return result;
  }
+// Open (or create) a connection using the last persisted version + schema so
+// already-upgraded databases do not fail to open with a bare Dexie instance.
+async openExisting(dbName) {
+ const db = new Dexie(dbName);
+ const storedVersion = this.getPersistedVersion(dbName);
+ const allSchemas = JSON.parse(localStorage.getItem("my1_in_indexedDBs") || "[]");
+ const schema = {};
+ for (const s of allSchemas) {
+  const actualName = s.tb.includes('~') ? s.tb.replace('~', '') : s.tb;
+  schema[actualName] = s.ix;
+ }
+ const targetVersion = storedVersion > 0 ? storedVersion : 1;
+ db.version(targetVersion).stores(schema);
+ try {
+  await db.open();
+ } catch (e) {
+  await db.close().catch(() => { });
+ }
+ return db;
+}
 async ensureDbOpen(dbName) {
   let db = this.dbCache.get(dbName);
   if (!db || (typeof db.isOpen === 'function' && !db.isOpen())) {

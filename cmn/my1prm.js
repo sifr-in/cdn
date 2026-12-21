@@ -70,7 +70,7 @@ function showGivePermissionsModal() {
   headerRow.style.position = 'sticky';
   headerRow.style.top = '0';
   headerRow.style.zIndex = '10';
-  
+
   const headers = ['Expiry', 'Description', 'Actions'];
   headers.forEach(headerText => {
     const th = document.createElement('th');
@@ -81,39 +81,39 @@ function showGivePermissionsModal() {
     th.style.backgroundColor = '#f2f2f2'; // Ensure background color is set for sticky header
     headerRow.appendChild(th);
   });
-  
+
   thead.appendChild(headerRow);
   table.appendChild(thead);
 
   // Create table body
   const tbody = document.createElement('tbody');
-  
+
   my1uzr.ffp.forEach(item => {
 
     const row = document.createElement('tr');
     row.style.borderBottom = '1px solid #ddd';
-    
+
     // Expiry column with progress indicator
     const expiryCell = document.createElement('td');
     expiryCell.style.padding = '10px';
     expiryCell.style.position = 'relative';
-    
+
     // Display the date
     const dateText = document.createElement('div');
     dateText.textContent = item.j;
     expiryCell.appendChild(dateText);
-    
+
     // Calculate days remaining
     const expiryDate = new Date(item.j);
     const today = new Date();
     today.setHours(0, 0, 0, 0); // Normalize to start of day
     const timeDiff = expiryDate.getTime() - today.getTime();
     let daysRemaining = Math.ceil(timeDiff / (1000 * 3600 * 24));
-    
+
     // Cap the days remaining for display purposes (365 days max for the indicator)
     const displayDays = Math.min(daysRemaining, 365);
     const daysPercentage = Math.min(displayDays / 365, 1); // Cap at 1 (100%)
-    
+
     // Create gradient line container
     const lineContainer = document.createElement('div');
     lineContainer.style.width = '100%';
@@ -122,7 +122,7 @@ function showGivePermissionsModal() {
     lineContainer.style.borderRadius = '2px';
     lineContainer.style.marginTop = '5px';
     lineContainer.style.position = 'relative';
-    
+
     // Create indicator dot
     const indicatorDot = document.createElement('div');
     indicatorDot.style.position = 'absolute';
@@ -135,29 +135,29 @@ function showGivePermissionsModal() {
     indicatorDot.style.backgroundColor = 'black';
     indicatorDot.style.border = '1px solid white';
     indicatorDot.style.boxShadow = '0 0 2px rgba(0,0,0,0.3)';
-    
+
     lineContainer.appendChild(indicatorDot);
     expiryCell.appendChild(lineContainer);
-    
+
     // Add tooltip with days remaining
     let tooltipText = `${daysRemaining} days remaining`;
     if (daysRemaining > 365) {
       tooltipText += ` (display capped at 365 days)`;
     }
     lineContainer.title = tooltipText;
-    
+
     row.appendChild(expiryCell);
-    
+
     // Description column
     const nmCell = document.createElement('td');
     nmCell.innerHTML = item.fn + "<br>a:"+item.a+"; g:"+item.g+"; h:"+item.h+"; i:"+item.i+"; k:"+item.k+"; l:"+item.l;
     nmCell.style.padding = '10px';
     row.appendChild(nmCell);
-    
+
     // Action column
     const actionCell = document.createElement('td');
     actionCell.style.padding = '10px';
-    
+
     const actionButton = document.createElement('button');
     actionButton.textContent = 'gv perm';
     actionButton.style.padding = '5px 10px';
@@ -169,22 +169,22 @@ function showGivePermissionsModal() {
     actionButton.onclick = function() {
       shoMonoModalForPrm(item);
     };
-    
+
     actionCell.appendChild(actionButton);
     row.appendChild(actionCell);
-    
+
     tbody.appendChild(row);
   });
 
   table.appendChild(tbody);
   tableContainer.appendChild(table);
   tableOuterContainer.appendChild(tableContainer);
-  
+
   // Assemble modal
   modalContent.appendChild(closeButton);
   modalContent.appendChild(title);
   modalContent.appendChild(tableOuterContainer);
-  
+
   modal.appendChild(modalContent);
 
   // Add modal to body
@@ -234,20 +234,20 @@ if(i202tem){
 }
 
   } else {
-   alert(response.ms);
+   my1Modal.ok(response.ms);
   }
  }
 } catch (error) {
  if (error.message.includes("timed out")) {
-  alert("Error: timed out - " + error.message);
+  my1Modal.ok("Error: timed out - " + error.message);
  } else {
-  alert("Error: " + error.message);
+  my1Modal.ok("Error: " + error.message);
  }
 }
 }
 function shoMonoModalForPrm(item) {
   // Find existing permissions for this function
-  const existingPermissions = my1uzr.fnf.filter(fnfItem => 
+  const existingPermissions = my1uzr.fnf.filter(fnfItem =>
     fnfItem.l == item.cid && fnfItem.g == item.g && fnfItem.h == item.h
   );
 
@@ -265,12 +265,12 @@ function shoMonoModalForPrm(item) {
       return true;
     }
   });
-  
+
   const permsUsedCnt = (existingPermissions.length - expiredPermissions.length);
-  
+
   // Calculate available slots
   const availableSlots = item.k - permsUsedCnt;
-  
+
   // Create modal container
   const modal = document.createElement('div');
   modal.id = 'mobileNumberModal';
@@ -321,12 +321,12 @@ function shoMonoModalForPrm(item) {
   infoContainer.style.marginBottom = '15px';
   infoContainer.style.padding = '10px';
   infoContainer.style.borderRadius = '4px';
-  
+
   // Get the item's expiry date for validation
   const itemExpiryDate = new Date(item.j);
   const now = new Date();
   const isExpired = itemExpiryDate < now;
-  
+
   if (isExpired) {
     infoContainer.style.backgroundColor = '#ff8787'; // Red for expired
   } else {
@@ -347,16 +347,16 @@ function shoMonoModalForPrm(item) {
   // Create permissions table
   const tableContainer = document.createElement('div');
   tableContainer.style.margin = '15px 0';
-  
+
   const table = document.createElement('table');
   table.style.width = '100%';
   table.style.borderCollapse = 'collapse';
-  
+
   // Create table header
   const thead = document.createElement('thead');
   const headerRow = document.createElement('tr');
   headerRow.style.backgroundColor = '#f2f2f2';
-  
+
   const headers = ['Mobile Number', 'Permission Until', 'Actions'];
   headers.forEach(headerText => {
     const th = document.createElement('th');
@@ -366,39 +366,39 @@ function shoMonoModalForPrm(item) {
     th.style.borderBottom = '1px solid #ddd';
     headerRow.appendChild(th);
   });
-  
+
   thead.appendChild(headerRow);
   table.appendChild(thead);
 
   // Create table body
   const tbody = document.createElement('tbody');
-  
+
   // Add existing permissions
   existingPermissions.forEach(permission => {
     const row = document.createElement('tr');
     row.style.borderBottom = '1px solid #ddd';
-    
+
     // Mobile number cell
     const mobileCell = document.createElement('td');
     mobileCell.textContent = permission.e;
     mobileCell.style.padding = '10px';
     row.appendChild(mobileCell);
-    
+
     // Expiry date cell
     const expiryCell = document.createElement('td');
     expiryCell.style.padding = '10px';
-    
+
     const dateInput = document.createElement('input');
     dateInput.type = 'datetime-local';
     dateInput.style.width = '100%';
     dateInput.style.padding = '8px';
     dateInput.style.border = '1px solid #ddd';
     dateInput.style.borderRadius = '4px';
-    
+
     // Set max date to item.j (expiry date)
     const maxDateString = convertToDateTimeWithT(itemExpiryDate);
     dateInput.max = maxDateString;
-    
+
     // Set current permission date
     if (permission.j && permission.j !== "0000-00-00 00:00:00") {
       try {
@@ -411,14 +411,14 @@ function shoMonoModalForPrm(item) {
         // Handle date parsing error
       }
     }
-    
+
     expiryCell.appendChild(dateInput);
     row.appendChild(expiryCell);
-    
+
     // Actions cell
     const actionCell = document.createElement('td');
     actionCell.style.padding = '10px';
-    
+
     // Add update button for existing permissions
     const updateButton = document.createElement('button');
     updateButton.textContent = 'update';
@@ -431,25 +431,25 @@ function shoMonoModalForPrm(item) {
     updateButton.style.marginRight = '5px';
     updateButton.onclick = async function() {
       const selectedDateTime = dateInput.value;
-      
+
       if (!selectedDateTime) {
-        alert('Please select a date and time');
+        my1Modal.ok('Please select a date and time');
         dateInput.focus();
         return;
       }
-      
+
       const selectedDate = new Date(selectedDateTime);
       const now = new Date();
-      
+
       // Validate that selected date is not greater than item's expiry date
       if (selectedDate > itemExpiryDate) {
-        alert(`date-time cannot be more than your own expiry, date-time: ${item.j}`);
+        my1Modal.ok(`date-time cannot be more than your own expiry, date-time: ${item.j}`);
         return;
       }
-      
+
       // Check if the selected date is in the past
       if (selectedDate <= now) {
-        const confirmStop = confirm('The selected date is in the past. Do you want to stop the permissions for this number?');
+        const confirmStop = await window.my1Modal.confirm('The selected date is in the past. Do you want to stop the permissions for this number?');
         if (!confirmStop) {
           return;
         }
@@ -459,27 +459,27 @@ function shoMonoModalForPrm(item) {
         // Set mode to 3 (update permission) if date is in the future
         await managPrmOfGvnNo(permission.e, 1, item.g, item.h, selectedDateTime, 0, item);
       }
-      
+
       // Refresh the modal to show the updated permission
     //   document.body.removeChild(modal);
     //   shoMonoModalForPrm(item);
     };
-    
+
     actionCell.appendChild(updateButton);
     row.appendChild(actionCell);
-    
+
     tbody.appendChild(row);
   });
-  
+
   // Add input rows for available slots
   for (let i = 0; i < availableSlots; i++) {
     const row = document.createElement('tr');
     row.style.borderBottom = '1px solid #ddd';
-    
+
     // Mobile number input cell
     const mobileCell = document.createElement('td');
     mobileCell.style.padding = '10px';
-    
+
     const mobileInput = document.createElement('input');
     mobileInput.type = 'tel';
     mobileInput.placeholder = 'Enter 10-digit mobile number';
@@ -488,40 +488,40 @@ function shoMonoModalForPrm(item) {
     mobileInput.style.border = '1px solid #ddd';
     mobileInput.style.borderRadius = '4px';
     mobileInput.maxLength = 10;
-    
+
     // Only allow numbers in mobile input
     mobileInput.addEventListener('input', function(e) {
       this.value = this.value.replace(/[^0-9]/g, '');
     });
-    
+
     mobileCell.appendChild(mobileInput);
     row.appendChild(mobileCell);
-    
+
     // Date input cell
     const dateCell = document.createElement('td');
     dateCell.style.padding = '10px';
-    
+
     const dateInput = document.createElement('input');
     dateInput.type = 'datetime-local';
     dateInput.style.width = '100%';
     dateInput.style.padding = '8px';
     dateInput.style.border = '1px solid #ddd';
     dateInput.style.borderRadius = '4px';
-    
+
     // Set max date to item.j (expiry date)
     const maxDateString = convertToDateTimeWithT(itemExpiryDate);
     dateInput.max = maxDateString;
-    
+
     // Set default to current date/time
     dateInput.value = convertToDateTimeWithT(new Date());
-    
+
     dateCell.appendChild(dateInput);
     row.appendChild(dateCell);
-    
+
     // Action cell
     const actionCell = document.createElement('td');
     actionCell.style.padding = '10px';
-    
+
     const addButton = document.createElement('button');
     addButton.textContent = 'giv perm';
     addButton.style.padding = '5px 10px';
@@ -530,81 +530,81 @@ function shoMonoModalForPrm(item) {
     addButton.style.border = 'none';
     addButton.style.borderRadius = '4px';
     addButton.style.cursor = 'pointer';
-    
+
     // Function to check if inputs are valid
     function checkInputsValidity() {
       const mobileValue = mobileInput.value.trim();
       const dateValue = dateInput.value;
       const selectedDate = new Date(dateValue);
       const now = new Date();
-      
+
       // Check if selected date is not greater than item's expiry date
       const isDateValid = selectedDate > now && selectedDate <= itemExpiryDate;
       const isMobileValid = /^\d{10}$/.test(mobileValue);
-      
+
       const isValid = isMobileValid && isDateValid;
-      
+
       addButton.disabled = !isValid;
       addButton.style.backgroundColor = isValid ? '#5cb85c' : '#cccccc';
       addButton.style.cursor = isValid ? 'pointer' : 'not-allowed';
     }
-    
+
     // Initial check
     checkInputsValidity();
-    
+
     // Add event listeners
     mobileInput.addEventListener('input', checkInputsValidity);
     dateInput.addEventListener('change', checkInputsValidity);
     dateInput.addEventListener('input', checkInputsValidity);
-    
+
     addButton.onclick = async function() {
       const mobileNumber = mobileInput.value.trim();
       const selectedDateTime = dateInput.value;
-      
+
       // Validate inputs (should already be valid from checkInputsValidity)
       if (!/^\d{10}$/.test(mobileNumber)) {
-        alert('Please enter a valid 10-digit mobile number');
+        my1Modal.ok('Please enter a valid 10-digit mobile number');
         mobileInput.focus();
         return;
       }
-      
+
       if (!selectedDateTime) {
-        alert('Please select a date and time');
+        my1Modal.ok('Please select a date and time');
         dateInput.focus();
         return;
       }
-      
+
       const selectedDate = new Date(selectedDateTime);
       const now = new Date();
-      
+
       if (selectedDate <= now) {
-        alert('Please select a future date and time');
+        my1Modal.ok('Please select a future date and time');
         return;
       }
-      
+
       // Validate that selected date is not greater than item's expiry date
       if (selectedDate > itemExpiryDate) {
-        alert(`date-time cannot be more than your own expiry, date-time: ${item.j}`);
+        my1Modal.ok(`date-time cannot be more than your own expiry, date-time: ${item.j}`);
         return;
       }
-      
+
       // Call the function with all parameters (mode 1 for new permission)
       await managPrmOfGvnNo(mobileNumber, 1, item.g, item.h, selectedDateTime, 0, item);
-      
+
       // Refresh the modal to show the new permission
       document.body.removeChild(modal);
       shoMonoModalForPrm(item);
     };
-    
+
     actionCell.appendChild(addButton);
     row.appendChild(actionCell);
-    
+
     tbody.appendChild(row);
   }
-  
+
   table.appendChild(tbody);
   tableContainer.appendChild(table);
-  
+
   // Add message if no available slots
   if (availableSlots <= 0) {
     const noSlotsMessage = document.createElement('div');

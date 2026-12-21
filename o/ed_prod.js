@@ -123,14 +123,14 @@ let _saveCtx = null;
         html += `
             <div class="pricing-item-form mt-3" style="background:#f8f9fa;padding:12px;border-radius:8px;border:1px solid #dee2e6;">
                 <h6 class="fw-bold small mb-2"><i class="fas fa-plus-circle text-success me-1"></i>Add New Pricing Item</h6>
-                
+
                 <!-- Step 1: Measured In (always visible) -->
                 <div class="row g-2 mb-2" id="stepMeasuredIn">
                     <div class="col-12">
                         <label class="form-label fw-bold small mb-0" title="Select the unit of measurement">
                             <i class="fas fa-ruler me-1 text-info"></i>Measured In
                         </label>
-                        <select class="form-select inputbox form-select-sm" id="newMeasuredIn" 
+                        <select class="form-select inputbox form-select-sm" id="newMeasuredIn"
                                 title="Unit of measurement for this pricing item">
                             <option value="">Select Unit</option>
                             ${window.UNIT_DATA.map(unit =>
@@ -139,7 +139,7 @@ let _saveCtx = null;
                         </select>
                     </div>
                 </div>
-                
+
                 <!-- Step 2: Other fields (hidden initially) -->
                 <div id="pricingFieldsContainer" style="display:none;">
                     <!-- Selling Price & MRP -->
@@ -161,7 +161,7 @@ let _saveCtx = null;
                                 title="Maximum Retail Price - the printed price on product">
                         </div>
                     </div>
-                    
+
                     <!-- Package Size & Qty Increment -->
                     <div class="row g-2 mb-2">
                         <div class="col-6">
@@ -176,19 +176,19 @@ let _saveCtx = null;
                             <label class="form-label fw-bold small mb-0" title="Quantity to add per increment when purchasing">
                                 <i class="fas fa-plus-circle me-1 text-info"></i>Qty Increment<span class="text-danger">*</span>
                             </label>
-                            <input type="text" class="form-control inputbox form-control-sm pricing-field" id="newQtyInc" 
+                            <input type="text" class="form-control inputbox form-control-sm pricing-field" id="newQtyInc"
                                 placeholder="" min="1"
                                 title="Increment quantity - each click adds this much (e.g., +2)">
                         </div>
                     </div>
-                    
+
                     <!-- Min Qty & Max Qty -->
                     <div class="row g-2 mb-2">
                         <div class="col-6">
                             <label class="form-label fw-bold small mb-0" title="Minimum quantity that must be purchased (cannot be less than Qty Increment)">
                                 <i class="fas fa-arrow-down me-1 text-danger"></i>Min Qty<span class="text-danger">*</span>
                             </label>
-                            <input type="text" class="form-control inputbox form-control-sm pricing-field" id="newMinQty" 
+                            <input type="text" class="form-control inputbox form-control-sm pricing-field" id="newMinQty"
                                 placeholder="" min="1" value=""
                                 title="Minimum purchase quantity - must be >= Qty Increment and multiple of Qty Increment">
                         </div>
@@ -196,13 +196,13 @@ let _saveCtx = null;
                             <label class="form-label fw-bold small mb-0" title="Maximum quantity that can be purchased (must be a multiple of Qty Increment)">
                                 <i class="fas fa-arrow-up me-1 text-secondary"></i>Max Qty<span class="text-danger">*</span>
                             </label>
-                            <input type="text" class="form-control inputbox form-control-sm pricing-field" id="newMaxQty" 
+                            <input type="text" class="form-control inputbox form-control-sm pricing-field" id="newMaxQty"
                                 placeholder="" min="1" value=""
                                 title="Maximum purchase quantity limit">
                         </div>
                     </div>
                 </div>
-                
+
                 <!-- Add button (hidden initially, shown when all valid) -->
                 <button type="button" class="btn btn-sm btn-success mt-2" id="btnAddPricing" style="display:none;" onclick="window.saveNewPricingItem()">
                     <i class="fas fa-plus me-1"></i>Add This Pricing
@@ -219,11 +219,11 @@ let _saveCtx = null;
                         <div class="d-flex justify-content-between align-items-center">
                             <div>
                                 <span class="badge bg-primary me-2">${unitName}</span>
-                                <strong>₹${item.sellingPrice}</strong> @ MRP ₹${item.mrp} | 
-                                Size: ${item.packageSize} | Inc: ${item.quantity} | 
+                                <strong>₹${item.sellingPrice}</strong> @ MRP ₹${item.mrp} |
+                                Size: ${item.packageSize} | Inc: ${item.quantity} |
                                 Min: ${item.minQty} | Max: ${item.maxQty}
                             </div>
-                            <button type="button" class="btn btn-sm btn-outline-danger" 
+                            <button type="button" class="btn btn-sm btn-outline-danger"
                                     onclick="window.removePricingItem(${index})" title="Remove this pricing">
                                 <i class="fas fa-times"></i>
                             </button>
@@ -661,7 +661,7 @@ let _saveCtx = null;
             const modalResult = create_fullpage_view(modalId);
             if (!modalResult) {
                 if (typeof showToast === 'function') showToast('Failed to create form');
-                else alert('Failed to create form');
+                else my1Modal.ok('Failed to create form');
                 return;
             }
 
@@ -1148,10 +1148,10 @@ let _saveCtx = null;
                 <i class="fas ${isEdit ? 'fa-edit' : 'fa-plus-circle'} me-2 text-primary"></i>${title}
             </h5>
         </div>
-        
+
         <form id="cataPopItemForm" onsubmit="return false;">
             <h6 class="text-primary mb-2"><i class="fas ${isCategoryMode ? 'fa-folder' : 'fa-box'} me-2"></i>${isCategoryMode ? 'Category' : 'Product'} Information</h6>
-            
+
             <div class="row g-2 mb-3 inputbox2">
     <div class="col-12">
         <div class="d-flex justify-content-between align-items-center">
@@ -1165,22 +1165,22 @@ let _saveCtx = null;
             </button>
             ` : ''}
         </div>
-        <input type="text" name="e" class="form-control inputbox form-control-sm" 
-               value="${fd.e}" placeholder="Enter ${isCategoryMode ? 'category' : 'product'} name" 
-               ${isEdit ? 'readonly disabled' : ''} 
-               style="${isEdit ? 'background-color:#e9ecef;cursor:not-allowed;' : ''}" 
+        <input type="text" name="e" class="form-control inputbox form-control-sm"
+               value="${fd.e}" placeholder="Enter ${isCategoryMode ? 'category' : 'product'} name"
+               ${isEdit ? 'readonly disabled' : ''}
+               style="${isEdit ? 'background-color:#e9ecef;cursor:not-allowed;' : ''}"
                required>
         ${isEdit ? '<small class="text-muted d-block">Name cannot be changed in edit mode</small>' : ''}
     </div>
     ${isCategoryMode ? `
     <div class="col-sm-6">
         <label class="form-label fw-bold small mb-1">Item Count</label>
-        <input type="number" name="quantity_received" class="form-control inputbox form-control-sm" 
+        <input type="number" name="quantity_received" class="form-control inputbox form-control-sm"
                value="${fd.quantity_received || fd.f || 0}" placeholder="Number of items" min="0">
         <small class="text-muted">Total items in this category</small>
     </div>` : ''}
 </div>
-            
+
             ${!isCategoryMode && !isEdit ? `
             <div class="mb-3 inputbox2">
                 <label class="form-label fw-bold small mb-1">Category </label>
@@ -1193,13 +1193,13 @@ let _saveCtx = null;
             <input type="hidden" name="f" value="${fd.f}">
             <div class="mb-3 inputbox2">
                 <label class="form-label fw-bold small mb-1">Category</label>
-                <input type="text" class="form-control inputbox form-control-sm" 
-                       value="${categoryOptions.match(new RegExp('value=\"' + fd.f + '\"[^>]*>([^<]*)'))?.[1] || fd.f}" 
+                <input type="text" class="form-control inputbox form-control-sm"
+                       value="${categoryOptions.match(new RegExp('value=\"' + fd.f + '\"[^>]*>([^<]*)'))?.[1] || fd.f}"
                        readonly disabled style="background-color:#e9ecef;cursor:not-allowed;">
                 <small class="text-muted d-block">Category cannot be changed in edit mode</small>
             </div>
             ` : ''}
-            
+
             <!-- Image Section -->
             ${!isEdit ? `
             <div class="mb-3 inputbox2">
@@ -1218,9 +1218,9 @@ let _saveCtx = null;
                 </ul>
                 <div class="tab-content">
                     <div class="tab-pane fade show active" id="urlTab" role="tabpanel">
-                        <input type="url" name="h" id="cataPopImageUrlInput" 
-                               class="form-control inputbox form-control-sm" 
-                               value="${fd.g}" placeholder="https://example.com/image.jpg" 
+                        <input type="url" name="h" id="cataPopImageUrlInput"
+                               class="form-control inputbox form-control-sm"
+                               value="${fd.g}" placeholder="https://example.com/image.jpg"
                                oninput="if(this.value && !this.value.startsWith('data:')) { window.handleImageUrlInput(this.value); }">
                     </div>
                     <div class="tab-pane fade" id="uploadTab" role="tabpanel">
@@ -1258,7 +1258,7 @@ let _saveCtx = null;
             <input type="hidden" id="cataPopG2Input" value="${fd.g2 || ''}">
             <input type="hidden" name="h" value="${fd.g || ''}">
             `}
-            
+
             <!-- Image Previews - Show for both new and edit -->
             <div class="mb-2 inputbox2">
                 <h6 class="fw-bold small mb-1" id="originalImageHeader"><i class="fas fa-image me-1 text-primary"></i>Original Image</h6>
@@ -1287,15 +1287,15 @@ let _saveCtx = null;
                 </div>
                 <div id="cataPopImageDetails3" class="small text-muted mt-1" style="display:none;font-size:11px;"></div>
             </div>
-            
+
             ${!isCategoryMode && (!isEdit || fd.hasStockId) ? `
             <hr>
             <h6 class="text-success mb-2"><i class="fas fa-truck me-2"></i>Stock & Party Details</h6>
             <div class="row g-2 mb-3 inputbox2">
                 <div class="col-12">
                     <label class="form-label fw-bold small mb-1">Party (From whom received)</label>
-                    <input id="c_dtls_party" name="stock_party_id" class="form-control inputbox form-control-sm" 
-                        readonly onclick="(async () => { await loadExe2Fn(13, ['no-loader-element', 1, 'modalContentForEntInd', 'commonFnToRunAfter_op_ViewCall', 1], [1]); })()" 
+                    <input id="c_dtls_party" name="stock_party_id" class="form-control inputbox form-control-sm"
+                        readonly onclick="(async () => { await loadExe2Fn(13, ['no-loader-element', 1, 'modalContentForEntInd', 'commonFnToRunAfter_op_ViewCall', 1], [1]); })()"
                         placeholder="Click to select Party" value="${fd.stock_party_name || ''}">
                     <input type="hidden" id="partyId" value="${fd.stock_party_id || ''}">
                     <div id="dv_for_add_itm_btn" style="display:${fd.stock_party_id ? 'block' : 'none'};margin-top:5px;">
@@ -1306,17 +1306,17 @@ let _saveCtx = null;
             <div class="row g-2 mb-2">
                 <div class="col-sm-4 inputbox2">
                     <label class="form-label fw-bold small mb-1">Purchase Price</label>
-                    <input type="text" oninput="window.allowFloat(this,2)" name="purchase_price" class="form-control inputbox form-control-sm" 
+                    <input type="text" oninput="window.allowFloat(this,2)" name="purchase_price" class="form-control inputbox form-control-sm"
                         value="${fd.purchase_price && fd.purchase_price != 0 ? fd.purchase_price : ''}" placeholder="" step="0.01">
                 </div>
                 <div class="col-sm-4 inputbox2">
                     <label class="form-label fw-bold small mb-1">Sales Price</label>
-                    <input type="text" oninput="window.allowFloat(this,2)" autocorrect="off" name="sales_price" class="form-control inputbox form-control-sm" 
+                    <input type="text" oninput="window.allowFloat(this,2)" autocorrect="off" name="sales_price" class="form-control inputbox form-control-sm"
                         value="${fd.sales_price && fd.sales_price != 0 ? fd.sales_price : ''}" placeholder="" step="0.01" required>
                 </div>
                 <div class="col-sm-4 inputbox2">
                     <label class="form-label fw-bold small mb-1">Quantity Received</label>
-                    <input type="text" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,7)" autocorrect="off" name="quantity_received" class="form-control inputbox form-control-sm" 
+                    <input type="text" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,7)" autocorrect="off" name="quantity_received" class="form-control inputbox form-control-sm"
                         value="${fd.quantity_received && fd.quantity_received != 0 ? fd.quantity_received : ''}" placeholder="" required>
                 </div>
             </div>
@@ -1332,17 +1332,17 @@ let _saveCtx = null;
             <div class="row g-2 mb-3 inputbox2">
                 <div class="col-12">
                     <label class="form-label fw-bold small mb-1">Notes</label>
-                    <textarea name="notes" class="form-control inputbox form-control-sm" rows="2" 
+                    <textarea name="notes" class="form-control inputbox form-control-sm" rows="2"
                               placeholder="Enter any additional notes">${fd.notes}</textarea>
                 </div>
             </div>
             ` : ''}
-            
+
             <input type="hidden" name="a" value="${fd.a}">
             <input type="hidden" name="b" value="${fd.b}">
             <input type="hidden" name="c" value="${fd.c}">
             <input type="hidden" name="d" value="${fd.d}">
-            
+
             <div class="d-flex justify-content-end gap-2 pt-2 border-top mt-2">
                 <button type="button" class="btn btn-sm btn-secondary" data-fp-close="1">
                     <i class="fas fa-times me-1"></i>Cancel
@@ -1981,7 +1981,7 @@ let _saveCtx = null;
             if (c) {
                 c.innerHTML = `
                 <div class="text-center p-2">
-                    <img src="${url}" class="rounded" style="max-width:100%;max-height:200px;object-fit:contain" 
+                    <img src="${url}" class="rounded" style="max-width:100%;max-height:200px;object-fit:contain"
                          onerror="this.parentElement.innerHTML='<div class=\\'text-center text-warning p-3\\'><i class=\\'fas fa-exclamation-triangle fa-2x mb-2\\'></i><p class=\\'small mb-0\\'>Unable to load image preview</p></div>'">
                     <small class="text-warning d-block mt-1">CORS blocked - showing original</small>
                 </div>`;
@@ -2511,7 +2511,7 @@ let _saveCtx = null;
             }
 
             if (typeof showToast === 'function') showToast(`Party selected: ${obj.h || obj.i || obj.e}`, { type: 'success', duration: 2000 });
-        } else { alert("Please Select a valid option"); }
+        } else { my1Modal.ok("Please Select a valid option"); }
     }
 
 

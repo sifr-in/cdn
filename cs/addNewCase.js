@@ -903,7 +903,7 @@ window.importCasesFromFile = function () {
     var proceed =
      typeof showConfirmModal === "function"
       ? await showConfirmModal(confirmMsg)
-      : confirm(confirmMsg);
+      : await window.my1Modal.confirm(confirmMsg);
     if (!proceed) return;
 
     payload0.x1 = JSON.stringify(cs91Records);
@@ -1541,20 +1541,20 @@ function updateCsvValidation(csvTa) {
  }
  if (invalidList.length) {
   lines.push(
-   '<span style="color:#dc3545;font-weight:600;">Ã¢Å“â€” Invalid CNR format: ' +
+   '<span style="color:#dc3545;font-weight:600;">✗ Invalid CNR format: ' +
    escHtml(invalidList.join(", ")) +
-   " Ã¢â‚¬â€ expected 4 letters followed by 12 digits</span>",
+   " — expected 4 letters followed by 12 digits</span>",
   );
  }
  var dupKeys = [];
  for (var dk in res.dupMap) {
   if (Object.prototype.hasOwnProperty.call(res.dupMap, dk)) {
-   dupKeys.push(dk + " Ãƒâ€”" + res.dupMap[dk]);
+   dupKeys.push(dk + " ×" + res.dupMap[dk]);
   }
  }
  if (dupKeys.length) {
   lines.push(
-   '<span style="color:#B8942E;font-weight:600;">Ã¢Å¡Â  Duplicate CNR(s): ' +
+   '<span style="color:#B8942E;font-weight:600;">⚠ Duplicate CNR(s): ' +
    escHtml(dupKeys.join(", ")) +
    "</span>",
   );
@@ -1603,7 +1603,7 @@ window.sendCNRCoutCases = async function (modalId) {
  var dupKeys = [];
  for (var dk2 in res.dupMap) {
   if (Object.prototype.hasOwnProperty.call(res.dupMap, dk2)) {
-   dupKeys.push(dk2 + " Ãƒâ€”" + res.dupMap[dk2]);
+   dupKeys.push(dk2 + " ×" + res.dupMap[dk2]);
   }
  }
  if (dupKeys.length) {

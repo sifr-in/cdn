@@ -133,7 +133,7 @@ function mraHasImagePicker() {
 }
 // ==================== end lazy image loading ====================
 
-window.relation_with_regr = [{ "a": 1, "e": "à¤–à¥à¤¦ - Self" }, { "a": 2, "e": "à¤®à¤¾à¤¤à¤¾ - Mother" }, { "a": 3, "e": "à¤ªà¤¿à¤¤à¤¾ - Father" }, { "a": 4, "e": "à¤šà¤¾à¤šà¤¾ - Father's Brother" }, { "a": 5, "e": "à¤šà¤¾à¤šà¥€ - Father's Brother's Wife" }, { "a": 6, "e": "à¤®à¤¾à¤®à¤¾ - Mother's Brother" }, { "a": 7, "e": "à¤®à¤¾à¤®à¥€ - Mother's Brother's Wife" }, { "a": 8, "e": "à¤¬à¥à¤† - Father's Sister" }, { "a": 9, "e": "à¤«à¥‚à¤«à¤¾ - Father's Sister's Husband" }, { "a": 10, "e": "à¤­à¤¾à¤ˆ - Brother" }, { "a": 11, "e": "à¤¬à¤¹à¤¨ - Sister" }, { "a": 12, "e": "à¤œà¥€à¤œà¤¾à¤œà¥€ - Sister's Husband" }, { "a": 13, "e": "à¤­à¤¾à¤­à¥€ - Brother's Wife" }, { "a": 14, "e": "à¤­à¤¤à¥€à¤œà¤¾" }, { "a": 15, "e": "à¤­à¤¤à¥€à¤œà¥€" }, { "a": 16, "e": "à¤¬à¥‡à¤Ÿà¤¾ - Son" }, { "a": 17, "e": "à¤¬à¥‡à¤Ÿà¥€ - Daughter" }, { "a": 18, "e": "à¤¦à¤¾à¤®à¤¾à¤¦ - Daughter's Husband" }, { "a": 19, "e": "à¤¬à¤¹à¥‚ - Son's Wife" }, { "a": 20, "e": "à¤¸à¤¸à¥à¤° - Husband's Father" }, { "a": 21, "e": "à¤¸à¤¾à¤¸ - Husband's Mother" }, { "a": 22, "e": "à¤¸à¤¾à¤²à¤¾ - Wife's Brother" }, { "a": 23, "e": "à¤¸à¤¾à¤²à¥€ - Wife's Sister" }, { "a": 24, "e": "à¤¦à¤¾à¤¦à¤¾ - Father's Father" }, { "a": 25, "e": "à¤¦à¤¾à¤¦à¥€ - Father's Mother" }, { "a": 26, "e": "à¤¨à¤¾à¤¨à¤¾ - Mother's Father" }, { "a": 27, "e": "à¤¨à¤¾à¤¨à¥€ - Mother's Mother" }, { "a": 28, "e": "à¤šà¤šà¥‡à¤°à¤¾ à¤­à¤¾à¤ˆ - Father's Brother's Son" }, { "a": 29, "e": "à¤šà¤šà¥‡à¤°à¥€ à¤¬à¤¹à¤¨ - Father's Brother's Daughter" }, { "a": 30, "e": "à¤®à¤®à¥‡à¤°à¤¾ à¤­à¤¾à¤ˆ - Mother's Brother's Son" }, { "a": 31, "e": "à¤®à¤®à¥‡à¤°à¥€ à¤¬à¤¹à¤¨ - Mother's Brother's Daughter" }, { "a": 32, "e": "à¤°à¤¿à¤¶à¥à¤¤à¥‡à¤¦à¤¾à¤° - Relative" }, { "a": 33, "e": "à¤¦à¥‹à¤¸à¥à¤¤ - Friend" }, { "a": 34, "e": "à¤ªà¤¡à¤¼à¥‹à¤¸à¥€ - Neighbour" }];
+window.relation_with_regr = [{ "a": 1, "e": "खुद - Self" }, { "a": 2, "e": "माता - Mother" }, { "a": 3, "e": "पिता - Father" }, { "a": 4, "e": "चाचा - Father's Brother" }, { "a": 5, "e": "चाची - Father's Brother's Wife" }, { "a": 6, "e": "मामा - Mother's Brother" }, { "a": 7, "e": "मामी - Mother's Brother's Wife" }, { "a": 8, "e": "बुआ - Father's Sister" }, { "a": 9, "e": "फूफा - Father's Sister's Husband" }, { "a": 10, "e": "भाई - Brother" }, { "a": 11, "e": "बहन - Sister" }, { "a": 12, "e": "जीजाजी - Sister's Husband" }, { "a": 13, "e": "भाभी - Brother's Wife" }, { "a": 14, "e": "भतीजा" }, { "a": 15, "e": "भतीजी" }, { "a": 16, "e": "बेटा - Son" }, { "a": 17, "e": "बेटी - Daughter" }, { "a": 18, "e": "दामाद - Daughter's Husband" }, { "a": 19, "e": "बहू - Son's Wife" }, { "a": 20, "e": "ससुर - Husband's Father" }, { "a": 21, "e": "सास - Husband's Mother" }, { "a": 22, "e": "साला - Wife's Brother" }, { "a": 23, "e": "साली - Wife's Sister" }, { "a": 24, "e": "दादा - Father's Father" }, { "a": 25, "e": "दादी - Father's Mother" }, { "a": 26, "e": "नाना - Mother's Father" }, { "a": 27, "e": "नानी - Mother's Mother" }, { "a": 28, "e": "चचेरा भाई - Father's Brother's Son" }, { "a": 29, "e": "चचेरी बहन - Father's Brother's Daughter" }, { "a": 30, "e": "ममेरा भाई - Mother's Brother's Son" }, { "a": 31, "e": "ममेरी बहन - Mother's Brother's Daughter" }, { "a": 32, "e": "रिश्तेदार - Relative" }, { "a": 33, "e": "दोस्त - Friend" }, { "a": 34, "e": "पड़ोसी - Neighbour" }];
 
 function mraApplyProfileImageData(profile) {
  if (typeof window.applyProfileImageData === 'function') return window.applyProfileImageData(profile);
@@ -802,7 +802,7 @@ function setGalleryImages(inputId, value, divId, key, fullObject) {
 
   // Delete button
   const deleteBtn = document.createElement('div');
-  deleteBtn.innerHTML = 'Ã—';
+  deleteBtn.innerHTML = '×';
   deleteBtn.style.cssText = 'position:absolute;top:5px;right:5px;width:20px;height:20px;background:rgba(255,0,0,0.7);color:white;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;cursor:pointer;opacity:0;transition:opacity 0.2s;z-index:2;';
   deleteBtn.onclick = (e) => {
    e.stopPropagation();
@@ -1341,9 +1341,9 @@ function setSiblingTags(inputId, value, divId, key, fullObject) {
     `;
     deleteBtn.title = 'Remove sibling';
     deleteBtn.onclick = (function (idx) {
-     return function (e) {
+     return async function (e) {
       e.stopPropagation();
-      if (confirm('Remove this sibling from list?')) {
+      if (await window.my1Modal.confirm('Remove this sibling from list?')) {
        siblings.splice(idx, 1);
 
        // Update the value string
@@ -1520,7 +1520,7 @@ async function saveProfileChanges(inputId, value, divId, key, fullObject) {
       position: 'top'
      });
     } else {
-     alert(validationResult.ms);
+     my1Modal.ok(validationResult.ms);
     }
 
     // Scroll to first invalid field
@@ -1601,7 +1601,7 @@ async function saveProfileChanges(inputId, value, divId, key, fullObject) {
      position: 'top'
     });
    } else {
-    alert('Profile saved successfully!');
+    my1Modal.ok('Profile saved successfully!');
    }
 
    // Close the modal if modalInstance is available
@@ -1629,7 +1629,7 @@ async function saveProfileChanges(inputId, value, divId, key, fullObject) {
     position: 'top'
    });
   } else {
-   alert('Error saving changes: ' + error.message);
+   my1Modal.ok('Error saving changes: ' + error.message);
   }
  }
 }
@@ -2001,7 +2001,7 @@ function shareProfl(inputId, value, divId, key, fullObject) {
     position: 'top'
    });
   } else {
-   alert('Profile ID not found. Please contact admin.');
+   my1Modal.ok('Profile ID not found. Please contact admin.');
   }
   return;
  }
@@ -2018,12 +2018,13 @@ function shareProfl(inputId, value, divId, key, fullObject) {
  const shareUrl = `${window.location.protocol}//${window.location.host}${basePath}p/${profileId}.html`;
 
  // Share using native Android or Web Share API
- if (typeof Android !== 'undefined' && Android && typeof Android.shareApp === 'function') {
+ var bridge = window.My1App || (typeof Android !== 'undefined' ? Android : null);
+ if (bridge && typeof bridge.shareApp === 'function') {
   // For Android WebView - pass the specific profile URL
-  if (typeof Android.shareUrl === 'function') {
-   Android.shareUrl(shareUrl);
+  if (typeof bridge.shareUrl === 'function') {
+   bridge.shareUrl(shareUrl);
   } else {
-   fallbackShare(shareUrl);
+   bridge.shareApp(shareUrl, 'Matrimony Profile', 'Check out this profile!');
   }
  } else if (navigator.share) {
   navigator.share({
@@ -2037,7 +2038,7 @@ function shareProfl(inputId, value, divId, key, fullObject) {
 }
 
 function fallbackShare(url) {
- prompt('Share this link manually:\n', url);
+ if (typeof window.my1CopyLink === 'function') window.my1CopyLink(url);
 }
 
 function confirmLeaveProfile(inputId, value, divId, key, fullObject) {
@@ -2276,7 +2277,7 @@ function confirmLeaveProfile(inputId, value, divId, key, fullObject) {
         position: 'top'
        });
       } else {
-       alert('Error: ' + error.message);
+       my1Modal.ok('Error: ' + error.message);
       }
      }
     }

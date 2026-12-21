@@ -894,9 +894,9 @@
   }
  /* ================= actions ================= */
 
- function resetForm() {
+ async function resetForm() {
   if (!ORIG) return;
-  if (!confirm('Discard current edits and reload from disk?')) return;
+  if (!(await window.my1Modal.confirm('Discard current edits and reload from disk?'))) return;
   W = deepClone(ORIG);
   DIRTY = false;
   renderTree();
@@ -1116,8 +1116,10 @@
   return null;
  }
 
- function mapPaste() {
-  var raw = window.prompt('Paste a Google Maps link (or "lat,lng"):');
+ async function mapPaste() {
+  var raw = (typeof window.my1Modal !== 'object' || typeof window.my1Modal.prompt !== 'function')
+   ? null
+   : await window.my1Modal.prompt('Paste a Google Maps link (or "lat,lng"):', '', { title: 'Map link' });
   if (!raw) return;
   var c = parseMapsUrl(raw);
   if (!c) { toast('No coordinates found in that link', 'err'); return; }

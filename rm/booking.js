@@ -351,7 +351,7 @@ function showRoomBookedConflictMessage() {
   if (typeof showMessageModal === "function") {
     showMessageModal("Info", message, false);
   } else {
-    window.alert(message);
+    window.my1Modal.ok(message);
   }
 }
 
@@ -2591,10 +2591,10 @@ window.printMyBooking = async function (opt, item) {
 };
 
 window.cancelMyBooking = async function () {
- 
+
     showMessageModal("Info", window[my1uzr.worknOnPg].clientConfig.cnclBookMssgSw, false);
     return;
-  
+
 };
 
 function validateStay() {
@@ -2782,7 +2782,7 @@ async function startPhonePePayment(snapArg, orderIdArg) {
     }
 
     window.location.href = data.redirectUrl;
-    
+
   } catch (e) {
     my1PageLoader(false);
     showelsemodal("Payment service unavailable. Please try again.", true);

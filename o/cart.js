@@ -536,7 +536,7 @@
                     return;
                 }
             }
-            if (confirm(confirmMessage)) processOrder();
+            if (await window.my1Modal.confirm(confirmMessage)) processOrder();
         } catch (error) { window.showelsemodal(error || "500"); }
     };
 

@@ -30,7 +30,7 @@ function handl_ks_rspons(response) {
         if (typeof showMessageModal === "function") {
           showMessageModal("Error", response.ms || "Operation failed", true);
         } else {
-          alert(response.ms || "Error occurred");
+          my1Modal.ok(response.ms || "Error occurred");
         }
       }
     } catch (error) {

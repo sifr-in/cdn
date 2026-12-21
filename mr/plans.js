@@ -426,7 +426,7 @@
   } catch (err) {
    window.showelsemodal((err && err.message) || err);
   }
-  //alert("Free plan selected" + (plan && plan.d ? ": " + plan.d : ""));
+  //my1Modal.ok("Free plan selected" + (plan && plan.d ? ": " + plan.d : ""));
  }
  window.beCheckPlan_fn = beCheckPlan_fn;
 

@@ -972,14 +972,14 @@ function setupOtpTextToggleLP(container) {
  if (otpTextToggle) {
   updateOtpTextAppearanceLP(otpTextToggle);
 
-  otpTextToggle.addEventListener('click', function () {
+  otpTextToggle.addEventListener('click', async function () {
    if (isOtpSuppressed) {
-    if (confirm('Do you want to Enable?')) {
+    if (await window.my1Modal.confirm('Do you want to Enable?')) {
      isOtpSuppressed = false;
      updateOtpTextAppearanceLP(otpTextToggle);
     }
    } else {
-    if (confirm('Do you want to Disable?')) {
+    if (await window.my1Modal.confirm('Do you want to Disable?')) {
      isOtpSuppressed = true;
      updateOtpTextAppearanceLP(otpTextToggle);
     }

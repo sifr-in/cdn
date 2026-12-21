@@ -1248,7 +1248,7 @@
 
                         <!-- Hidden fields -->
                         ${hiddenInputsHTML}
-                        
+
                         <!-- Previews -->
                         <div class="row g-3 mt-2">
                             ${previewsHTML}
@@ -1573,6 +1573,172 @@
 
   console.log('Profile image removed');
  };
+
+ // Shared fullscreen image viewer. Apps call window.my1img.openViewer(src, options).
+ // options: { alt, resolve(src), maxScale }. No fixed DOM id: one class-based instance.
+ (function () {
+  const CLASS = 'my1iv-overlay';
+  let active = null;
+  const clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
+
+  function closeViewer() {
+   const cur = active;
+   if (!cur) return;
+   active = null;
+   if (cur.onKey) document.removeEventListener('keydown', cur.onKey);
+   cur.ov.classList.remove('open');
+   setTimeout(function () { if (cur.ov.parentNode) cur.ov.parentNode.removeChild(cur.ov); }, 240);
+  }
+
+  window.my1img = window.my1img || {};
+
+  window.my1img.openViewer = function (src, options) {
+   if (!src) return null;
+   options = options || {};
+   closeViewer();
+
+   const layer = (typeof window.my1NextLayer === 'function') ? window.my1NextLayer() : 2147483000;
+   const ov = document.createElement('div');
+   ov.className = CLASS;
+   ov.style.setProperty('--my1iv-layer', String(layer));
+   ov.innerHTML =
+    '<button type="button" class="my1iv-x" data-vclose aria-label="Close"><i class="fas fa-xmark"></i></button>' +
+    '<div class="my1iv-load spinner-border text-light" role="status"><span class="visually-hidden">Loading...</span></div>' +
+    '<img class="my1iv-img" alt="">' +
+    '<div class="my1iv-tools">' +
+      '<button type="button" class="my1iv-btn" data-my1iv="out" title="Zoom out" aria-label="Zoom out"><i class="fas fa-magnifying-glass-minus"></i></button>' +
+      '<span class="my1iv-level">100%</span>' +
+      '<button type="button" class="my1iv-btn" data-my1iv="in" title="Zoom in" aria-label="Zoom in"><i class="fas fa-magnifying-glass-plus"></i></button>' +
+      '<button type="button" class="my1iv-btn" data-my1iv="reset" title="Reset zoom" aria-label="Reset zoom"><i class="fas fa-undo"></i></button>' +
+    '</div>';
+
+   const img = ov.querySelector('.my1iv-img');
+   img.setAttribute('alt', options.alt || 'Photo');
+   const spin = ov.querySelector('.my1iv-load');
+   const level = ov.querySelector('.my1iv-level');
+   document.body.appendChild(ov);
+   requestAnimationFrame(function () { ov.classList.add('open'); });
+
+   let z = 1, tx = 0, ty = 0;
+   const maxZ = Number(options.maxScale) > 1 ? Number(options.maxScale) : 4;
+   let suppressClick = false;
+   const pointers = new Map();
+   let pinchDist = 0, pinchZ = 1, lastPan = null, pinchMid = null, pinchFrom = null;
+
+   function apply() {
+    if (z <= 1) { z = 1; tx = 0; ty = 0; }
+    const w = img.offsetWidth || 1, h = img.offsetHeight || 1;
+    const maxX = Math.max(0, w * (z - 1) / 2);
+    const maxY = Math.max(0, h * (z - 1) / 2);
+    tx = clamp(tx, -maxX, maxX);
+    ty = clamp(ty, -maxY, maxY);
+    img.style.setProperty('--my1iv-scale', String(z));
+    img.style.setProperty('--my1iv-x', Math.round(tx) + 'px');
+    img.style.setProperty('--my1iv-y', Math.round(ty) + 'px');
+    if (level) level.textContent = Math.round(z * 100) + '%';
+   }
+   function setZoom(next) { z = clamp(next, 1, maxZ); apply(); }
+   function dist() {
+    const p = Array.from(pointers.values());
+    return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+   }
+   function midPoint() {
+    const p = Array.from(pointers.values());
+    const r = ov.getBoundingClientRect();
+    return {
+     x: (p[0].x + p[1].x) / 2 - (r.left + r.width / 2),
+     y: (p[0].y + p[1].y) / 2 - (r.top + r.height / 2)
+    };
+   }
+
+   img.addEventListener('pointerdown', function (e) {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (img.setPointerCapture) { try { img.setPointerCapture(e.pointerId); } catch (ignore) { } }
+    if (pointers.size === 2) {
+     pinchDist = dist(); pinchZ = z; lastPan = null;
+     pinchMid = midPoint(); pinchFrom = { x: tx, y: ty };
+    } else if (pointers.size === 1) { lastPan = { x: e.clientX, y: e.clientY }; }
+    e.preventDefault();
+   });
+   img.addEventListener('pointermove', function (e) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size >= 2) {
+     const d = dist();
+     if (pinchDist > 0) {
+      const z1 = clamp(pinchZ * d / pinchDist, 1, maxZ);
+      const m = midPoint();
+      const ratio = z1 / pinchZ;
+      tx = m.x - (pinchMid.x - pinchFrom.x) * ratio;
+      ty = m.y - (pinchMid.y - pinchFrom.y) * ratio;
+      z = z1;
+      apply();
+      suppressClick = true;
+     }
+    } else if (lastPan && z > 1) {
+     tx += e.clientX - lastPan.x;
+     ty += e.clientY - lastPan.y;
+     lastPan = { x: e.clientX, y: e.clientY };
+     suppressClick = true;
+     apply();
+    }
+    e.preventDefault();
+   });
+   function release(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) { pinchDist = 0; pinchMid = null; pinchFrom = null; }
+    if (pointers.size === 1) {
+     const p = Array.from(pointers.values())[0];
+     lastPan = { x: p.x, y: p.y };
+    } else { lastPan = null; }
+   }
+   img.addEventListener('pointerup', release);
+   img.addEventListener('pointercancel', release);
+   img.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    setZoom(z * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
+   }, { passive: false });
+   img.addEventListener('dblclick', function () { if (z > 1) setZoom(1); else setZoom(2.5); });
+
+   ov.querySelectorAll('[data-my1iv]').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+     e.stopPropagation();
+     const act = btn.getAttribute('data-my1iv');
+     if (act === 'in') setZoom(z * 1.25);
+     else if (act === 'out') setZoom(z / 1.25);
+     else if (act === 'reset') setZoom(1);
+    });
+   });
+   ov.querySelector('[data-vclose]').addEventListener('click', function (e) { e.stopPropagation(); closeViewer(); });
+   ov.addEventListener('click', function (e) {
+    if (e.target !== ov) { suppressClick = false; return; }
+    if (suppressClick) { suppressClick = false; return; }
+    closeViewer();
+   });
+   const onKey = function (e) {
+    if (e.key === 'Escape') { e.stopImmediatePropagation(); closeViewer(); }
+   };
+   document.addEventListener('keydown', onKey);
+
+   function show(u) {
+    if (!ov.parentNode) return;
+    img.src = u;
+    if (spin && spin.parentNode) spin.parentNode.removeChild(spin);
+    apply();
+   }
+   if (typeof options.resolve === 'function') {
+    try {
+     const p = options.resolve(src);
+     if (p && typeof p.then === 'function') p.then(show).catch(function () { show(src); });
+     else show(p || src);
+    } catch (ignore) { show(src); }
+   } else { show(src); }
+
+   active = { ov: ov, onKey: onKey };
+   return active;
+  };
+  window.my1img.closeViewer = closeViewer;
+ })();
 
  console.log('ad_img.js loaded successfully');
 

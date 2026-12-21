@@ -971,7 +971,7 @@ const imgObjDimensRqd2 = ["1920x1080px~1-511kb", "400x300px~1-31kb"];
 
    if (typeof showToast === 'function') showToast(`Party selected: ${obj.h || obj.i || obj.e}`, { type: 'success', duration: 2000 });
   } else {
-   alert("Please Select a valid option");
+   my1Modal.ok("Please Select a valid option");
   }
  }
 
@@ -1054,7 +1054,7 @@ const imgObjDimensRqd2 = ["1920x1080px~1-511kb", "400x300px~1-31kb"];
             <hr>
             ${!hideParty ? `
             <h6 class="text-success mb-2"><i class="fas fa-truck me-2"></i>Stock & Party Details</h6>
-            
+
             <div class="row g-2 mb-3 inputbox2">
                 <div class="col-12">
                     <label class="form-label fw-bold small mb-1">Party (From whom received)</label>
@@ -1067,7 +1067,7 @@ const imgObjDimensRqd2 = ["1920x1080px~1-511kb", "400x300px~1-31kb"];
                     </div>
                 </div>
             </div>` : ''}
-            
+
             <div class="row g-2 mb-3 inputbox2">
                 <h6 class="fw-bold small mb-2"><i class="fas fa-plus-circle text-success me-1"></i>Purchase Details</h6>
 

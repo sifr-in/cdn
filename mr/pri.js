@@ -94,7 +94,7 @@ function installAdminMarriagePlan() {
      if (response.su == 1) {
       hndl_mr_rspo(response, 1, null, null);
      } else {
-      alert(response.ms);
+      my1Modal.ok(response.ms);
      }
     } catch (error) {
      console.error("Initialization failed:", error);
@@ -400,7 +400,7 @@ function installAdminMarriagePlan() {
    return li;
   }
 
-  function updatePlan(planId, cardElement) {
+  async function updatePlan(planId, cardElement) {
    // Get all editable inputs from the card
    const inputs = cardElement.querySelectorAll('.editable-feature-input, .plan-name-input');
 
@@ -444,7 +444,7 @@ function installAdminMarriagePlan() {
    // Check if we have data to update
    if (Object.keys(updateData).length > 1) { // More than just plan_id
     // Show confirmation dialog
-    if (confirm(`Update plan ID: ${planId}?\n\nChanges:\n${JSON.stringify(updateData, null, 2)}`)) {
+    if (await window.my1Modal.confirm(`Update plan ID: ${planId}?\n\nChanges:\n${JSON.stringify(updateData, null, 2)}`)) {
      // Call your update function
      sendPlanUpdate(updateData);
     }
@@ -470,7 +470,7 @@ function installAdminMarriagePlan() {
      // Refresh the plan data
      await refreshPlanData();
     } else {
-     alert(response.ms);
+     my1Modal.ok(response.ms);
     }
    } catch (error) {
     console.error('Update error:', error);
@@ -772,7 +772,7 @@ function installPublicMarriagePlan() {
     if (response.su == 1) {
      marrege_plan_data = response.mp.l;
     } else {
-     alert(response.ms);
+     my1Modal.ok(response.ms);
     }
    } catch (error) {
     console.error("Initialization failed:", error);

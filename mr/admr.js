@@ -207,7 +207,7 @@
  function saveCardsPref() {
   try { localStorage.setItem(cardsPrefKey(), cardsView_ ? "1" : "0"); } catch (eS) { }
  }
- 
+
  // "c" row whose id (c.a) matches the profile's registering-customer id (mr.e)
  function cRowOfProfile(p) {
   var id = (p && p.e != null) ? String(p.e) : "";
@@ -419,7 +419,7 @@
    return;
   }
   if (state) { state.innerHTML = ""; state.classList.add("d-none"); }
-  
+
   if (cardsView_) {
    var cardsHtml = "";
    for (var ci = 0; ci < list.length; ci++) { cardsHtml += profileCardHtml(list[ci]); }
@@ -427,7 +427,7 @@
    if (window.mrImg) { try { window.mrImg.hydrate(wrap); } catch (eHC) { } }
    return;
   }
-  
+
   var head =
    "<table class='adm-table' summary='Profiles'>" +
    "<thead><tr>" +
@@ -471,7 +471,7 @@
   var photo = av ? '<img data-lazy="' + esc(av) + '" alt="" loading="lazy" decoding="async">' : '<div class="adm-av">' + esc(((p && p.m) || "?").charAt(0).toUpperCase()) + '</div>';
   var chip = isNoProfileFilter(status_) ? "adm-chip-noprof" : "adm-chip-s" + String(p.d == null ? "" : p.d);
   var stNm = shownStatusName(p);
-  
+
   // All four configured names on one line; wrap to the next line if short of space.
   var nameParts = [p.m, p.n, p.o, p.p].map(function (v) { return esc(dash(v)); })
    .filter(function (v) { return v && v !== "-"; });
@@ -485,10 +485,10 @@
   var mobHtml = mobVal
    ? '<a class="adm-pc-mob" href="tel:' + esc(mobDigits) + '"><i class="fa-solid fa-mobile-screen"></i> ' + esc(mobVal) + '</a>'
    : '';
-  
+
   // Counts
   var countsHtml = '<div class="adm-pc-counts">Free ' + esc(d2Of(p)) + ', Paid ' + esc(d1Of(p)) + ', Used ' + esc(usedCountOf(p)) + ' Counts</div>';
-  
+
   // Date
   var added = ((function(){ var rawAdded = (p.rd != null && String(p.rd).trim() !== "") ? p.rd : ""; return rawAdded ? fmtDate(rawAdded) : ""; })());
   var dateHtml = added ? '<span class="adm-pc-date"><i class="fa-regular fa-calendar" style="margin-right:4px;"></i>' + esc(added) + '</span>' : '';
@@ -894,7 +894,7 @@
     var msg = "Change status to " + statusName(v) + "?";
     var ok = (typeof window.showConfirmModal === "function")
      ? await window.showConfirmModal(msg, false)
-     : window.confirm(msg);
+     : await window.my1Modal.confirm(msg);
     if (ok) updateStatus(p, v);
    },
    onCancel: function () { if (ctl) { ctl.close(); } }
@@ -1258,7 +1258,9 @@
     return;
    } catch (eT) { }
   }
-  if (typeof alert === "function") { alert(msg); }
+  if (typeof window.my1Modal === 'object' && typeof window.my1Modal.ok === 'function') {
+   window.my1Modal.ok(msg, { tone: type === 'error' ? 'error' : 'info' });
+  }
  }
 
  window.__mrAdminRefresh = function () {

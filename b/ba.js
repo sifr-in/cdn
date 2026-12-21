@@ -57,7 +57,7 @@ itemsData = [];
 isUpdateMode = false;
 currentBillId = null;
 sltd_ba_obj = {};
- 
+
  l1oaderElementId = document.getElementById(args[0] || null);
  g_createNwModal = args[1] || 0;
  g_targetDivId = args[2] || null;
@@ -238,7 +238,7 @@ if (selectPartyBtn && !isUpdateMode) {
   selectPartyBtn.disabled = false;
   selectPartyBtn.classList.remove('disabled');
 }
-  
+
   addItemBtn?.addEventListener('click', function () {
    showItemFormModal();
   });
@@ -384,7 +384,7 @@ function showDuplicateBillModal(duplicateBills) {
      }
     } catch (error) {
      console.error('Error processing duplicate bill:', error);
-     alert('Error loading duplicate bill data');
+     my1Modal.ok('Error loading duplicate bill data');
     }
    });
   }
@@ -535,7 +535,7 @@ function toggleRemarkVisibility() {
 function validatePartyAndBillNo() {
  // Check if party is selected
  if (!sltd_ba_obj?.a || Number(sltd_ba_obj.a) <= 0) {
-  alert('Please select a party/supplier first');
+  my1Modal.ok('Please select a party/supplier first');
   return false;
  }
 
@@ -543,7 +543,7 @@ function validatePartyAndBillNo() {
  const billNoInput = getBillFormElement('#billNo');
  const billNo = billNoInput?.value.trim();
  if (!billNo) {
-  alert('Please enter bill number first');
+  my1Modal.ok('Please enter bill number first');
   billNoInput?.focus();
   return false;
  }
@@ -770,31 +770,31 @@ function validateItemForm() {
  const maxLength = getMaxItemNameLength();
 
  if (!itemName) {
-  alert('Please enter item name');
+  my1Modal.ok('Please enter item name');
   return false;
  }
 
  if (itemName.length > maxLength) {
-  alert(`Item name cannot exceed ${maxLength} characters. Current length: ${itemName.length}`);
+  my1Modal.ok(`Item name cannot exceed ${maxLength} characters. Current length: ${itemName.length}`);
   itemNameInput.focus();
   return false;
  }
 
  if (!document.getElementById('modalPurchasePrice').value ||
   isNaN(parseFloat(document.getElementById('modalPurchasePrice').value))) {
-  alert('Please enter valid purchase price');
+  my1Modal.ok('Please enter valid purchase price');
   return false;
  }
 
  if (!document.getElementById('modalSalesPrice').value ||
   isNaN(parseFloat(document.getElementById('modalSalesPrice').value))) {
-  alert('Please enter valid sales price');
+  my1Modal.ok('Please enter valid sales price');
   return false;
  }
 
  if (!document.getElementById('modalQuantity').value ||
   isNaN(parseFloat(document.getElementById('modalQuantity').value))) {
-  alert('Please enter valid quantity');
+  my1Modal.ok('Please enter valid quantity');
   return false;
  }
 
@@ -890,10 +890,10 @@ function refreshItemsCards() {
  });
 
  cardsContainer.querySelectorAll('.delete-btn').forEach(btn => {
-  btn.addEventListener('click', function (e) {
+  btn.addEventListener('click', async function (e) {
    e.stopPropagation();
    const index = parseInt(this.getAttribute('data-index'));
-   if (confirm('Are you sure you want to delete this item?')) {
+   if (await window.my1Modal.confirm('Are you sure you want to delete this item?')) {
     itemsData.splice(index, 1);
     refreshItemsCards();
    }
@@ -1026,7 +1026,7 @@ async function saveBillData(billIdParam = null) {
     }
    }
   } else {
-   alert("Error: " + (r368esponse?.ms || "Unknown error"));
+   my1Modal.ok("Error: " + (r368esponse?.ms || "Unknown error"));
   }
  } catch (error) {
   console.error("Error saving item:", error);
@@ -1073,7 +1073,7 @@ function validateForm() {
     sltd_ba_obj === null ||
     !sltd_ba_obj.a ||
     Number(sltd_ba_obj.a) <= 0) {
-    alert('Please select a valid supplier/party');
+    my1Modal.ok('Please select a valid supplier/party');
     resolve(false);
     return;
    }
@@ -1081,14 +1081,14 @@ function validateForm() {
    // Validate bill date format (YYYY-MM-DD)
    const billDate = getBillFormElement('#billDate').value;
    if (!billDate || billDate.length !== 10 || !/^\d{4}-\d{2}-\d{2}$/.test(billDate)) {
-    alert('Please select a valid date in YYYY-MM-DD format');
+    my1Modal.ok('Please select a valid date in YYYY-MM-DD format');
     resolve(false);
    }
 
    // Validate bill number (non-empty)
    const billNo = getBillFormElement('#billNo').value;
    if (!billNo || billNo.trim() === '') {
-    alert('Please enter bill number');
+    my1Modal.ok('Please enter bill number');
     resolve(false);
    }
 
@@ -1098,32 +1098,32 @@ function validateForm() {
    // Validate bill amount (positive number)
    const billAmount = parseFloat(getBillFormElement('#billAmount').value);
    if (isNaN(billAmount) || billAmount <= 0) {
-    alert('Please enter a valid positive bill amount');
+    my1Modal.ok('Please enter a valid positive bill amount');
     resolve(false);
    }
 
    // Validate items - must have at least one item
    if (itemsData.length === 0) {
-    alert('Please add at least one item');
+    my1Modal.ok('Please add at least one item');
     resolve(false);
    }
 
    // Validate each item
    for (const item of itemsData) {
     if (!item.itemName || item.itemName.trim() === '') {
-     alert('All items must have a name');
+     my1Modal.ok('All items must have a name');
      resolve(false);
     }
     if (isNaN(item.purchasePrice) || item.purchasePrice < 0) {
-     alert('All items must have a valid positive purchase price');
+     my1Modal.ok('All items must have a valid positive purchase price');
      resolve(false);
     }
     if (isNaN(item.salesPrice) || item.salesPrice < 0) {
-     alert('All items must have a valid positive sales price');
+     my1Modal.ok('All items must have a valid positive sales price');
      resolve(false);
     }
     if (isNaN(item.quantityReceived) || item.quantityReceived < 1) {
-     alert('Quantity cannot be 0');
+     my1Modal.ok('Quantity cannot be 0');
      resolve(false);
     }
    }
@@ -1191,7 +1191,7 @@ async function showItemNameDropdown(inputElement) {
    itemElement.href = '#';
    itemElement.innerHTML = `
                 <div class="d-flex align-items-center">
-                    <img src="${getGoogleDriveImageUrl(item.gu) || 'https://cdn-icons-png.freepik.com/512/13543/13543330.png'}" 
+                    <img src="${getGoogleDriveImageUrl(item.gu) || 'https://cdn-icons-png.freepik.com/512/13543/13543330.png'}"
                          class="me-2" style="width: 40px; height: 40px; object-fit: cover; border-radius: 3px;"
                          onerror="this.src='https://cdn-icons-png.freepik.com/512/13543/13543330.png'">
                     <div style="flex: 1; min-width: 0;">
@@ -1203,7 +1203,7 @@ async function showItemNameDropdown(inputElement) {
 
    itemElement.addEventListener('click', (e) => {
     e.preventDefault();
-    // Select the item 
+    // Select the item
     document.getElementById('modalItemName').value = item.gn;
     document.getElementById('modalItemThumbnail').value = item.h || '';
     document.getElementById('modalItemImage').value = item.gu || '';

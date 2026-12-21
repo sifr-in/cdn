@@ -1252,7 +1252,7 @@ function renderCards(searchTerm) {
    var id = e.target.getAttribute("data-id");
    var ok = typeof window.showConfirmModal === "function"
     ? await window.showConfirmModal("Are you sure you want to delete this record?", 1)
-    : confirm("Are you sure you want to delete this record?");
+    : await window.my1Modal.confirm("Are you sure you want to delete this record?");
    if (!ok) return;
    try {
     await clearPayload0();
@@ -1863,7 +1863,7 @@ async function eiRunPostProcess(def, groupVals, payload0) {
  var fn = def && def.postProcess;
  if (fn && typeof window[fn] === "function") {
   var result = await window[fn](groupVals, payload0);
-  if (!result) { alert("postProcess failed!"); return groupVals; }
+  if (!result) { my1Modal.ok("postProcess failed!"); return groupVals; }
   return result;
  }
  return groupVals;
@@ -1872,7 +1872,7 @@ async function eiRunPreProcess(def, storedVal, payload0) {
  var fn = def && def.preProcess;
  if (fn && typeof window[fn] === "function") {
   var result = await window[fn](storedVal, payload0);
-  if (!result) { alert("preProcess failed!"); return storedVal; }
+  if (!result) { my1Modal.ok("preProcess failed!"); return storedVal; }
   return result;
  }
  return storedVal;

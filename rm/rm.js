@@ -7908,7 +7908,7 @@ window.updateRoomStatus = async function (roomId, status) {
  var cur = r.d != null ? parseInt(r.d, 10) : null;
  if (cur === val) return;
  var lbl = htRoomStatusLabel(val);
- if (!window.confirm("Set room to " + lbl + "?")) {
+ if (!(await window.my1Modal.confirm("Set room to " + lbl + "?"))) {
   var resetSel = document.querySelector(
    'select[data-rmstat="' + roomId + '"]',
   );

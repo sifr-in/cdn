@@ -395,7 +395,7 @@ function initializePWAAfterFirebase() {
      if (loaderTimeout) clearTimeout(loaderTimeout);
      const messageElement = loader.querySelector('div:last-child');
      if (messageElement) {
-      messageElement.textContent = 'No Service';//!keep as is
+      messageElement.textContent = 'service-x';
       messageElement.style.color = '#ff6b6b';
      }
      setTimeout(() => { loader.removeLoader(); }, 3000);

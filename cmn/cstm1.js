@@ -1461,13 +1461,13 @@ async function generatePDF() {
  // Check if PDF generation is disabled (due to validation errors)
  const generatePdfBtn = document.getElementById("generatePdfBtn");
  if (generatePdfBtn.disabled) {
-  alert("Import proper data. Please fix all validation issues highlighted in orange before generating PDF.");
+  my1Modal.ok("Import proper data. Please fix all validation issues highlighted in orange before generating PDF.");
   return;
  }
 
  // Check if payload0.pi is populated
  if (!payload0.pi || payload0.pi.length === 0) {
-  alert("No valid data available. Please re-upload the Excel file.");
+  my1Modal.ok("No valid data available. Please re-upload the Excel file.");
   return;
  }
 
@@ -1681,7 +1681,7 @@ async function generatePDF() {
    doc.save(filename);
 
   } else {
-   alert(response.ms);
+   my1Modal.ok(response.ms);
   }
  } catch (error) {
   console.error("Error generating PDF:", error);

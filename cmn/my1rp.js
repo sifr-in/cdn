@@ -426,7 +426,7 @@ window.my1rpDoAdd = async function () {
     //my1rpNotify("Success", "✅ Receipt/Payment prepared. See console for payload.");
   } catch (e) {
     console.error("my1rp add error:", e);
-    alert("Add failed: " + (e && e.message ? e.message : e));
+    my1Modal.ok("Add failed: " + (e && e.message ? e.message : e));
   }
 };
 
@@ -474,7 +474,7 @@ window.my1rpDoUpdate = async function () {
     //my1rpNotify("Success", "✅ Updated. See console for payload.");
   } catch (e) {
     console.error("my1rp update error:", e);
-    alert("Update failed: " + (e && e.message ? e.message : e));
+    my1Modal.ok("Update failed: " + (e && e.message ? e.message : e));
   }
 };
 

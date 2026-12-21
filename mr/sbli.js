@@ -136,15 +136,15 @@ function set_mr_x_sibling_details(...arg) {
     const selectedLiving = document.getElementById('sibling_living_select').value;
     const maritalStatus = document.getElementById('sibling_marital_status').value;
 
-    if (!selectedType) { alert('Please select sibling type'); return; }
+    if (!selectedType) { my1Modal.ok('Please select sibling type'); return; }
 
     let siblingString;
     if (selectedType === '3') { siblingString = '3'; }
     else {
      if (forceSibling) {
-      if (!selectedAge) { alert('Please select age relative'); return; }
-      if (!maritalStatus) { alert('Please select marital status'); return; }
-      if (!selectedLiving) { alert('Please select living status'); return; }
+      if (!selectedAge) { my1Modal.ok('Please select age relative'); return; }
+      if (!maritalStatus) { my1Modal.ok('Please select marital status'); return; }
+      if (!selectedLiving) { my1Modal.ok('Please select living status'); return; }
      }
      siblingString = `${selectedType}~${selectedAge || ''}!${maritalStatus || ''}@${selectedLiving || ''}`;
     }
@@ -211,8 +211,8 @@ function set_mr_x_sibling_details(...arg) {
     document.getElementById('add_sibling_btn').innerHTML = '<i class="fas fa-save me-2"></i>Update Sibling';
    }
 
-   function deleteSiblingFn(index) {
-    if (confirm('Remove this sibling from list?')) {
+   async function deleteSiblingFn(index) {
+    if (await window.my1Modal.confirm('Remove this sibling from list?')) {
      siblingData.splice(index, 1); updateSiblingsList(); document.getElementById('mra_e__x').value = convertToPreviewString(siblingData);
      const previewString = convertToPreviewString(siblingData);
      const modalPreviewContainer = document.getElementById('modal_sibling_preview_container');

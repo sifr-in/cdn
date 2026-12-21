@@ -1022,14 +1022,14 @@ function handl_mr_rspons(response) {
     if (typeof window.showelsemodal === "function") {
      window.showelsemodal(response.ms || response.m || "Operation failed");
     } else {
-     alert(response.ms || "Error occurred");
+     my1Modal.ok(response.ms || "Error occurred");
     }
    }
   } catch (error) {
    if (typeof window.showelsemodal === "function") {
     window.showelsemodal(error && error.message ? error.message : "Operation failed");
    } else {
-    alert(error);
+    my1Modal.ok(error);
    }
   }
  })();
@@ -1174,7 +1174,7 @@ async function pullProfiles(whr, reset) {
   if (!(response && response.su == 1)) {
    if (typeof window.showelsemodal === "function") {
     window.showelsemodal((response && (response.ms || response.m)) || "Request failed");
-   } else { alert((response && response.ms) || "Request failed"); }
+   } else { my1Modal.ok((response && response.ms) || "Request failed"); }
   }
   if (response.su == 1) {
    const rows = (response.mr && response.mr.l) ? response.mr.l : [];
@@ -1195,7 +1195,7 @@ async function pullProfiles(whr, reset) {
   if (typeof window.showelsemodal === "function") {
    window.showelsemodal(error && error.message ? error.message : "Request failed");
   } else {
-   alert(error);
+   my1Modal.ok(error);
   }
   return { profiles: [], hasMore: false, ok: false };
  }
@@ -1496,7 +1496,7 @@ function formatHeight(height) {
 function formatPackage(packageValue) {
  const n = parseFloat(packageValue);
  if (!n || n <= 0) return '';
- return "â‚¹" + packageValue + " Lakhs";
+ return "₹" + packageValue + " Lakhs";
 }
 
 function __mrPathNames(listName, path) {
@@ -1892,7 +1892,7 @@ function createProfileCard(profile) {
    const pj = window.ownr_pj || '';
    if (!eo || !ec || !pj) return `<span class="app-card__id">ID: ${__mrEscHtml(uid)}</span>`;
    const url = `https://my1.in/${eo}/${ec}/${pj}/p/${encodeURIComponent(uid)}.html`;
-   return `<span class="app-card__id app-card__id--link" role="button" tabindex="0" title="Share profile" onclick="event.stopPropagation(); var u='${url.replace(/'/g, "\\'")}'; if(typeof shareApp==='function'){ shareApp({url:u}); } else if(navigator.share){ navigator.share({url:u}).catch(function(){ try{prompt('Copy this link:',u);}catch(e){} }); } else { try{prompt('Copy this link:',u);} catch(e){} }">ID: ${__mrEscHtml(uid)}</span>`;
+   return `<span class="app-card__id app-card__id--link" role="button" tabindex="0" title="Share profile" onclick="event.stopPropagation(); var u='${url.replace(/'/g, "\\'")}'; if(typeof shareApp==='function'){ shareApp({url:u}); } else if(navigator.share){ navigator.share({url:u}).catch(function(){ try{window.my1CopyLink(u);}catch(e){} }); } else { try{window.my1CopyLink(u);} catch(e){} }">ID: ${__mrEscHtml(uid)}</span>`;
   })()}
             </div>
 
@@ -2392,7 +2392,7 @@ async function loadMoreProfiles() {
 
 
 (function () {
- var SEL = '.rg-overlay, .mrd-viewer, .ht-modal-overlay, .mrp-overlay';
+ var SEL = '.rg-overlay, .my1iv-overlay, .ht-modal-overlay, .mrp-overlay';
  var SEL_OBS = SEL + ', #drawerBackdrop, #mobileDrawer';
  var lockedByUs = false;
  var unlockTimer = null;

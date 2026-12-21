@@ -579,7 +579,7 @@ window.impTruncate = function (text, maxLen) {
 // GENERATE JSON
 // ============================================================
 
-window.impGenerateJSON = function () {
+window.impGenerateJSON = async function () {
  var selectedColumns = [];
  document.querySelectorAll(".impColCb").forEach(function (cb) {
   if (cb.checked) {
@@ -606,9 +606,9 @@ window.impGenerateJSON = function () {
 
  if (!hasRequired) {
   if (
-   !confirm(
+   !(await window.my1Modal.confirm(
     "⚠️ No required fields (Date, Animal, FAT, SNF, Price) are mapped.\n\nContinue anyway?",
-   )
+   ))
   ) {
    return;
   }

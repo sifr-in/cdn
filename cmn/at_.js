@@ -510,7 +510,7 @@ function toggleRollStatus(rollCircle) {
  // Update the indicator
  // const indicator = rollCircle.querySelector('.at_roll_indicator');
  // if (indicator) {
- //     indicator.style.backgroundColor = newStatus === 0 ? 'grey' : 
+ //     indicator.style.backgroundColor = newStatus === 0 ? 'grey' :
  //                                     newStatus === 1 ? 'green' : 'orange';
  // }
 
@@ -630,7 +630,7 @@ async function saveRollStatus() {
     data.changed = false;
     }
     });
-    
+
     showToast("Attendance saved successfully");
     } else {
     showToast("Error saving attendance");
@@ -890,9 +890,9 @@ async function saveClassInfo() {
   }
  } catch (error) {
   if (error.message.includes("timed out")) {
-   alert("err: timed out - " + error.message);
+   my1Modal.ok("err: timed out - " + error.message);
   } else {
-   alert("err: " + error.message);
+   my1Modal.ok("err: " + error.message);
   }
  }
 }
@@ -1901,11 +1901,11 @@ function printReport(reportData, classInfo, showDetailedColumns, showPercentageS
   // Get the modal content - this will already reflect the current UI state
   // with ignored days visually represented
   const modalContent = document.querySelector('#at_report_date_modal .at_modal_content').cloneNode(true);
-  
+
   // Remove interactive elements we don't want to print
   modalContent.querySelector('.at_report_actions').remove();
   modalContent.querySelector('.at_modal_close').remove();
-  
+
   // Remove checkboxes from the print version (optional)
   modalContent.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
     checkbox.remove();

@@ -17,11 +17,30 @@ When working on any such project, also use the `my1in` reference to inspect the 
 
 - All app JavaScript and CSS lives under `local-cdn\<app>\`; do not put JS in the app folder.
 - **Common/shared modules always live in `local-cdn\cmn\`.** Never keep a copy of a `cmn` file in an app folder. Before editing a shared module (`my1img.js`, `my1xi.js`, `ei.js`, `conta.js`, `prvc.js`, `trms.js`, `my1ap.js`, ...), confirm the path the loader uses — core `csh` item 11 loads `/local-cdn/cmn/my1img.js`. A duplicate in `mr/` once caused edits to be invisible because the app loaded the `cmn` copy. Deleted stale duplicates: `mr/my1img.js`, `mr/conta.js`, `mr/prvc.js`, `mr/trms.js`.
+- **Server app folders** (`...\z\<app>\`, e.g. `/mr/`) must contain **only HTML/PHP/config** — never a JS/CSS file copied from `local-cdn\cmn\` or `local-cdn\<app>\`. If you ever find such a file, **warn the user explicitly** and propose removing it after confirming it is unused.
 - **Never use inline CSS**: no `style="..."` strings, no `style.cssText`, no color/font literals in JS. Dynamic values may be passed only as CSS custom properties (`element.style.setProperty('--x', ...)`) read by app CSS.
+- To change styling, **download the vendor/app CSS into the project**, edit it there, and point `index.html` at the updated CDN path. Never add inline `style=` or `style.cssText` to work around a CSS limitation.
 - Every new modal / window / page must be reusable in different apps. Each app owns its CSS (`local-cdn\<app>\...css`) and the owner may customize it. After customization the component must follow the change: declare defaults in JS (`MR_STYLE_DEFAULTS` in `mr.js`), allow extensions in `app.da` (`mr.da`), and let `0.da` curb/override them. Precedence: defaults → app.da → 0.da.
+- Every app must work **flawlessly with its default styling when the `<style>` block is removed from `index.html`**. All required rules must live in app CSS files or shared JS defaults, not in `index.html`.
 - UTF-8 **without BOM** for every edited file. Never introduce mojibake such as `ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¹`, `Ã—`, `Â·`.
 - Prefer small targeted edits over rewrites. Verify with `node --check` (JS) and `php -l` (PHP).
 - Keep each PHP fragment's own `switch`; shared functions live in `2\0f.php`, loaded in library mode via `$MR_PROFILE_FN_LIB_ONLY = 1`.
+
+## Shared-first / minimal code (ALWAYS)
+
+- With many projects built on this core, prefer **one common facility over per-app copies**. Before writing app-specific code, check `local-cdn/cmn/` and extend an existing module or add a reusable one there.
+- Shared features must be config-driven: options/arguments, CSS custom properties, and `.da` overrides (defaults → app `.da` → `0.da`). App files should stay thin: layout, labels, config, and a short call into the shared API.
+- Do not force one-off app behaviour into a shared module. If a feature has only one consumer, keep it local until a second app needs it, then extract it.
+- In every plan/implementation, include a reuse audit: which `cmn` module owns the logic, who calls it, backward compatibility, and whether stale per-app copies should be removed.
+
+## Host compatibility (ALWAYS)
+
+- Every app is used as a Chrome/web page, a PWA, a native/hybrid Android WebView, and a native/hybrid iOS web view. Code and suggestions must be compatible with all of these.
+- Never use native `alert()`, `confirm()`, or `prompt()` anywhere. Use the common `my1Modal.ok()`, `.confirm()`, and `.prompt()` from `cmn/my1e4.js`. `deferredPrompt.prompt()` (PWA install) is the only allowed `.prompt()`.
+- Native bridges are optional and capability-detected (`window.My1App`, `window.Android`, or iOS equivalents). Never assume a bridge exists; always provide a web fallback that uses the common modals.
+- Android WebViews must override `onJsAlert`/`onJsConfirm`/`onJsPrompt` so leftover legacy pages cannot show the native “The page at … says …” dialog.
+- All served files must be valid UTF-8 without BOM and free of mojibake (`Ã…`, `à¤¹`, `â€`, `Â·`). Verify with a mojibake scan after edits, not just `node --check`. If mojibake is found, **correct it yourself** during implementation — do not merely report it.
+- When advising or asking questions, account for all four hosts; a fix that works only in desktop Chrome is incomplete.
 
 ## Git discipline (ALWAYS)
 
@@ -36,11 +55,13 @@ When working on any such project, also use the `my1in` reference to inspect the 
 - All CDN resources resolve by the **app hash** from `?v=`, not a separate core hash.
 - Failed `.min.js` / `.min.css` requests retry once with `.min` removed.
 - After any change in `local-cdn`: commit/push, get `git rev-parse --short HEAD`, update **every** affected app `index.html` hash, then redeploy.
+- `my1sw.js` `importScripts()` URLs must use the **same hash** as the app entrypoint in `index.html`. When `my1e4.js` or the app hash changes, update the SW imports to the same hash — and vice versa. Keep one source of truth per site so core and SW can never drift.
 - PHP changes are uploaded to the server separately; they are not part of the CDN hash.
 
 ## Image handling (all projects, specs are per-project)
 
 - Config-driven `imgObjDimensRqd` in the app `.da`. Each spec `WxH` is the **exact output frame**: source fitted with contain, never upscaled. `~1` = width-driven (height follows when `0`), `~2` = height-driven, no `~` = both exact. `-Nkb` is the output size cap.
+- Cached/list images always use the **thumbnail**. Never fetch the original for lists, cards, caches, or preloads; the **original** is fetched only when the user explicitly opens the fullscreen viewer/editor.
 - No skip rule. If over the `-Nkb` cap, reduce quality first, then shrink in **1% steps**; warn if still over.
 - Fullscreen editor shows a **centered fixed constraint box** derived from the selected spec's `WxH` (no 6th param), outside dimmed only **30%**, pointer-events none. Drag/zoom/rotate the image underneath; Apply samples the box into the exact `WxH` output.
 - Show preview cards **two per row**, each consecutive card smaller (step from 15% down so the last card is never below 50%). Card headers show icon + short label only; dimension/size info appears once in the info line.

@@ -86,7 +86,7 @@ const dontRestartAfterLogin = 1;
    const createResult = await dbDexieManager.handleNwTables("loader", dbnm, tblsRequired);
    tblFailureCount = createResult.failureCount;
   } catch (dbError) {
-   console.error("Ãƒâ€ÃƒËœÃƒÂ® Database error:", dbError);
+   console.error("❌ Database error:", dbError);
   }
   try {
    var resp = await fetch("cs.da");
@@ -183,7 +183,7 @@ const dontRestartAfterLogin = 1;
 
   renderAppUI();
  } catch (e) {
-  console.error("Ãƒâ€ÃƒËœÃƒÂ® App initialization error:", e);
+  console.error("❌ App initialization error:", e);
   document.getElementById("main_body").innerHTML =
    '<div class="d-flex justify-content-center align-items-center" style="min-height:100vh;">' +
    '<div class="card-premium p-4 text-center" style="max-width:400px;">' +
@@ -337,7 +337,7 @@ window.openImportEcourtFile = function () {
    true,
   );
  } else {
-  alert("Import module is not loaded. Please reload and try again.");
+  my1Modal.ok("Import module is not loaded. Please reload and try again.");
  }
 };
 
@@ -1186,7 +1186,7 @@ window.sendToRecheck = async function (rec) {
   var ok1 =
    typeof showConfirmModal === "function"
     ? await showConfirmModal("Do you want to re-check this case?")
-    : confirm("Do you want to re-check this case?");
+    : await window.my1Modal.confirm("Do you want to re-check this case?");
   if (!ok1) return;
 
   // Permission check BEFORE the 2nd confirmation:
@@ -1196,7 +1196,7 @@ window.sendToRecheck = async function (rec) {
    if (typeof showelsemodal === "function") {
     showelsemodal("You are not authorized to execute this function");
    } else {
-    alert("You are not authorized to execute this function");
+    my1Modal.ok("You are not authorized to execute this function");
    }
    return;
   }
@@ -1207,7 +1207,7 @@ window.sendToRecheck = async function (rec) {
     ? await showConfirmModal(
      "Are you sure you want to re-check this case? This will re-check the case with the server.",
     )
-    : confirm(
+    : await window.my1Modal.confirm(
      "Are you sure you want to re-check this case? This will re-check the case with the server.",
     );
   if (!ok2) return;
@@ -1231,7 +1231,7 @@ window.sendToRecheck = async function (rec) {
   if (typeof showMessageModal === "function") {
    showMessageModal("Info", "Error: " + e.message, false);
   } else {
-   alert("Error: " + e.message);
+   my1Modal.ok("Error: " + e.message);
   }
  }
 };
@@ -1260,10 +1260,10 @@ function handleRowAction(action) {
     if (typeof showMessageModal === "function") {
      showMessageModal("Info", "Re-check requested for this case.", false);
     } else {
-     alert("Re-check requested for this case.");
+     my1Modal.ok("Re-check requested for this case.");
     }
    } catch (e) {
-    alert("Re-check requested for this case.");
+    my1Modal.ok("Re-check requested for this case.");
    }
   }
  }
@@ -1690,7 +1690,7 @@ function showOurPartyModal(rec) {
    ? escHtml(caseNo) + (caseYr ? "/" + escHtml(caseYr) : "")
    : '<span class="text-muted">Case number not available</span>') +
   (courtName
-   ? ' <span style="color:var(--gray);">Ã¢â‚¬â€</span> ' + escHtml(courtName)
+   ? ' <span style="color:var(--gray);">—</span> ' + escHtml(courtName)
    : "") +
   "</div></div>";
  var html =

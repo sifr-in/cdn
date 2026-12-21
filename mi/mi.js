@@ -48,7 +48,7 @@ window[my1uzr.worknOnPg].onModuLstAllowed = function (allowedModules) {
    window[my1uzr.worknOnPg]._supPortalDataLoaded = 1;
    window.checkAndLoadSupplierData();
   }
-  // Refresh is only triggered by the header refresh button.
+  // Refresh is only triggered by the header refresh button (or its load-time call).
  }
 };
 
@@ -364,7 +364,7 @@ const CSH_PUSH = [
     localStorage.removeItem("my1_in_indexedDBs");
     localStorage.setItem("_fix_c_table_done", "1");
    }
-   // âœ… Only create tables that exist - NO 'c' table
+   // ✅ Only create tables that exist - NO 'c' table
    const createResult = await dbDexieManager.handleNwTables("loader", dbnm, tblsRequired);
    tblFailureCount = createResult.failureCount;
    if (!window.milk_persons || !window.milk_persons.length) {
@@ -492,7 +492,7 @@ const CSH_PUSH = [
    var modalInstance = new bootstrap.Modal(div);
    modalInstance.show();
 
-   // âœ… Stack above collectionHistoryModal (z-index 99999)
+   // ✅ Stack above collectionHistoryModal (z-index 99999)
    var backdrops = document.querySelectorAll(".modal-backdrop");
    var backdrop = backdrops[backdrops.length - 1];
    if (backdrop) backdrop.style.zIndex = "99999";
@@ -563,6 +563,7 @@ const CSH_PUSH = [
     </div>
     <div class="nav-icons">
       <button class="nav-btn" id="backToSupplierBtn" title="Back to Supplier" onclick="window.showSupplierMode()" style="display:none;"><i class="fas fa-arrow-left"></i></button>
+      <div id="headerC1Chips" class="header-c1-chips" hidden></div>
       <button class="nav-btn" id="headerRefreshBtn" title="Refresh Data" onclick="window.refreshSupplierData()"><i class="fas fa-sync-alt"></i></button>
     </div>
   </div>
@@ -572,7 +573,15 @@ const CSH_PUSH = [
   </div>
 `;
   showSupplierPortal();  // Show initial message
-  // Refresh is only triggered by the header refresh button.
+
+  // On load, if the stored login token is missing, click the real header
+  // button so fn 76 runs with loginRequired=1 and shows the login modal.
+  if (!(window.my1uzr && window.my1uzr.jk)) {
+   var refreshBtn = document.getElementById("headerRefreshBtn");
+   if (refreshBtn && typeof refreshBtn.click === "function") {
+    refreshBtn.click();
+   }
+  }
 
   // Auto-open history if milk collection records already exist.
   // C1 history is opened from a chip or the History button, not on page load.
@@ -590,7 +599,7 @@ const CSH_PUSH = [
   }
 
  } catch (e) {
-  console.error("âŒ App initialization error:", e);
+  console.error("❌ App initialization error:", e);
   document.getElementById("main_body").innerHTML = `
       <div class="alert alert-danger m-3">
         <h5>Error Loading App</h5>
@@ -765,15 +774,17 @@ function formatDateDisplay(dateStr) {
 async function showSupplierPortal() {
  var container = document.getElementById("prdContent");
  if (!container) return;
+ window.updateHeaderActionButtons();
 
  // C1 mode shows c1.mlk as clickable milk-id chips instead of the ordinary
  // dashboard. The rest of the supplier flow stays untouched.
  if (isC1ModeNow()) {
+  console.log("[MI_CHIPS] showSupplierPortal C1", { jk: !!(window.my1uzr && window.my1uzr.jk), prd: !!container });
   var mContent = document.getElementById("milkContent");
   if (mContent) mContent.style.display = "block";
   window[my1uzr.worknOnPg]._supPortalDataLoaded = 1;
   await window.checkAndLoadSupplierData();
-  await renderC1ChipPortal();
+  await loadHeaderChipsFromDexie();
   return;
  }
 
@@ -813,7 +824,7 @@ async function showSupplierPortal() {
   theme().brand +
   ');"><i class="fas fa-rupee-sign"></i></div>';
  html += '<div class="stat-label">Total Amount</div>';
- html += '<div class="stat-value" id="totalAmount">â‚¹0.00</div>';
+ html += '<div class="stat-value" id="totalAmount">₹0.00</div>';
  html += "</div>";
  html += '<div class="stat-card border-bottom border-1 border-secondary">';
  html +=
@@ -823,26 +834,11 @@ async function showSupplierPortal() {
   theme().warningBright +
   ');"><i class="fas fa-arrow-down"></i></div>';
  html += '<div class="stat-label">Received</div>';
- html += '<div class="stat-value" id="supplierReceived">â‚¹0.00</div>';
+ html += '<div class="stat-value" id="supplierReceived">₹0.00</div>';
  html += "</div>";
  html += "</div>";
 
- // âœ… View History + Print Bill Buttons
- html += '<div class="actions-grid">';
- html += '<div style="display:flex; gap:8px; margin-bottom:11px;">';
- html +=
-  '<button class="action-btn action-primary" onclick="window.openSupplierHistory()" style="flex:1; margin-bottom:0; min-width:0;">';
- html += '<i class="fas fa-history"></i> History</button>';
- if (window[my1uzr.worknOnPg].clientConfigByAdm?.cust_da_const?.showClntReckonInTbl == 1) {
-  html += '<button class="action-btn action-primary" onclick="window.openSupplierReport()" style="flex:1; margin-bottom:0; min-width:0;">';
-  html += '<i class="fas fa-chart-line"></i> Report</button>';
- } else {
-  html += '<button class="action-btn action-primary" onclick="window.printSupplierBill()" style="flex:1; margin-bottom:0; min-width:0;">';
-  html += '<i class="fas fa-print"></i> Print Bill</button>';
- }
- html += '</div>';
-
- // Refresh Data lives in the header refresh icon.
+ // History / Report / Print Bill are icon buttons in the header now.
  // Clear All Data button (hidden when colsToHideButtons contains "cad")
  var _hideBtns = (window[my1uzr.worknOnPg] && window[my1uzr.worknOnPg].clientConfig?.colsToHideButtons) || "";
  if (_hideBtns.indexOf("cad") === -1) {
@@ -959,17 +955,22 @@ function ensureC1ChipStyles() {
 function setC1Choice(choice) {
   window.__miSelectedMilk = choice || null;
   window.__miSelectedPersonKey = choice ? choice.personKey : "";
-  var info = document.getElementById("c1SelectedInfo");
+  var info = document.querySelector(".c1-selected-line");
   if (info) {
-    info.innerHTML = choice
-      ? '<span class="c1-sel-label">Selected</span> ' + c1AnimalLabel(choice.ty) +
-        (choice.nm ? " â€” <strong>" + c1Esc(choice.nm) + "</strong>" : "")
+    info.textContent = choice
+      ? "Selected: " + c1AnimalLabel(choice.ty) + (choice.nm ? " — " + choice.nm : "")
       : "";
   }
   document.querySelectorAll(".c1-chip").forEach(function (chip) {
     chip.classList.toggle("on", !!choice && chip.getAttribute("data-sid") === choice.sid);
   });
 }
+window.updateHeaderActionButtons = function () {
+  var box = document.getElementById("headerC1Chips");
+  var logged = !!(window.my1uzr && window.my1uzr.jk);
+  console.log("[MI_CHIPS] updateHeaderActionButtons", { jk: logged, box: !!box, hiddenBefore: box ? box.hidden : null });
+  if (box) box.hidden = !logged;
+};
 
 function showC1TypeChooser(sid, choices) {
   var mid = "c1TypeChooser_" + Date.now();
@@ -977,8 +978,7 @@ function showC1TypeChooser(sid, choices) {
   choices.forEach(function (choice, idx) {
     items +=
       '<button type="button" class="c1-type-item" data-idx="' + idx + '">' +
-      c1AnimalLabel(choice.ty) +
-      (choice.nm ? " â€” " + c1Esc(choice.nm) : "") +
+      "History + " + c1AnimalLabel(choice.ty) +
       "</button>";
   });
   var wrap = document.createElement("div");
@@ -1011,73 +1011,113 @@ function showC1TypeChooser(sid, choices) {
   modalEl.addEventListener("hidden.bs.modal", function () { this.remove(); });
 }
 
+async function loadHeaderChipsFromDexie() {
+ var box = document.getElementById("headerC1Chips");
+ var logged = !!(window.my1uzr && window.my1uzr.jk);
+ console.log("[MI_CHIPS] open loader", { jk: logged, c1: isC1ModeNow(), box: !!box });
+ if (!box || !logged || !isC1ModeNow()) return;
+
+ var cRecs = [];
+ try {
+  cRecs = (await dbDexieManager.getAllRecords(dbnm, "c")) || [];
+ } catch (err) {
+  console.warn("[MI_CHIPS] open loader Dexie read failed:", err);
+ }
+ var mobile = normalizePhone(my1uzr.mo || my1uzr.phone || "");
+ var rec = cRecs.find(function (x) {
+  return x && x.e && normalizePhone(x.e) === mobile && String(x.f) === "1";
+ }) || null;
+ var supplier = rec ? {
+  a: parseInt(rec.a),
+  h: rec.h || rec.i || my1uzr.mn || "Supplier",
+  e: rec.e || my1uzr.mo || "Unknown",
+  f: String(rec.f || "1"),
+  k: rec.k || "",
+  c1: parseSupplierC1(rec.c1)
+ } : null;
+ console.log("[MI_CHIPS] open loader data", {
+  cRecords: cRecs.length,
+  matched: !!rec,
+  mlkKeys: (supplier && supplier.c1 && supplier.c1.mlk) ? Object.keys(supplier.c1.mlk) : []
+ });
+ if (supplier && window[my1uzr.worknOnPg]) {
+  window[my1uzr.worknOnPg].currentSupplier = supplier;
+ }
+ await renderC1ChipPortal({ showChipsOnly: true });
+}
+
 window.renderC1ChipPortal = async function (options) {
+  console.log("[MI_CHIPS] render enter", { options: options, c1: isC1ModeNow(), jk: !!(window.my1uzr && window.my1uzr.jk) });
   var container = document.getElementById("prdContent");
-  if (!container) return;
+  if (!container) { console.log("[MI_CHIPS] render abort: no prdContent"); return; }
   var ws = window[my1uzr.worknOnPg];
   var supplier = ws && ws.currentSupplier;
+  if (!supplier && typeof window.checkAndLoadSupplierData === "function") {
+   await window.checkAndLoadSupplierData();
+   supplier = window[my1uzr.worknOnPg] && window[my1uzr.worknOnPg].currentSupplier;
+  }
   if (supplier) await resolveSupplierC1(supplier);
   var choices = getC1Choices(supplier);
+  console.log("[MI_CHIPS] render data", {
+   supplier: !!supplier,
+   hasC1: !!(supplier && supplier.c1),
+   mlkKeys: (supplier && supplier.c1 && supplier.c1.mlk) ? Object.keys(supplier.c1.mlk) : [],
+   choices: choices.length
+  });
 
-  // Preserve a still-valid selection across refreshes.
   var previous = window.__miSelectedMilk;
   var keep = previous && choices.some(function (c) {
     return c.personKey === previous.personKey;
   }) ? previous : null;
 
-  var sids = [];
-  choices.forEach(function (c) {
-    if (sids.indexOf(c.sid) === -1) sids.push(c.sid);
-  });
-
   ensureC1ChipStyles();
-  var html = '<div id="c1ChipPortal">';
-  html += '<div class="c1-chips">';
-  if (!sids.length) {
-    html += '<div class="c1-empty">No milk ids found. Please click Refresh to sync data.</div>';
-  }
-  sids.forEach(function (sid) {
+  window.updateHeaderActionButtons();
+
+  if (options && options.showChipsOnly) {
+   var sids = [];
+   choices.forEach(function (c) {
+    if (sids.indexOf(c.sid) === -1) sids.push(c.sid);
+   });
+   var chipBox = document.getElementById("headerC1Chips");
+   console.log("[MI_CHIPS] chipBox", { found: !!chipBox, hidden: chipBox ? chipBox.hidden : null });
+   if (!chipBox) return;
+   chipBox.innerHTML = "";
+   chipBox.hidden = false;
+   if (!sids.length) {
+    var empty = document.createElement("span");
+    empty.className = "c1-empty";
+    empty.textContent = "No milk ids found. Please click Refresh to sync data.";
+    chipBox.appendChild(empty);
+   }
+   sids.forEach(function (sid) {
     var count = choices.filter(function (c) { return c.sid === sid; }).length;
-    html +=
-      '<button type="button" class="c1-chip" data-sid="' + c1Esc(sid) + '">' +
-      c1Esc(sid) +
-      (count > 1 ? ' <span class="c1-chip-count">' + count + "</span>" : "") +
-      "</button>";
-  });
-  html += "</div>";
-  html += '<div class="c1-selected-line" id="c1SelectedInfo"></div>';
-  html += '<div class="c1-actions">';
-  html +=
-    '<button class="action-btn action-primary" onclick="window.openSupplierHistory()">' +
-    '<i class="fas fa-history"></i> History</button>';
-  if (ws && ws.clientConfigByAdm && ws.clientConfigByAdm.cust_da_const &&
-      ws.clientConfigByAdm.cust_da_const.showClntReckonInTbl == 1) {
-    html +=
-      '<button class="action-btn action-primary" onclick="window.openSupplierReport()">' +
-      '<i class="fas fa-chart-line"></i> Report</button>';
-  }
-  // Refresh Data lives in the header refresh icon.
-  html += "</div></div>";
-
-  container.innerHTML = html;
-  container.querySelectorAll(".c1-chip").forEach(function (btn) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "c1-chip";
+    btn.setAttribute("data-sid", sid);
+    btn.textContent = sid + (count > 1 ? " (" + count + ")" : "");
+    chipBox.appendChild(btn);
+   });
+   chipBox.querySelectorAll(".c1-chip").forEach(function (btn) {
     btn.addEventListener("click", function () {
-      var sid = btn.getAttribute("data-sid");
-      var list = choices.filter(function (c) { return c.sid === sid; });
-      if (list.length === 1) {
-        setC1Choice(list[0]);
-        window.openSupplierHistory(list[0]);
-      } else if (list.length > 1) {
-        showC1TypeChooser(sid, list);
-      }
+     var sid = btn.getAttribute("data-sid");
+     var list = choices.filter(function (c) { return c.sid === sid; });
+     if (list.length === 1) {
+      setC1Choice(list[0]);
+      window.openSupplierHistory(list[0]);
+     } else if (list.length > 1) {
+      showC1TypeChooser(sid, list);
+     }
     });
-  });
-  setC1Choice(keep);
+   });
+   setC1Choice(keep);
+   return;
+  }
 
-  // One chip with one ty: keep the chip visible but open its history directly.
+  setC1Choice(keep || (options && options.choice) || null);
+
   if (options && options.autoOpenSingle && choices.length === 1) {
-    setC1Choice(choices[0]);
-    await window.openSupplierHistory(choices[0]);
+   await window.openSupplierHistory(choices[0]);
   }
 };
 
@@ -1088,7 +1128,7 @@ window.renderC1ChipPortal = async function (options) {
 window.checkAndLoadSupplierData = async function () {
  var isC1 = window[my1uzr.worknOnPg]?.clientConfigByAdm?.cust_da_const?.milkReportModule === 1;
 
- // âœ… Get all mi records (not required in c1 mode; records live in c.c1)
+ // ✅ Get all mi records (not required in c1 mode; records live in c.c1)
  var allRecords = isC1
   ? []
   : (await dbDexieManager.getAllRecords(dbnm, "mi")) || [];
@@ -1097,12 +1137,12 @@ window.checkAndLoadSupplierData = async function () {
   if (allRecords.length === 0) {
    console.error(
     "Info",
-    "âš ï¸ No milk records found, Please Try Again Later."
+    "⚠️ No milk records found, Please Try Again Later."
    );
    return false;
   }
 
-  // âœ… Get unique supplier IDs from mi records
+  // ✅ Get unique supplier IDs from mi records
   var supplierIds = new Set();
   allRecords.forEach(function (record) {
    if (record.e) supplierIds.add(record.e);
@@ -1110,14 +1150,14 @@ window.checkAndLoadSupplierData = async function () {
 
 
   if (supplierIds.size === 0) {
-   showelsemodal("âš ï¸ No supplier records found. Please click Refresh to sync data from server.");
+   showelsemodal("⚠️ No supplier records found. Please click Refresh to sync data from server.");
    return false;
   }
  }
 
  var mobile = my1uzr.mo || my1uzr.phone || "";
 
- // âœ… Resolve the logged-in supplier from my1uzr (mobile) via the supplier
+ // ✅ Resolve the logged-in supplier from my1uzr (mobile) via the supplier
  //    master "c" table. The resolved object is cached on the per-user page
  //    workspace (window[my1uzr.worknOnPg].currentSupplier), never a bare global.
  var supplier = await window.getCurrentSupplier(allRecords);
@@ -1202,7 +1242,7 @@ async function updateSupplierInfo() {
   var c1 = await resolveSupplierC1(supplier);
   var isC1 = window[my1uzr.worknOnPg]?.clientConfigByAdm?.cust_da_const?.milkReportModule === 1;
   var eml = c1 ? c1.eml || "" : "";
-  detailsEml.textContent = (isC1 || eml) && eml ? "âœ‰ï¸ " + eml : "";
+  detailsEml.textContent = (isC1 || eml) && eml ? "✉️ " + eml : "";
  }
 }
 
@@ -1273,9 +1313,9 @@ window.loadSupplierDashboardC1 = async function (supplier, preFetchedCRecords) {
  var tmEl = document.getElementById("totalMilk");
  if (tmEl) tmEl.textContent = window.fmtMilk(totalQty) + " Ltr";
  var taEl = document.getElementById("totalAmount");
- if (taEl) taEl.textContent = "â‚¹" + totalAmt.toFixed(2);
+ if (taEl) taEl.textContent = "₹" + totalAmt.toFixed(2);
  var srEl = document.getElementById("supplierReceived");
- if (srEl) srEl.textContent = "â‚¹" + totalReceived.toFixed(2);
+ if (srEl) srEl.textContent = "₹" + totalReceived.toFixed(2);
 };
 
 window.loadSupplierHistory = async function (preFetchedMiRecords, supplierOverride) {
@@ -1330,7 +1370,7 @@ window.loadSupplierHistory = async function (preFetchedMiRecords, supplierOverri
  var tmEl = document.getElementById("totalMilk");
  if (tmEl) tmEl.textContent = window.fmtMilk(totalQty) + " Ltr";
  var taEl = document.getElementById("totalAmount");
- if (taEl) taEl.textContent = "â‚¹" + totalAmt.toFixed(2);
+ if (taEl) taEl.textContent = "₹" + totalAmt.toFixed(2);
 
  // ============================================================
  // LOAD PAYMENT HISTORY (all time)
@@ -1355,7 +1395,7 @@ window.loadSupplierHistory = async function (preFetchedMiRecords, supplierOverri
  });
 
  var srEl = document.getElementById("supplierReceived");
- if (srEl) srEl.textContent = "â‚¹" + totalReceived.toFixed(2);
+ if (srEl) srEl.textContent = "₹" + totalReceived.toFixed(2);
 };
 
 // ============================================================
@@ -1364,16 +1404,16 @@ window.loadSupplierHistory = async function (preFetchedMiRecords, supplierOverri
 
 window.openSupplierHistory = async function (selected) {
  if (!(my1uzr && (my1uzr.mo || my1uzr.phone))) {
-  showMessageModal("Info", "âš ï¸ Please login first!", false);
+  showMessageModal("Info", "⚠️ Please login first!", false);
   return;
  }
 
- // âœ… Get mobile (e) and relation (f)
+ // ✅ Get mobile (e) and relation (f)
  var userPhone = my1uzr.mo || my1uzr.phone;
  var relation = "1";
 
  if (!userPhone) {
-  showMessageModal("Info", "âš ï¸ Mobile number not found!", false);
+  showMessageModal("Info", "⚠️ Mobile number not found!", false);
   return;
  }
 
@@ -1386,14 +1426,25 @@ window.openSupplierHistory = async function (selected) {
  window.__miSelectedMilk = sel || null;
  window.__miSelectedPersonKey = personKey;
 
- // âœ… Load the supplier history module (csh id 25) which runs
+ // ✅ Load the supplier history module (csh id 25) which runs
  //  showSupplierCollectionHistory with e, f and the optional person key.
  await loadExe2Fn(supplierModuleFile("history"), [userPhone, relation, personKey], [1]);
 };
 
+window.onHeaderReportClick = async function () {
+ if (isC1ModeNow()) {
+  if (typeof window.checkAndLoadSupplierData === "function") {
+   await window.checkAndLoadSupplierData();
+  }
+  await renderC1ChipPortal({ showChipsOnly: true });
+  return;
+ }
+ return window.openSupplierReport();
+};
+
 window.openSupplierReport = async function () {
  if (!(my1uzr && (my1uzr.mo || my1uzr.phone))) {
-  showMessageModal("Info", "âš ï¸ Please login first!", false);
+  showMessageModal("Info", "⚠️ Please login first!", false);
   return;
  }
  // With no chip selection, open the buffalo account (first person fallback).
@@ -1412,7 +1463,7 @@ window.openSupplierReport = async function () {
 window.printSupplierBill = function () {
  var supplier = window[my1uzr.worknOnPg].currentSupplier;
  if (!supplier) {
-  showMessageModal("Info", "âš ï¸ Please login first!", false);
+  showMessageModal("Info", "⚠️ Please login first!", false);
   return;
  }
 
@@ -1472,7 +1523,7 @@ window.printSupplierBill = function () {
   var fromDateStr = document.getElementById("printBillFrom").value;
   var toDateStr = document.getElementById("printBillTo").value;
   if (!fromDateStr || !toDateStr) {
-   showMessageModal("Info", "âš ï¸ Please select both dates!", false);
+   showMessageModal("Info", "⚠️ Please select both dates!", false);
    return;
   }
 
@@ -1481,7 +1532,7 @@ window.printSupplierBill = function () {
   toDateObj.setHours(23, 59, 59, 999);
 
   if (fromDateObj > toDateObj) {
-   showMessageModal("Info", "âš ï¸ From date must be before To date!", false);
+   showMessageModal("Info", "⚠️ From date must be before To date!", false);
    return;
   }
 
@@ -1540,8 +1591,8 @@ window.printSupplierBill = function () {
      '<td>' + window.fmtMilk(qty) + '</td>' +
      '<td>' + window.fmtFat(fat) + '</td>' +
      '<td>' + window.fmtSnf(snf) + '</td>' +
-     '<td>â‚¹' + rate.toFixed(2) + '</td>' +
-     '<td style="font-weight:700;">â‚¹' + amt.toFixed(2) + '</td>' +
+     '<td>₹' + rate.toFixed(2) + '</td>' +
+     '<td style="font-weight:700;">₹' + amt.toFixed(2) + '</td>' +
      '</tr>';
    });
 
@@ -1568,7 +1619,7 @@ window.printSupplierBill = function () {
     '<th>Date</th><th>Session</th><th>Animal</th><th>Qty</th><th>Fat</th><th>SNF</th><th>Rate</th><th>Amount</th>' +
     '</tr></thead><tbody>' +
     (rows || '<tr><td colspan="8" style="padding:20px;color:#999;">No records found for selected dates</td></tr>') +
-    '<tr class="total-row"><td colspan="3">TOTAL</td><td>' + window.fmtMilk(totalQty) + '</td><td colspan="3"></td><td style="font-weight:700;">â‚¹' + totalAmt.toFixed(2) + '</td></tr>' +
+    '<tr class="total-row"><td colspan="3">TOTAL</td><td>' + window.fmtMilk(totalQty) + '</td><td colspan="3"></td><td style="font-weight:700;">₹' + totalAmt.toFixed(2) + '</td></tr>' +
     '</tbody></table>' +
     '<div class="footer">Generated on ' + fmtDisplay(new Date()) + '</div>' +
     '</body></html>';
@@ -1593,7 +1644,7 @@ window.printSupplierBill = function () {
 
   } catch (err) {
    console.error("Print bill error:", err);
-   showMessageModal("Error", "âŒ Failed to generate bill: " + err.message, true);
+   showMessageModal("Error", "❌ Failed to generate bill: " + err.message, true);
   }
 
   btn.disabled = false;
@@ -1654,6 +1705,28 @@ function shouldOpenHistoryAfterRefresh(isAuto) {
  return (flag & bit) === bit;
 }
 
+function applyRefreshLoginFromResponse(response) {
+ var uzr = response && response.uzr ? response.uzr : null;
+ var jk = (uzr && uzr.jk) || (response && response.jk) || "";
+ if (!jk) return false;
+ var oldPg = window.my1uzr && window.my1uzr.worknOnPg;
+ var oldFor = window.my1uzr && window.my1uzr.worknFor;
+ window.my1uzr = Object.assign(
+  (window.my1uzr && typeof window.my1uzr === "object") ? window.my1uzr : {},
+  uzr || { jk: jk }
+ );
+ if (oldPg) window.my1uzr.worknOnPg = oldPg;
+ if (oldFor) window.my1uzr.worknFor = oldFor;
+ window.my1uzr.jk = jk;
+ try { localStorage.setItem("my1uzr", JSON.stringify(window.my1uzr)); } catch (e) { }
+ if (window.my1uzr.worknOnPg) {
+  try { localStorage.setItem(window.my1uzr.worknOnPg, true); } catch (e) { }
+ }
+ window.payload0.jk = jk;
+ if (uzr && uzr.mk) window.payload0.mk = uzr.mk;
+ return true;
+}
+
 // Refresh is triggered only by the header refresh button. It is allowed
 // twice a day: once after rfrshAfternoonTT and once after rfrshNightTT.
 window.refreshSupplierData = async function () {
@@ -1699,29 +1772,40 @@ window.refreshSupplierData = async function () {
   payload0.gt = 3;
   var response = await fnj4(null, payload0, 1, 1, null, 20000, 2, 1);
   if (response && response.su == 1) {
+   applyRefreshLoginFromResponse(response);
+   if (typeof window.updateHeaderActionButtons === "function") {
+    window.updateHeaderActionButtons();
+   }
    await window.hndlRspo76(response);
    if (slot) markAutoRefreshSlotsDone([slot]);
    if (shouldOpenHistoryAfterRefresh(false)) {
     window.openSupplierHistory();
    }
-   if (isC1ModeNow() && document.getElementById("prdContent")) {
+   console.log("[MI_CHIPS] refresh success", {
+    c1: isC1ModeNow(),
+    chipBox: !!document.getElementById("headerC1Chips"),
+    jk: !!(window.my1uzr && window.my1uzr.jk),
+    su: response && response.su,
+    hasUzr: !!(response && response.uzr)
+   });
+   if (isC1ModeNow()) {
     try {
      await window.checkAndLoadSupplierData();
-     await renderC1ChipPortal();
     } catch (e) {
-     console.warn("C1 chip portal refresh skipped:", e);
+     console.warn("[MI_CHIPS] checkAndLoadSupplierData failed:", e);
     }
+    await renderC1ChipPortal({ showChipsOnly: true });
    }
    return true;
   }
   await pageLoader(false);
   var errMsg = response ? response.ms || "Refresh failed" : "Server error";
-  showMessageModal("Error", "âŒ Refresh failed!\n\n" + errMsg, true);
+  showMessageModal("Error", "❌ Refresh failed!\n\n" + errMsg, true);
   return false;
  } catch (err) {
   await pageLoader(false);
   console.error("Error refreshing:", err);
-  showMessageModal("Error", "âŒ Server error: " + err.message, true);
+  showMessageModal("Error", "❌ Server error: " + err.message, true);
   return false;
  } finally {
   window._manualRfrshInFlight = false;
@@ -1746,7 +1830,7 @@ window.hndlRspo76 = async function (response) {
  }
 
  if (typeof showToast === "function") {
-  showToast(response && response.ms ? response.ms : "âœ… Data updated successfully!", {
+  showToast(response && response.ms ? response.ms : "✅ Data updated successfully!", {
    type: "success",
    duration: 3000,
   });
@@ -1827,25 +1911,18 @@ window._manualRfrshInFlight = false;
 // AFTER LOGIN - Reload dashboard data automatically
 // ============================================================
 
-// window.function2runAfter_O_Login = async function (result) {
-//  try {
-//   var loginSection = document.getElementById("loginSection");
-//   var dashboard = document.getElementById("supplierDashboard");
-//   if (loginSection) loginSection.style.display = "none";
-//   if (dashboard) dashboard.style.display = "block";
-
-//   if (typeof window.checkAndLoadSupplierData === "function") {
-//    await window.checkAndLoadSupplierData();
-//   }
-
-//   var loginMsg = "Login successful";
-//   if (result && result.xtra && result.xtra.ms) {
-//    loginMsg += ": " + result.xtra.ms;
-//   }
-//  } catch (err) {
-//   console.error("After-login data load error:", err);
-//  }
-// };
+window.function2runAfter_O_Login = async function () {
+ try {
+  console.log("[MI_CHIPS] after-login hook", { jk: !!(window.my1uzr && window.my1uzr.jk), c1: isC1ModeNow() });
+  if (typeof window.updateHeaderActionButtons === "function") window.updateHeaderActionButtons();
+  if (isC1ModeNow()) {
+   if (typeof window.checkAndLoadSupplierData === "function") await window.checkAndLoadSupplierData();
+   if (typeof window.renderC1ChipPortal === "function") await window.renderC1ChipPortal({ showChipsOnly: true });
+  }
+ } catch (err) {
+  console.error("[MI_CHIPS] after-login render error:", err);
+ }
+};
 
 window.openLogin = function () {
  try {
@@ -1854,7 +1931,7 @@ window.openLogin = function () {
    return;
   }
  } catch (e) { }
- showMessageModal("Info", "âš ï¸ Login is not available right now.", false);
+ showMessageModal("Info", "⚠️ Login is not available right now.", false);
 };
 
 // ============================================================
@@ -1967,6 +2044,8 @@ const adminAppCss = `
       }
       .shopname i { font-size: 24px; color: #ffd54f; }
       .nav-icons { display: flex; gap: 10px; }
+      .header-c1-chips { display:flex; flex:0 0 auto; min-width:24px; gap:6px; max-width:min(52vw,420px); overflow-x:auto; white-space:nowrap; }
+      .header-c1-chips[hidden] { display:none; }
       .nav-icons i {
         font-size: 20px; cursor: pointer; transition: all 0.3s;
       }
@@ -2203,7 +2282,7 @@ const adminAppCss = `
         .cat-name { font-size: 7px; }
       }
 
- // âœ… ADD THE PLACEHOLDER STYLES HERE
+ // ✅ ADD THE PLACEHOLDER STYLES HERE
   ::placeholder {
     color: #bbb !important;
     opacity: 1.8 !important;
@@ -2505,7 +2584,7 @@ window.fetchPricingData = async function () {
   if (typeof fnj3 !== "function") {
    showMessageModal(
     "Error",
-    "Cannot fetch â€” server connection not available!",
+    "Cannot fetch — server connection not available!",
     true,
    );
    return false;
@@ -3037,6 +3116,8 @@ body {
   box-shadow: var(--shadow-brand-logo);
 }
 .nav-icons { display: flex; gap: var(--space-2); }
+.header-c1-chips { display:flex; gap:6px; max-width:min(52vw,420px); overflow-x:auto; white-space:nowrap; }
+.header-c1-chips[hidden] { display:none; }
 .nav-btn {
   width: 42px; height: 42px; border-radius: var(--radius-pill);
   border: 2px solid var(--secondary); cursor: pointer;
@@ -3046,6 +3127,7 @@ body {
 }
 .nav-btn:hover { background: var(--surface-hover); transform: scale(1.06); }
 .nav-btn:active { transform: scale(0.95); }
+.nav-btn[hidden] { display: none; }
 
 /* ============ PAGE WRAP ============ */
 .page-wrap {

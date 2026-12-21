@@ -80,15 +80,15 @@
                     </div>
                     <form id="upProdForm">
                         <h6 class="text-primary mb-2"><i class="fas fa-box me-2"></i>Product Information</h6>
-                        
+
                         <div class="row g-2 mb-3 inputbox2">
                             <div class="col-12">
                                 <label class="form-label fw-bold small mb-1">Product Name <span class="text-danger">*</span></label>
-                                <input type="text" name="e" id="upProdName" class="form-control inputbox form-control-sm" 
+                                <input type="text" name="e" id="upProdName" class="form-control inputbox form-control-sm"
                                     value="${productName}" placeholder="Enter product name" required>
                             </div>
                         </div>
-                        
+
                         <div class="mb-3 inputbox2">
                             <label class="form-label fw-bold small mb-1">Category</label>
                             <select name="f" id="upProdCategory" class="form-select inputbox form-select-sm">
@@ -96,7 +96,7 @@
                                 ${categoryOptions}
                             </select>
                         </div>
-                        
+
                         <div class="mb-3 inputbox2">
                             <label class="form-label fw-bold small mb-1">Product Image</label>
                             <ul class="nav nav-pills mb-2" id="upInputTabs" role="tablist" style="font-size:12px;">
@@ -105,8 +105,8 @@
                             </ul>
                             <div class="tab-content">
                                 <div class="tab-pane fade show active" id="upUrlTab">
-                                    <input type="url" name="h" id="upCataPopImageUrlInput" class="form-control inputbox form-control-sm" 
-                                        value="${imgUrl}" placeholder="https://example.com/image.jpg" 
+                                    <input type="url" name="h" id="upCataPopImageUrlInput" class="form-control inputbox form-control-sm"
+                                        value="${imgUrl}" placeholder="https://example.com/image.jpg"
                                         oninput="if(this.value && !this.value.startsWith('data:')) { window.handleImageUrlInput(this.value, 'up'); }">
                                 </div>
                                 <div class="tab-pane fade" id="upUploadTab">
@@ -121,13 +121,13 @@
                             <input type="hidden" name="g1" id="upCataPopG1Input" value="">
                             <input type="hidden" name="g2" id="upCataPopG2Input" value="">
                         </div>
-                        
+
                         <div class="mb-2 inputbox2"><h6 class="fw-bold small mb-1" id="upOriginalImageHeader"><i class="fas fa-image me-1 text-primary"></i>Original Image</h6><div class="border rounded p-2 bg-light text-center" style="min-height:140px;max-height:200px;overflow:hidden;border:2px dashed #000000bd!important"><div id="upCataPopImagePreviewContent1" class="text-muted small py-3">${imgUrl ? `<img src="${imgUrl}" class="rounded" style="max-width:100%;max-height:200px;object-fit:contain;" onerror="this.src='${PLACEHOLDER_IMG}'">` : '<i class="fas fa-image fa-2x mb-1 d-block" style="opacity:0.4"></i><span>Original image preview</span>'}</div></div></div>
                         <div class="mb-2 inputbox2"><h6 class="fw-bold small mb-1" id="upDisplayImageHeader"><i class="fas fa-desktop me-1 text-success"></i>Display Size (${limits.prodDispMaxWidth || 1080}px)</h6><div class="border rounded p-2 bg-light text-center" style="min-height:140px;max-height:200px;overflow:hidden;border:2px dashed #000000bd!important"><div id="upCataPopImagePreviewContent2" class="text-muted small py-3">${imgUrl ? `<img src="${imgUrl}" class="rounded" style="max-width:100%;max-height:200px;object-fit:contain;" onerror="this.src='${PLACEHOLDER_IMG}'">` : '<i class="fas fa-desktop fa-2x mb-1 d-block" style="opacity:0.4"></i><span>Display size preview</span>'}</div></div></div>
                         <div class="mb-2 inputbox2"><h6 class="fw-bold small mb-1" id="upThumbnailImageHeader"><i class="fas fa-th me-1 text-warning"></i>Thumbnail (${limits.prodThmpMaxWidth || 300}px)</h6><div class="border rounded p-2 bg-light text-center" style="min-height:140px;max-height:200px;overflow:hidden;border:2px dashed #000000bd!important"><div id="upCataPopImagePreviewContent3" class="text-muted small py-3">${imgUrl ? `<img src="${imgUrl}" class="rounded" style="max-width:100%;max-height:200px;object-fit:contain;" onerror="this.src='${PLACEHOLDER_IMG}'">` : '<i class="fas fa-th fa-2x mb-1 d-block" style="opacity:0.4"></i><span>Thumbnail preview</span>'}</div></div></div>
-                        
+
                         <input type="hidden" name="a" value="${product.a}">
-                        
+
                         <div class="d-flex justify-content-end gap-2 pt-2 border-top mt-2">
                             <button type="button" class="btn btn-sm btn-secondary" data-fp-close="1">Cancel</button>
                             <button type="submit" class="btn btn-sm btn-primary" id="upProdSubmitBtn"><i class="fas fa-save me-1"></i>Update Product</button>
@@ -300,7 +300,7 @@
                                 return;
                             }
                         }
-                        if (!confirm('Image processing failed. Continue without updating the image?')) return;
+                        if (!(await window.my1Modal.confirm('Image processing failed. Continue without updating the image?'))) return;
                         window._upProdImageFailed = false;
                     }
                     await submitProductForm();

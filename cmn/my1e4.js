@@ -49,6 +49,25 @@ function clearPayload0() {
 }
 window.suppressModals = false;
 
+var my1FatalShown = false;
+window.addEventListener('error', function (e) {
+ if (my1FatalShown) return;
+ my1FatalShown = true;
+ var msg = e && e.message ? e.message : String(e);
+ console.error('Page error:', msg, e && e.filename, e && e.lineno);
+ try {
+  if (window.my1Modal && typeof window.my1Modal.ok === 'function') {
+   window.my1Modal.ok(msg, { title: 'App error', tone: 'error' });
+   return;
+  }
+ } catch (ignore) { }
+ try {
+  var box = document.createElement('pre');
+  box.textContent = 'App error: ' + msg;
+  document.body.appendChild(box);
+ } catch (ignore) { }
+});
+
 // Generic CDN/local URL resolution. No project-specific paths live here.
 // The core hash comes from this script's own URL; the app hash comes from
 // ?v=<hash>/<folder>/<file>. /local-cdn/... URLs stay local in local mode and
@@ -96,168 +115,194 @@ window.getGoogleDriveImageUrl = function getGoogleDriveImageUrl(value, thumbnail
  return value;
 }
 
-// Vanilla JS modal functions - no Bootstrap required
-window.showelsemodal = function (errorMsg, isDanger = 0) {
- if (window.suppressModals) { window.suppressModals = false; return false; }
- // Create overlay
- var overlay = document.createElement('div');
- overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;';
-
- var modal = document.createElement('div');
- modal.style.cssText = 'background:white;border-radius:8px;margin-top:120px;max-width:400px;width:90%;box-shadow:0 4px 20px rgba(0,0,0,0.3);animation:fadeIn 0.3s ease;';
- modal.innerHTML = '<div style="padding:24px;text-align:center;">' +
-  '<div style="margin-bottom:16px;">' +
-  '<i style="font-size:48px;color:#dc3545;">' +
-  (isDanger == 0 ? '&#9888;' : '&#8987;') +
-  '</i>' +
-  '</div>' +
-  '<h5 style="color:' + (isDanger == 0 ? '#dc3545' : '#000000') + ';margin-bottom:8px;font-size:18px;">No Success</h5>' +
-  '<p style="color:#6c757d;margin-bottom:16px;font-size:14px;">' + (typeof window.escapeHTML === 'function' ? window.escapeHTML(errorMsg) : errorMsg) + '</p>' +
-  '<button style="background:#0d6efd;color:white;border:none;padding:6px 16px;border-radius:4px;cursor:pointer;font-size:14px;" id="errorOkBtn">&#10003; OK</button>' +
-  '</div>';
-
- overlay.appendChild(modal);
- document.body.appendChild(overlay);
-
- // Add animation style if not exists
- if (!document.getElementById('modalAnimStyle')) {
-  var style = document.createElement('style');
-  style.id = 'modalAnimStyle';
-  style.textContent = '@keyframes fadeIn{from{opacity:0;transform:translateY(-20px);}to{opacity:1;transform:translateY(0);}}';
-  document.head.appendChild(style);
+// Common modal facility for every app. Native alert/confirm are never used.
+var MY1_MODAL_TONES = {
+  info:    { title: 'Info',    icon: 'fa-circle-info',          btn: 'btn-primary' },
+  success: { title: 'Success', icon: 'fa-circle-check',         btn: 'btn-success' },
+  warning: { title: 'Warning', icon: 'fa-triangle-exclamation', btn: 'btn-warning' },
+  error:   { title: 'No Success', icon: 'fa-circle-exclamation', btn: 'btn-danger' }
+ };
+ function my1ModalToneInfo(tone, danger) {
+  if (danger) return MY1_MODAL_TONES.error;
+  return MY1_MODAL_TONES[tone] || MY1_MODAL_TONES.info;
+ }
+ function my1ModalMakeModal(prefix) {
+  if (typeof create_modal_dynamically !== 'function' || typeof bootstrap === 'undefined') return null;
+  const id = prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+  return create_modal_dynamically(id, {
+   dialogClass: 'modal-dialog modal-dialog-centered modal-sm',
+   inlineBodyStyle: false,
+   plain: true
+  });
+ }
+ function my1ModalCleanup(m) {
+  try { m.modalInstance.dispose(); } catch (e) { }
+  try { if (m.modalElement.parentNode) m.modalElement.parentNode.removeChild(m.modalElement); } catch (e) { }
  }
 
- // Close handlers
- var closeModal = function () {
-  if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+ window.my1Modal = {
+  ok: function (message, options) {
+   options = options || {};
+   if (window.suppressModals) { window.suppressModals = false; return null; }
+   const m = my1ModalMakeModal('my1OkModal');
+   if (!m) return null;
+   const t = my1ModalToneInfo(options.tone, options.danger);
+   m.contentElement.innerHTML =
+    '<div class="modal-body p-4 text-center">' +
+      '<div class="mb-3"><i class="fas fa-2x"></i></div>' +
+      '<h5 class="modal-title mb-3"></h5>' +
+      '<pre class="mb-4 text-break my1-modal-msg"></pre>' +
+      '<button type="button" class="btn" data-bs-dismiss="modal">OK</button>' +
+    '</div>';
+   m.contentElement.querySelector('.fa-2x').classList.add(t.icon);
+   m.contentElement.querySelector('.modal-title').textContent = options.title || t.title;
+   m.contentElement.querySelector('.my1-modal-msg').textContent = message == null ? '' : String(message);
+   const okBtn = m.contentElement.querySelector('button');
+   okBtn.classList.add(t.btn);
+   m.modalElement.addEventListener('hidden.bs.modal', function () {
+    my1ModalCleanup(m);
+    if (typeof options.onClose === 'function') options.onClose();
+   }, { once: true });
+   m.modalInstance.show();
+   return m.modalElement;
+  },
+
+  confirm: function (message, options) {
+   options = options || {};
+   return new Promise(function (resolve) {
+    if (window.suppressModals) { window.suppressModals = false; resolve(true); return; }
+    const m = my1ModalMakeModal('my1ConfirmModal');
+    if (!m) { resolve(false); return; }
+    const t = my1ModalToneInfo(options.tone, options.danger);
+    m.contentElement.innerHTML =
+     '<div class="modal-body p-4 text-center">' +
+       '<div class="mb-3"><i class="fas fa-2x"></i></div>' +
+       '<h5 class="modal-title mb-3"></h5>' +
+       '<pre class="mb-4 text-break my1-modal-msg"></pre>' +
+       '<div class="d-flex justify-content-center gap-2">' +
+         '<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>' +
+         '<button type="button" class="btn" data-act="confirm">Confirm</button>' +
+       '</div>' +
+     '</div>';
+    m.contentElement.querySelector('.fa-2x').classList.add(t.icon);
+    m.contentElement.querySelector('.modal-title').textContent = options.title || 'Confirm';
+    m.contentElement.querySelector('.my1-modal-msg').textContent = message == null ? '' : String(message);
+    const yesBtn = m.contentElement.querySelector('[data-act="confirm"]');
+    yesBtn.classList.add(options.danger ? 'btn-danger' : (t.btn === 'btn-danger' ? 'btn-danger' : 'btn-success'));
+    let settled = false;
+    yesBtn.addEventListener('click', function () {
+     if (settled) return;
+     settled = true;
+     resolve(true);
+     m.modalInstance.hide();
+    });
+    m.modalElement.addEventListener('hidden.bs.modal', function () {
+     my1ModalCleanup(m);
+     if (!settled) { settled = true; resolve(false); }
+    }, { once: true });
+    m.modalInstance.show();
+   });
+  },
+
+  prompt: function (message, defaultValue, options) {
+   options = options || {};
+   return new Promise(function (resolve) {
+    if (window.suppressModals) { window.suppressModals = false; resolve(null); return; }
+    const m = my1ModalMakeModal('my1PromptModal');
+    if (!m) { resolve(null); return; }
+    m.contentElement.innerHTML =
+     '<div class="modal-body p-4">' +
+       '<h5 class="modal-title mb-3"></h5>' +
+       '<pre class="mb-3 text-break my1-modal-msg"></pre>' +
+       '<input type="text" class="form-control mb-3 my1-modal-input">' +
+       '<div class="d-flex justify-content-center gap-2">' +
+         '<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>' +
+         '<button type="button" class="btn btn-primary" data-act="ok">OK</button>' +
+       '</div>' +
+     '</div>';
+    m.contentElement.querySelector('.modal-title').textContent = options.title || 'Input';
+    m.contentElement.querySelector('.my1-modal-msg').textContent = message == null ? '' : String(message);
+    const input = m.contentElement.querySelector('.my1-modal-input');
+    input.value = defaultValue == null ? '' : String(defaultValue);
+    let settled = false;
+    function finish(value) {
+     if (settled) return;
+     settled = true;
+     resolve(value);
+     m.modalInstance.hide();
+    }
+    m.contentElement.querySelector('[data-act="ok"]').addEventListener('click', function () { finish(input.value); });
+    input.addEventListener('keydown', function (e) {
+     if (e.key === 'Enter') { e.preventDefault(); finish(input.value); }
+    });
+    m.modalElement.addEventListener('hidden.bs.modal', function () {
+     my1ModalCleanup(m);
+     if (!settled) { settled = true; resolve(null); }
+    }, { once: true });
+    m.modalInstance.show();
+    setTimeout(function () { try { input.focus(); input.select(); } catch (e) { } }, 50);
+   });
+  }
  };
 
- //scope the lookup to THIS modal: document.getElementById can resolve to the
- //button of an earlier, still-open modal (same id), which left the new OK dead
- var errorOkBtn = modal.querySelector('#errorOkBtn');
- if (errorOkBtn) errorOkBtn.onclick = closeModal;
- overlay.onclick = function (e) {
-  if (e.target === overlay) closeModal();
- };
-
+window.showelsemodal = function (errorMsg, isDanger = 0) {
+ window.my1Modal.ok(errorMsg, { tone: 'error', danger: Number(isDanger) !== 0 });
  return false;
 };
 
 window.showsuccessmodal = function (successMsg, callback) {
- // Create overlay
- var overlay = document.createElement('div');
- overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:2147483647;display:flex;align-items:flex-start;justify-content:center;';
-
- // Create modal
- var modal = document.createElement('div');
- modal.style.cssText = 'background:white;border-radius:8px;margin-top:120px;max-width:400px;width:90%;box-shadow:0 4px 20px rgba(0,0,0,0.3);animation:fadeIn 0.3s ease;';
- modal.innerHTML = '<div style="padding:24px;text-align:center;">' +
-  //'<div style="margin-bottom:16px;"><i style="font-size:48px;color:#198754;">&#10004;</i></div>' +
-  '<h5 style="color:#198754;margin-bottom:8px;font-size:18px;">Success</h5>' +
-  '<p style="color:#6c757d;margin-bottom:16px;font-size:14px;">' + (typeof window.escapeHTML === 'function' ? window.escapeHTML(successMsg) : successMsg) + '</p>' +
-  '<button style="background:#198754;color:white;border:none;padding:6px 16px;border-radius:4px;cursor:pointer;font-size:14px;" id="successOkBtn">&#10003; OK</button>' +
-  '</div>';
-
- overlay.appendChild(modal);
- document.body.appendChild(overlay);
-
- // Add animation style if not exists
- if (!document.getElementById('modalAnimStyle')) {
-  var style = document.createElement('style');
-  style.id = 'modalAnimStyle';
-  style.textContent = '@keyframes fadeIn{from{opacity:0;transform:translateY(-20px);}to{opacity:1;transform:translateY(0);}}';
-  document.head.appendChild(style);
- }
-
- // Close handlers
- var closeModal = function () {
-  if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
-  if (typeof callback === 'function') {
-   callback();
-  }
- };
-
- //scope the lookup to THIS modal: document.getElementById can resolve to the
- //button of an earlier, still-open modal (same id), which left the new OK dead
- var successOkBtn = modal.querySelector('#successOkBtn');
- if (successOkBtn) successOkBtn.onclick = closeModal;
- overlay.onclick = function (e) {
-  if (e.target === overlay) closeModal();
- };
-
+ window.my1Modal.ok(successMsg, { tone: 'success', onClose: callback });
  return false;
 };
 
 window.showConfirmModal = function (message, isDanger = 0) {
- return new Promise((resolve) => {
-  // Check if Bootstrap modal is available
-  if (typeof create_modal_dynamically !== 'function') {
-   // Fallback to vanilla confirm
-   resolve(confirm(message));
-   return;
-  }
+ return window.my1Modal.confirm(message, { danger: Number(isDanger) !== 0 });
+};
 
-  // Check if modals are suppressed
-  if (window.suppressModals) {
-   window.suppressModals = false;
-   resolve(true); // Auto-confirm when suppressed
-   return;
-  }
-
-  try {
-   const modalId = 'confirmModal_' + Date.now();
-   const modalResult = create_modal_dynamically(modalId);
-   if (!modalResult) {
-    resolve(confirm(message));
-    return;
-   }
-   const { contentElement, modalInstance, modalElement } = modalResult;
-
-   setTimeout(() => {
-    const md = modalElement.querySelector('.modal-dialog');
-    if (md) {
-     md.classList.add('modal-dialog-centered');
-     md.style.maxWidth = 'auto';
-    }
-    my1SetModalLayer(modalElement, true);
-   }, 50);
-
-   let settled = false;
-   contentElement.innerHTML = `
-<div class="p-4">
-<div class="text-center mb-3">
-<i class="fas fa-question-circle text-${isDanger == 0 ? 'warning' : 'danger'}" style="font-size:48px;"></i>
-</div>
-<p class="text-center mb-4 ${isDanger == 0 ? '' : 'fw-bold'}" style="white-space: pre-line;">${message}</p>
-<div class="d-flex justify-content-center gap-2">
-<button type="button" class="btn btn-${isDanger == 0 ? 'success' : 'danger'}" id="${modalId}_confirm"><i class="fas fa-check me-1"></i>Confirm</button>
-<button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-times me-1"></i>Cancel</button>
-</div>
-</div>`;
-
-   const confirmBtn = contentElement.querySelector('#' + modalId + '_confirm');
-   confirmBtn.addEventListener('click', function () {
-    if (settled) return;
-    settled = true;
-    resolve(true);
-    modalInstance.hide();
-   });
-
-   modalElement.addEventListener('hidden.bs.modal', function () {
-    modalInstance.dispose();
-    modalElement.remove();
-    if (!settled) {
-     settled = true;
-     resolve(false);
-    }
-   }, { once: true });
-
-   modalInstance.show();
-  } catch (e) {
-   console.error('Confirm modal creation failed:', e);
-   resolve(confirm(message));
-  }
+window.showMessageModal = function (title, message, isError, onClose) {
+ return window.my1Modal.ok(message, {
+  title: title || (isError ? 'Error' : 'Info'),
+  tone: isError ? 'error' : 'info',
+  onClose: onClose
  });
+};
+
+window.showModal = function (opts) {
+ opts = opts || {};
+ if (opts.type === 'confirm') {
+  return window.my1Modal.confirm(opts.message, {
+   title: opts.title || 'Confirm',
+   danger: !!opts.isError
+  }).then(function (ok) {
+   if (ok && typeof opts.onConfirm === 'function') opts.onConfirm();
+   if (!ok && typeof opts.onCancel === 'function') opts.onCancel();
+   if (typeof opts.onClose === 'function') opts.onClose();
+  });
+ }
+ return window.my1Modal.ok(opts.message, {
+  title: opts.title || (opts.isError ? 'Error' : 'Info'),
+  tone: opts.isError ? 'error' : 'info',
+  onClose: opts.onClose
+ });
+};
+
+// Copy a link without any native prompt/confirm dialog. Works in Chrome, PWA,
+// Android WebView and iOS WKWebView; falls back to a selectable common modal.
+window.my1CopyLink = function (url, options) {
+ options = options || {};
+ url = url || window.location.href;
+ function done(copied) {
+  if (copied) {
+   window.my1Modal.ok('Link copied', { title: options.title || 'Share', tone: 'success' });
+  } else {
+   window.my1Modal.ok(url, { title: options.title || 'Copy this link', tone: 'info' });
+  }
+ }
+ if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+  navigator.clipboard.writeText(String(url)).then(function () { done(true); }, function () { done(false); });
+ } else {
+  done(false);
+ }
 };
 
 var escapeHTML = function (str) {
@@ -296,7 +341,7 @@ async function chkModuLstAgainstFNF(moduLst) {
  return temp11;
 }
 
-// Arrays â€” guard by mutating only if missing
+// Arrays — guard by mutating only if missing
 if (typeof monthFullNms === 'undefined') var monthFullNms = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 if (typeof monthShortNms === 'undefined') var monthShortNms = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -308,7 +353,7 @@ var my1LayerFloor = 0;
 
 function my1TopLayer() {
  var top = 1000;
- var sel = '.modal, .modal-backdrop, .rg-overlay, .adm-ovl, .lui-overlay, .mr-wlcm-overlay, .mrd-viewer, .mrp-overlay, .ht-modal-overlay, #drawerBackdrop, #mobileDrawer, #mrAdminPage';
+ var sel = '.modal, .modal-backdrop, .rg-overlay, .adm-ovl, .lui-overlay, .mr-wlcm-overlay, .my1iv-overlay, .mrp-overlay, .ht-modal-overlay, #drawerBackdrop, #mobileDrawer, #mrAdminPage';
  document.querySelectorAll(sel).forEach(function (el) {
   var z = parseInt(getComputedStyle(el).zIndex, 10);
   if (isFinite(z) && z > top) top = z;
@@ -2293,7 +2338,7 @@ function preloadWajiwSounds(list) {
    }
    ensure();
    const r = raw || "";
-   //context changed: release the old sound â€” unless the new raw resolves to the very
+   //context changed: release the old sound — unless the new raw resolves to the very
    //same cached element, in which case it would cut the sound mid-way for no reason
    if (r !== armed && last && !sameAudio(r, last)) stopAll();
    armed = r;
@@ -2601,7 +2646,7 @@ function my1CloseTopBackLayer() {
 
   // Custom overlays: close the highest visible layer (photo viewer over the
   // profile detail, plans over detail, unlock info, welcome, ...).
-  var sel = '.mrd-viewer.open, .ht-modal-overlay.open, .mrp-overlay.open, ' +
+  var sel = '.my1iv-overlay.open, .ht-modal-overlay.open, .mrp-overlay.open, ' +
    '.rg-overlay.open, .lui-overlay.open, .mr-wlcm-overlay';
   var candidates = [];
   document.querySelectorAll(sel).forEach(function (ov) {
@@ -3054,8 +3099,10 @@ ${innerHtml}
 
  // Set random border color for the modal
  const modalContent = document.getElementById(modalContentId);
- const randomColor = getRandomColor();
- modalContent.style.border = `3px solid ${randomColor}`;
+ if (!opts.plain) {
+  const randomColor = getRandomColor();
+  modalContent.style.border = `3px solid ${randomColor}`;
+ }
 
  // Get the modal body element
  const modalBody = document.getElementById(`${modalContentId}_body`) ||

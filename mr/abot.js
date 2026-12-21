@@ -82,7 +82,7 @@ We also provide ${family_meeting.replace('?', ',')} helping both families intera
 
 With a strong commitment to tradition, emotions, and modern relationship values, ${businessName.toUpperCase()} continues to create successful and happy marital journeys.
 
-Ã¢ÂÂ¤Ã¯Â¸Â "${tagline}"`;
+❤️ "${tagline}"`;
 
  // Build the modal content
  const modalContent = `
@@ -115,7 +115,7 @@ With a strong commitment to tradition, emotions, and modern relationship values,
 <!-- Business Name -->
 <div class="form-group">
 <label><i class="fas fa-store"></i> Business Name</label>
-<input type="text" class="form-control" value="${businessName}" readonly 
+<input type="text" class="form-control" value="${businessName}" readonly
 placeholder="Business name" id="abtus_business_name">
 </div>
 

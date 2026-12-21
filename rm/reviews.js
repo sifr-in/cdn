@@ -308,7 +308,7 @@ async function updateReview(record, review, btn) {
 
 window.deleteReviewRecord = async function (record) {
   if (!record) return;
-  if (!window.confirm("Delete this review? This cannot be undone.")) return;
+  if (!(await window.my1Modal.confirm("Delete this review? This cannot be undone."))) return;
   try {
     if (typeof fnj3 !== "function") {
       showMessageModal("Info", "Server communication not available", false);

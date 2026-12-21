@@ -71,7 +71,7 @@
   var labels = fieldLabels(keysCsv);
   if (!labels.length) return;
 
-  var msgHtml = 'After Unlock you surely see:<br><b>â€¢ ' + labels.join("<br>â€¢ ") +
+  var msgHtml = 'After Unlock you surely see:<br><b>• ' + labels.join("<br>• ") +
    '</b>';
 
   close();

@@ -276,7 +276,7 @@ function setupClassModal() {
         fl: studentInfo.fathersNameLocal,
         m: studentInfo.mothersName,
         ml: studentInfo.mothersNameLocal
-      };  
+      };
 
       // Create payload for database
       const o1 = {
@@ -306,7 +306,7 @@ function setupClassModal() {
 
         if (response) {
           if (response.su && response.su == 1) {
-            
+
               showToast("Student information added successfully");
 
               // Get existing saved students or initialize empty array
@@ -339,14 +339,14 @@ function setupClassModal() {
               // await displayClassCards();
             location.reload();
           } else {
-              alert(response.ms);
+              my1Modal.ok(response.ms);
           }
         }
       } catch (error) {
         if (error.message.includes("timed out")) {
-          alert("Error: timed out - " + error.message);
+          my1Modal.ok("Error: timed out - " + error.message);
         } else {
-          alert("Error: " + error.message);
+          my1Modal.ok("Error: " + error.message);
         }
       }
     });
@@ -380,19 +380,19 @@ function setupClassModal() {
                 let t378mp = convertData(response.fn49.l);
                 const t379mp = await dbDexieManager.insertToDexie(dbnm, "fn44", t378mp, true, ["e","f","g","h","i","j"]);
                 e_lements.configModal.style.display = "none";
-                alert("check your attendance");
+                my1Modal.ok("check your attendance");
               }else{
-                alert("you got empty result;");
+                my1Modal.ok("you got empty result;");
               }
           } else {
-              alert(response.ms);
+              my1Modal.ok(response.ms);
           }
         }
       } catch (error) {
         if (error.message.includes("timed out")) {
-          alert("Error: timed out - " + error.message);
+          my1Modal.ok("Error: timed out - " + error.message);
         } else {
-          alert("Error: " + error.message);
+          my1Modal.ok("Error: " + error.message);
         }
       }
     });
@@ -954,12 +954,12 @@ async function displayClassCards() {
         </div>
       `;
       container.appendChild(card);
-      
+
       // Add click event to show student details
       card.addEventListener('click', async (e) => {
         // Don't open modal if delete button was clicked
         if (e.target.classList.contains('at_class_card_delete')) return;
-        
+
         await showStudentDetailsModal(student);
       });
     }
@@ -1006,7 +1006,7 @@ async function showStudentDetailsModal(student) {
     showToast("Database not initialized");
     return;
   }
-  
+
   const table = db.table(`fn44`);
   if (!table) {
     showToast("Attendance table not found");
@@ -1016,21 +1016,21 @@ async function showStudentDetailsModal(student) {
   let a_ttendance_lst;
 try {
   a_ttendance_lst = await table
-    .filter(item => 
+    .filter(item =>
       item.e.toString() === curYr.toString() &&
       item.f.toString() === student.classId.toString() &&
       item.g.toLowerCase() === student.division.toLowerCase() &&
       item.i.toString() == student.rollNumber.toString()
     )
     .toArray();
-    
+
 //   a_ttendance_lst = a_ttendance_lst.sort((a, b) => a.j > b.j ? -1 : a.j < b.j ? 1 : 0);
 let firstRecordStartFromDay = 213;//1st Aug 2025
 a_ttendance_lst = a_ttendance_lst.sort((a, b) => {
     // Adjust the j values to account for the wrap-around starting from firstRecordStartFromDay
     const adjustedA = a.j >= firstRecordStartFromDay ? a.j - firstRecordStartFromDay : a.j + (365 - firstRecordStartFromDay);
     const adjustedB = b.j >= firstRecordStartFromDay ? b.j - firstRecordStartFromDay : b.j + (365 - firstRecordStartFromDay);
-    
+
     // Sort in ascending order based on the adjusted j values
     return adjustedA - adjustedB;
 });
@@ -1051,7 +1051,7 @@ a_ttendance_lst = a_ttendance_lst.sort((a, b) => {
     <div class="at_student_details">
       <h3>${student.firstName} ${student.lastName} (Roll No: ${student.rollNumber})</h3>
       <p>Class: ${student.className} - Division ${student.division}</p>
-      
+
       <div class="at_attendance_table_container">
         <table class="at_attendance_table">
           <thead>
@@ -1067,12 +1067,12 @@ a_ttendance_lst = a_ttendance_lst.sort((a, b) => {
   // Counter for tracking records and ad placements
   let recordCount = 0;
   let adCount = 0;
-  
+
   a_ttendance_lst.forEach((record, index) => {
     // Convert day of year to date
     const date = new Date(new Date().getFullYear(), 0);
     date.setDate(parseInt(record.j));
-    
+
     // Get status text
     let statusText = "un-Marked";
     let statusClass = "grey";
@@ -1083,10 +1083,10 @@ a_ttendance_lst = a_ttendance_lst.sort((a, b) => {
       statusText = "Absent";
       statusClass = "orange";
     }
-    
+
     // Get subject name
     const subjectName = subjectNames[record.h] || `Subject ${record.h}`;
-    
+
     attendanceHTML += `
       <tr>
         <td>${convertDateForAttendance(date)}</td>
@@ -1094,9 +1094,9 @@ a_ttendance_lst = a_ttendance_lst.sort((a, b) => {
         <td><span class="at_status_badge ${statusClass}">${statusText}</span></td>
       </tr>
     `;
-    
+
     recordCount++;
-    
+
     // Add ad placeholder after every 2 records (but not after the last record)
     if (recordCount % 2 === 0 && index < a_ttendance_lst.length - 1) {
       adCount++;
@@ -1123,11 +1123,11 @@ a_ttendance_lst = a_ttendance_lst.sort((a, b) => {
       </div>
     </div>
   `;
-  
+
   content.innerHTML = attendanceHTML;
   modal.style.display = 'flex';
   playClickSound();
-  
+
   // Initialize all ads at once after a short delay
   if (adCount > 0) {
     setTimeout(() => {
@@ -1330,19 +1330,19 @@ function addGlowEffect(element) {
 
 function convertData(input) {
   const result = [];
-  
+
   input.forEach(item => {
     // Extract common properties that remain the same for all days
     // const { e: curYr, f, g, h, i } = input;
     // const commonProps = { e: curYr, f, g, h, i };
     const { f, g, h, i } = item;
     const commonProps = { e: curYr, f, g, h, i }; // Using 25 as default for e
-    
+
     // Find all d* properties (d1 to d366)
     const dayProperties = Object.keys(item)
       .filter(key => key.startsWith('d') && !isNaN(parseInt(key.substring(1))))
       .sort((a, b) => parseInt(a.substring(1)) - parseInt(b.substring(1)));
-    
+
     // Create an entry for each day
     dayProperties.forEach(dayProp => {
       const dayNumber = parseInt(dayProp.substring(1));
@@ -1353,7 +1353,7 @@ function convertData(input) {
       });
     });
   });
-  
+
   return result;
 }
 
