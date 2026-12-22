@@ -44,8 +44,9 @@
  }
  function isLoggedIn() {
   try {
-   if (window.my1uzr && (window.my1uzr.jk || window.my1uzr.mk)) return true;
-   return !!(window.payload0 && (window.payload0.jk || window.payload0.mk));
+   if (typeof window.my1HasLoginToken === "function") return window.my1HasLoginToken();
+   if (window.my1uzr && typeof window.my1uzr.jk === "string" && window.my1uzr.jk.trim()) return true;
+   return !!(window.payload0 && typeof window.payload0.jk === "string" && window.payload0.jk.trim());
   } catch (e) { return false; }
  }
  //handleAlreadyRegistered is created by showRegistrationModal, not by merely
@@ -149,7 +150,40 @@
    '</div>';
  }
 
- function showMarriagePlans(needed) {
+ async function showMarriagePlans(needed, boughtInfo) {
+  var counts = null;
+  if (isLoggedIn()) {
+   try {
+    if (typeof window.mrGetUnlockCounts === "function") counts = await window.mrGetUnlockCounts();
+   } catch (eC) { }
+   if (!counts) {
+    var pd = Number(window.profileUnlockCount);
+    var fd = Number(window.freeProfileCount);
+    var rem = Number(window.remainingProflCnt);
+    counts = {
+     paidTotal: isFinite(pd) ? pd : 0,
+     freeTotal: isFinite(fd) ? fd : 0,
+     used: 0,
+     remaining: isFinite(rem) ? rem : 0,
+     unlimited: pd < 0 || fd < 0,
+     canUnlock: pd < 0 || fd < 0 || rem > 0
+    };
+   }
+  }
+  var boughtHtml = "";
+  if (counts && isLoggedIn() && (counts.paidTotal || counts.freeTotal || counts.unlimited || boughtInfo)) {
+   var fmtCnt = function (v) { return v < 0 ? "Unlimited" : String(v); };
+   var boughtLine = "";
+   if (boughtInfo && boughtInfo.oid) boughtLine += "Order: " + esc(boughtInfo.oid);
+   if (boughtInfo && boughtInfo.ms) boughtLine += (boughtLine ? " — " : "") + esc(boughtInfo.ms);
+   boughtHtml = '<div class="mrp-bought">' +
+    '<div><b>Paid bought:</b> ' + fmtCnt(counts.paidTotal || 0) + '</div>' +
+    '<div><b>Free:</b> ' + fmtCnt(counts.freeTotal || 0) + '</div>' +
+    '<div><b>Used:</b> ' + (counts.used || 0) + '</div>' +
+    '<div><b>Remaining:</b> ' + (counts.unlimited ? "Unlimited" : (counts.remaining || 0)) + '</div>' +
+    (boughtLine ? '<div class="mrp-bought-info">' + boughtLine + '</div>' : '') +
+    '</div>';
+  }
   close();
 
   var list = plans();
@@ -198,7 +232,7 @@
    '<p>Buy a plan to unlock more full profiles</p></div>' +
    '<button type="button" class="mrp-x" data-close aria-label="Close"><i class="fas fa-xmark"></i></button>' +
    '</div>' +
-   '<div class="mrp-body">' + alreadyBtn + note + body + '</div>' +
+   '<div class="mrp-body">' + boughtHtml + alreadyBtn + note + body + '</div>' +
    '</div>'
   );
   ov.appendChild(box);
@@ -221,7 +255,7 @@
   var alreadyEl = box.querySelector("#mrpAlreadyCount");
   if (alreadyEl) {
    alreadyEl.addEventListener("click", async function () {
-    if (isLoggedIn()) return;
+     if ((typeof window.my1HasLoginToken === "function" && window.my1HasLoginToken()) || isLoggedIn()) { alreadyEl.hidden = true; return; }
     close();
     if (!(await ensureAlreadyHandler())) {
      toast("Profile refresh is unavailable.", "error");
@@ -364,7 +398,23 @@
     console.warn("[plans] refresh.failed", eRefresh);
    }
 
-   window.showsuccessmodal("Payment done! Now you can unlock profile/s.");
+   var countsAfterPay = null;
+   try {
+    if (typeof window.mrGetUnlockCounts === "function") countsAfterPay = await window.mrGetUnlockCounts();
+   } catch (eC) { }
+   if (countsAfterPay && countsAfterPay.canUnlock) {
+    window.showsuccessmodal("Payment done! Now you can unlock profile/s.");
+   } else {
+    var boughtInfo = {
+     oid: oid,
+     ms: planMsg || (countsAfterPay ? "" : "Could not refresh your count. Please try again or contact support.")
+    };
+    if (typeof window.showMarriagePlans === "function") {
+     await window.showMarriagePlans(1, boughtInfo);
+    } else if (typeof window.loadExe2Fn === "function") {
+     try { await window.loadExe2Fn("plans.js", [1, boughtInfo], []); } catch (eL) { }
+    }
+   }
   } else {
    window.showelsemodal(
     "Payment Pending: " +

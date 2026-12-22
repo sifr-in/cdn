@@ -2300,6 +2300,12 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
   //number, then store it in the Dexie "mr" table and in localStorage "<tn>_myEinMR".
   var handleAlreadyRegistered = async function (opts) {
    if (sending) return;
+    var hasJk = (typeof window.my1HasLoginToken === "function" && window.my1HasLoginToken()) ||
+     !!(window.my1uzr && typeof window.my1uzr.jk === "string" && window.my1uzr.jk.trim());
+    if (hasJk && !(opts && opts.reopen === false)) {
+     if (allreadyBtn) allreadyBtn.hidden = true;
+     return;
+    }
    if (typeof fnj4 !== "function") { showMsg("err", "Network helper unavailable."); return; }
    hideMsg();
    if (adminMode && !isUpdate && !rgAdmEntIndId) { showMsg("err", "Please select an ent-ind."); return; }

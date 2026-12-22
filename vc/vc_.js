@@ -930,7 +930,7 @@
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<script>window.appVrzns=' + vjson + ';window.__VC_DATA__=' + json + ';<\/script>' +
     '</head><body id="main_body">' +
-    '<script src="my1e3.js?v=vc.js&p=' + Date.now() + '"><\/script></body></html>';
+    '<script src="/local-cdn/cmn/my1e4.js?v=a761684/vc/vc.js&p=' + Date.now() + '"><\/script></body></html>';
   }
 
  function refreshPreview() {

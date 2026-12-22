@@ -290,6 +290,11 @@
         };
     }
 
+    window.mrGetUnlockCounts = async function () {
+        try { await ensureCounts(); } catch (e) { }
+        return computeCounts();
+    };
+
     function buildPayload(fn) {
         var p = (typeof window.payload0 !== "undefined" && window.payload0) ? window.payload0 : (window.payload0 = {});
         p.fn = fn; p.ul = "3/0d.php"; p.gt = 3;
@@ -657,11 +662,11 @@
     }
 
     //offer the paid plans (git/plans.js, csh 17) - used when an unlock consumes the last count
-    function openPlansModal(needed) {
+    function openPlansModal(needed, boughtInfo) {
         if (typeof window.loadExe2Fn === "function") {
-            try { window.loadExe2Fn("plans.js", [needed], []); return; } catch (e) { }
+            try { window.loadExe2Fn("plans.js", [needed, boughtInfo || null], []); return; } catch (e) { }
         }
-        if (typeof window.showMarriagePlans === "function") window.showMarriagePlans(needed);
+        if (typeof window.showMarriagePlans === "function") window.showMarriagePlans(needed, boughtInfo || null);
     }
 
     /* shared fn-66 response handler.

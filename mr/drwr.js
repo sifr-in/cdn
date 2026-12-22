@@ -198,6 +198,7 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
 
  // Create close button
  const closeButton = document.createElement('button');
+ closeButton.setAttribute('data-close', '');
  closeButton.innerHTML = '<i class="fas fa-times"></i>';
  closeButton.style.cssText = `
         position: absolute;

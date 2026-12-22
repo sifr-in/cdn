@@ -23,9 +23,22 @@ function initializePWAAfterFirebase() {
  const n_ame_of_install_modal = 'pwa_install_modal';
  const n_ame_of_progress_modal = 'pwa_progress_modal';
 
+ function isNativeApp() {
+  if (typeof window.my1IsNativeApp === 'function') {
+   try { return !!window.my1IsNativeApp(); } catch (e) { }
+  }
+  var ua = navigator.userAgent || '';
+  var bridge = !!(window.My1App || (typeof Android !== 'undefined' && Android) ||
+   (window.webkit && window.webkit.messageHandlers));
+  return bridge || /; wv/i.test(ua) ||
+   (/iPad|iPhone|iPod/i.test(ua) && !/Safari\//i.test(ua) && !window.navigator.standalone) ||
+   /^android-app:\/\//i.test(document.referrer || '');
+ }
+
  function initPWA() {
   window.addEventListener('beforeinstallprompt', (e) => {
    e.preventDefault();
+    if (isNativeApp()) return;
    deferredPrompt = e;
    if (shouldShowInstallPrompt()) {
     setTimeout(() => { createInstallPWAButton(); }, 3000);
@@ -137,6 +150,7 @@ function initializePWAAfterFirebase() {
  }
 
  function shouldShowInstallPrompt() {
+  if (isNativeApp()) return false;
   const dontAskPermanent = localStorage.getItem(`${my1uzr.worknOnPg}_dont_ask_install`);
   if (dontAskPermanent === 'true') return false;
   const dismissedUntil = localStorage.getItem(`${my1uzr.worknOnPg}_install_dismissed_until`);
@@ -159,6 +173,7 @@ function initializePWAAfterFirebase() {
  }
 
  window.f_n_sho_install_modal = function (showBoxForcefully = 0) {
+  if (isNativeApp()) return;
   if (showBoxForcefully === 0) {
    const dontShowAgain = localStorage.getItem(`${my1uzr.worknOnPg}_dont_ask_install`);
    if (dontShowAgain === 'true' && appData != null && appData.shoDontShoInstallPWAAgain !== 0) return;
@@ -283,6 +298,7 @@ function initializePWAAfterFirebase() {
  }
 
  function shouldShowNotificationPrompt() {
+  if (isNativeApp()) return false;
   const dismissedUntil = localStorage.getItem(`${my1uzr.worknOnPg}_notification_dismissed_until`);
   if (dismissedUntil) {
    const now = new Date().getTime();

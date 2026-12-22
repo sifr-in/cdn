@@ -13,6 +13,15 @@ When working on any such project, also use the `my1in` reference to inspect the 
 - Server app folders: `D:\xampp_no_xdbug\htdocs\my1.in\0.0000000000\z\<app>\` hold HTML/PHP/config only, never app JS/CSS.
 - PHP fragments: `htdocs\my1.in\2\` (auth/CRUD), shared helpers in `2\0f.php`.
 
+## Base app folder layout
+
+- Every base app at `htdocs\my1.in\0.0000000000\z\<app>\` contains: `0.da`, `0.php`, `1.php`, `<app>.da` (e.g. `mr.da`), and `index.html` (plus app-specific config/HTML such as `<app>.mn`, `curl.php`, or policy pages).
+- `<app>.da` holds **user customization** (the user himself is allowed to edit it); it extends the JS defaults.
+- `0.da` holds **company customization** (super-admin controlled); it extends or replaces the defaults and `<app>.da` values.
+- Every app `index.html` declares its owner before loading the core:
+  `<script>window.ownr_eo = "0.0000000000"; window.ownr_ec = "z"; window.ownr_pj = "mr";</script>`
+  where `"mr"` is the respective app name.
+
 ## File/code rules
 
 - All app JavaScript and CSS lives under `local-cdn\<app>\`; do not put JS in the app folder.
@@ -39,6 +48,8 @@ When working on any such project, also use the `my1in` reference to inspect the 
 - Never use native `alert()`, `confirm()`, or `prompt()` anywhere. Use the common `my1Modal.ok()`, `.confirm()`, and `.prompt()` from `cmn/my1e4.js`. `deferredPrompt.prompt()` (PWA install) is the only allowed `.prompt()`.
 - Native bridges are optional and capability-detected (`window.My1App`, `window.Android`, or iOS equivalents). Never assume a bridge exists; always provide a web fallback that uses the common modals.
 - Android WebViews must override `onJsAlert`/`onJsConfirm`/`onJsPrompt` so leftover legacy pages cannot show the native “The page at … says …” dialog.
+- When an app is opened from a native/hybrid shell (Android WebView/TWA or iOS WKWebView), do not show the PWA install button or notification-permission button. Detect this automatically via the shared native-app detector in `my1e4.js` (`window.my1IsNativeApp()`: bridge handlers, WebView UA, `android-app://` referrer) and gate install/notification prompts in `my1ap.js` on it; plain Chrome and standalone PWA keep the buttons.
+- Modal/internal scrollers must use `overscroll-behavior: contain` so a pull gesture at the top of a modal never chains to the page/shell. Native shells must gate pull-to-refresh off while any web modal is open (JS bridge signal `setPullRefreshEnabled` / `my1PullRefresh` from `my1e4.js`); pull-to-refresh stays available only on the main page at the very top, so an Android pull can never reload the WebView mid-form.
 - All served files must be valid UTF-8 without BOM and free of mojibake (`Ã…`, `à¤¹`, `â€`, `Â·`). Verify with a mojibake scan after edits, not just `node --check`. If mojibake is found, **correct it yourself** during implementation — do not merely report it.
 - When advising or asking questions, account for all four hosts; a fix that works only in desktop Chrome is incomplete.
 
@@ -51,7 +62,9 @@ When working on any such project, also use the `my1in` reference to inspect the 
 
 - Production entrypoint pattern:
   `https://cdn.jsdelivr.net/gh/sifr-in/cdn@<HASH>/cmn/my1e4.min.js?v=<HASH>/<app>/<app>.js`
-  Local entrypoint lines stay commented.
+- **Local by default:** whenever you work on an app, change its `index.html` entry point to the local core,
+  `<script src="/local-cdn/cmn/my1e4.js?v=<HASH>/<app>/<app>.js"></script>`, and keep the CDN line commented.
+  Switch to the online CDN entry only when the user explicitly instructs it.
 - All CDN resources resolve by the **app hash** from `?v=`, not a separate core hash.
 - Failed `.min.js` / `.min.css` requests retry once with `.min` removed.
 - After any change in `local-cdn`: commit/push, get `git rev-parse --short HEAD`, update **every** affected app `index.html` hash, then redeploy.
