@@ -79,6 +79,7 @@ When working on any such project, also use the `my1in` reference to inspect the 
 - All CDN resources resolve by the **app hash** from `?v=`, not a separate core hash.
 - Failed `.min.js` / `.min.css` requests retry once with `.min` removed.
 - After any change in `local-cdn`: commit/push, get `git rev-parse --short HEAD`, update **every** affected app `index.html` hash, then redeploy.
+- Separate deployments (e.g. `mangalammatch.in`) pin their own CDN hash and have their own `0.da`/`<app>.da`. Before deploying any separate site, verify its `0.da` contains all required keys (`x-ttl`, `x-dscrp`, `ttl`, `logo512`, `logo`, `ml`, `eo`, `ec`, `wb`, `apLnk-a`, `apLnk-i`) and its `index.html` uses the new hash; do not assume the main `my1.in` config covers it.
 - `my1sw.js` `importScripts()` URLs must use the **same hash** as the app entrypoint in `index.html`. When `my1e4.js` or the app hash changes, update the SW imports to the same hash — and vice versa. Keep one source of truth per site so core and SW can never drift.
 - PHP changes are uploaded to the server separately; they are not part of the CDN hash.
 
