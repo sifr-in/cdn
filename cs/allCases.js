@@ -1411,7 +1411,14 @@ window.toggleAdvFilterMenu = function () {
 window.csGetAdvocateItems = async function () {
  var items = [{ id: null, name: "All Advocates" }];
  try {
-  var da = JSON.parse(await (await fetch("cs.da")).text());
+  // cs.da is loaded once at app start by the core -> clientConfig.
+  var pg = window[my1uzr.worknOnPg] || {};
+  var da = pg.clientConfig;
+  if (!da || typeof da !== "object" || !Object.keys(da).length) {
+   da = await (window.my1DaReady || Promise.resolve(null)).then(function (c) {
+    return (c && c.clientConfig) || {};
+   }).catch(function () { return {}; });
+  }
   var ids = ((da && da.advOnBoard) || [])
    .map(Number)
    .filter(function (v) {

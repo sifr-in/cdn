@@ -807,9 +807,26 @@ function initializeLoginForm(container) {
  if (countryCodeSelect) {
   loadCountryCodesLP('lp-loginCountryCode');
   setTimeout(() => {
-   countryCodeSelect.value = '+91';
+   // One-shot prefill from the OTP login form (openLoginWithPassFromLoginWith).
+   const prefill = window.__my1PrefillLogin || null;
+   window.__my1PrefillLogin = null;
+   const wantedCode = (prefill && prefill.countryCode) ? prefill.countryCode : '+91';
+   const hasOption = Array.prototype.some.call(
+    countryCodeSelect.options,
+    function (o) { return o.value === wantedCode; }
+   );
+   const code = hasOption ? wantedCode : '+91';
+   countryCodeSelect.value = code;
    updateMobileLengthInfoLP('lp-loginCountryCode', 'lp-mobileLengthInfo');
-   createMobileDigitInputsLP('lp-mobileDigitsContainer', getRequiredMobileLengthLP('+91'));
+   createMobileDigitInputsLP('lp-mobileDigitsContainer', getRequiredMobileLengthLP(code));
+   const mobile = (prefill && prefill.mobile) ? String(prefill.mobile) : '';
+   if (mobile) {
+    const inputs = container.querySelectorAll('#lp-mobileDigitsContainer input');
+    for (let i = 0; i < inputs.length && i < mobile.length; i++) {
+     inputs[i].value = mobile.charAt(i);
+    }
+    if (inputs.length) inputs[inputs.length - 1].dispatchEvent(new Event('input', { bubbles: true }));
+   }
   }, 500);
  }
 
@@ -1349,7 +1366,6 @@ function createMobileDigitInputsLP(containerId, requiredLength) {
    input.style.borderColor = '#6c757d';
    input.style.fontSize = '16px';
    input.style.color = '#000';
-   input.style.backgroundColor = '#fff';
    input.dataset.index = i;
    input.addEventListener('input', handleMobileDigitInputLP);
    input.addEventListener('keydown', handleMobileDigitKeydownLP);
@@ -1377,7 +1393,6 @@ function createMobileDigitInputsLP(containerId, requiredLength) {
    input.style.borderColor = '#6c757d';
    input.style.fontSize = '16px';
    input.style.color = '#000';
-   input.style.backgroundColor = '#fff';
    input.dataset.index = i;
    input.addEventListener('input', handleMobileDigitInputLP);
    input.addEventListener('keydown', handleMobileDigitKeydownLP);
@@ -1411,7 +1426,6 @@ function createOtpDigitInputsLP() {
   input.style.borderColor = '#6c757d';
   input.style.fontSize = '16px';
   input.style.color = '#000';
-  input.style.backgroundColor = '#fff';
   input.style.textTransform = 'uppercase';
   input.dataset.index = i;
   input.addEventListener('input', handleOtpDigitInputLP);
@@ -2406,7 +2420,15 @@ function generateLognThemeP(cssText) {
  } else {
   css += "#lp-mobileDigitsContainer input.form-control:focus, #lp-registerMobileDigitsContainer input.form-control:focus, #lp-otpDigitsContainer input.form-control:focus, #lp-loginCountryCode.form-select:focus, #lp-registerCountryCode.form-select:focus, #loginPassword.form-control:focus, #regPassword.form-control:focus, #confirmPassword.form-control:focus, #localName.form-control:focus { border-color: #495057 !important; }\n";
  }
- return css;
+   // Password-login fields get a distinct tint so the two modals are obvious.
+  // Default -> app.da (mr.da) -> 0.da, via the shared custom property.
+  var ws = window[my1uzr.worknOnPg] || {};
+  var appC = (ws.clientConfig && ws.clientConfig.cust_da_const) || {};
+  var admC = (ws.clientConfigByAdm && ws.clientConfigByAdm.cust_da_const) || {};
+  var pwBg = admC.lpPwInputBg || appC.lpPwInputBg || "#fff8e1";
+  css += ".modal { --lp-pw-input-bg: " + pwBg + "; }\n";
+  css += "#lp-mobileDigitsContainer input.form-control, #lp-loginCountryCode, #loginPassword { background-color: var(--lp-pw-input-bg) !important; }\n";
+return css;
 }
 
 function injectMy1lpTheme(css) {

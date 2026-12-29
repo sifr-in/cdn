@@ -88,35 +88,44 @@ const dontRestartAfterLogin = 1;
   } catch (dbError) {
    console.error("❌ Database error:", dbError);
   }
+  // cs.da and 0.da are loaded once at app start by the core (window.my1DaReady
+  // -> clientConfig / clientConfigByAdm). Read them from memory; only fetch as
+  // a fallback when the boot preload is missing.
   try {
-   var resp = await fetch("cs.da");
-   if (!resp.ok) throw new Error("HTTP " + resp.status);
-   var cfg = await resp.json();
-   if (!cfg || typeof cfg !== "object") throw new Error("bad config");
-
-   window[my1uzr.worknOnPg].clientConfig = cfg;
+   var pgCs = window[my1uzr.worknOnPg] = window[my1uzr.worknOnPg] || {};
+   if (!pgCs.clientConfig || typeof pgCs.clientConfig !== "object" || !Object.keys(pgCs.clientConfig).length) {
+    var resp = await fetch("cs.da");
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    var cfg = await resp.json();
+    if (!cfg || typeof cfg !== "object") throw new Error("bad config");
+    pgCs.clientConfig = cfg;
+   }
   } catch (err) {
    console.error("Failed to load cs.da:", err);
    window[my1uzr.worknOnPg].clientConfig = {};
   }
   // Independent super-admin config (0.da) -> clientConfigByAdm
   try {
-   var resp0 = await fetch("0.da");
-   if (!resp0.ok) throw new Error("HTTP " + resp0.status);
-   var cfg0 = await resp0.json();
-   if (!cfg0 || typeof cfg0 !== "object") throw new Error("bad config");
-   window[my1uzr.worknOnPg].clientConfigByAdm = cfg0;
+   var pgCsAdm = window[my1uzr.worknOnPg];
+   if (!pgCsAdm.clientConfigByAdm || typeof pgCsAdm.clientConfigByAdm !== "object" || !Object.keys(pgCsAdm.clientConfigByAdm).length) {
+    var resp0 = await fetch("0.da");
+    if (!resp0.ok) throw new Error("HTTP " + resp0.status);
+    var cfg0 = await resp0.json();
+    if (!cfg0 || typeof cfg0 !== "object") throw new Error("bad config");
+    pgCsAdm.clientConfigByAdm = cfg0;
+   }
+   var admCfg0 = pgCsAdm.clientConfigByAdm || {};
    // my1fl reads clientConfig.cust_da_const.my1fl_config, so expose 0.da's
    // upload config there (count/size limits come from 0.da, not cs.js).
    try {
     var cfgMy1fl =
-     cfg0.my1fl_config ||
-     (cfg0.cust_da_const && cfg0.cust_da_const.my1fl_config);
+     admCfg0.my1fl_config ||
+     (admCfg0.cust_da_const && admCfg0.cust_da_const.my1fl_config);
     if (cfgMy1fl && typeof cfgMy1fl === "object") {
-     var cc = window[my1uzr.worknOnPg].clientConfig || {};
+     var cc = pgCsAdm.clientConfig || {};
      cc.cust_da_const = cc.cust_da_const || {};
      cc.cust_da_const.my1fl_config = cfgMy1fl;
-     window[my1uzr.worknOnPg].clientConfig = cc;
+     pgCsAdm.clientConfig = cc;
     }
    } catch (e) {
     console.warn("Failed to apply 0.da my1fl_config:", e);

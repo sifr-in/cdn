@@ -158,7 +158,7 @@ window.showSupplierCollectionHistory = async function (e, f, selectedPersonKey) 
   // via getCurrentSupplier(allRecords) so the supplier id matches the derived records.
   var allCRecords = await dbDexieManager.getAllRecords(dbnm, "c");
   var allRecords = [];
-  var allPricingRecords = [];
+  var allDateKeys = [];
   var allPaymentRecords = [];
   personNames = {};
   personBillingRanges = {};
@@ -208,16 +208,16 @@ window.showSupplierCollectionHistory = async function (e, f, selectedPersonKey) 
         Object.keys(m).forEach(function (date) {
           var d = m[date] || {};
           var rt = d.rt || {};
+          allDateKeys.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), animalCode: personKey });
           if (d.i === undefined && d.j === undefined) return;
-          allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 1, h: ty, i: d.i, j: d.j, k: null, animalCode: personKey });
-          allPricingRecords.push({ a: ty, f: ty, g: rt.g, h: rt.h, i: rt.i });
+          allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 1, h: ty, i: d.i, j: d.j, k: null, animalCode: personKey, fat: rt.g, snf: rt.h, rate: rt.i });
         });
         Object.keys(e).forEach(function (date) {
           var d = e[date] || {};
           var rt = d.rt || {};
+          allDateKeys.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), animalCode: personKey });
           if (d.i === undefined && d.j === undefined) return;
-          allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 2, h: ty, i: d.i, j: d.j, k: null, animalCode: personKey });
-          allPricingRecords.push({ a: ty, f: ty, g: rt.g, h: rt.h, i: rt.i });
+          allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 2, h: ty, i: d.i, j: d.j, k: null, animalCode: personKey, fat: rt.g, snf: rt.h, rate: rt.i });
         });
         var b = one.b || {};
         var billFrom = convertDDMMYYYY(b.fr);
@@ -274,11 +274,6 @@ window.showSupplierCollectionHistory = async function (e, f, selectedPersonKey) 
     uniqueId = supplier.k || "";
   }
 
-  var pricingMap = {};
-  allPricingRecords.forEach(function (p) {
-    pricingMap[p.a] = p;
-  });
-
   var personRecords = [];
   var personPayments = [];
 
@@ -295,14 +290,28 @@ window.showSupplierCollectionHistory = async function (e, f, selectedPersonKey) 
   }
 
   // A chip selection narrows the records to one milk id / animal type.
+  var scopeOk;
   if (selectedPersonKey) {
-    personRecords = personRecords.filter(function (record) {
+    scopeOk = function (record) {
       return String(record.animalCode) === String(selectedPersonKey);
-    });
-    personPayments = personPayments.filter(function (record) {
-      return String(record.animalCode) === String(selectedPersonKey);
-    });
+    };
+  } else {
+    // Chip without an animal: keep only that milk id, but do not pick an animal.
+    var sidScope = String(window.__miHistorySidScope || "");
+    window.__miHistorySidScope = "";
+    scopeOk = sidScope
+      ? function (record) {
+        return String(record.animalCode || "").indexOf(sidScope + "_") === 0;
+      }
+      : function () { return true; };
   }
+  personRecords = personRecords.filter(scopeOk);
+  personPayments = personPayments.filter(scopeOk);
+  // Empty date objects count too, so their dates still get blank lines.
+  var personDateKeys = allDateKeys.filter(function (key) {
+    if (!isAdminView && parseInt(key.e) !== parseInt(supplierId)) return false;
+    return scopeOk(key);
+  });
 
   personRecords.sort(function (a, b) {
     var dateDiff = parseDateLocal(b.f) - parseDateLocal(a.f);
@@ -314,8 +323,8 @@ window.showSupplierCollectionHistory = async function (e, f, selectedPersonKey) 
     return parseDateLocal(b.k) - parseDateLocal(a.k);
   });
 
-  // Default from/till follows the records. For a selected person prefer its
-  // billing period (b.fr / b.to); otherwise use the span of its records.
+  // Default from/till covers ALL stored records so nothing is hidden; changing
+  // the date inputs still filters.
   var allDates = [];
   personRecords.forEach(function (r) { if (r.f) allDates.push(r.f); });
   personPayments.forEach(function (r) { if (r.k) allDates.push(r.k); });
@@ -326,15 +335,12 @@ window.showSupplierCollectionHistory = async function (e, f, selectedPersonKey) 
     if (!minDate || dd < minDate) minDate = dd;
     if (!maxDate || dd > maxDate) maxDate = dd;
   });
-  var billRange = selectedPersonKey ? personBillingRanges[selectedPersonKey] : null;
-  var billFrom = billRange ? parseDateLocal(billRange.from) : null;
-  var billTo = billRange ? parseDateLocal(billRange.to) : null;
-  var firstDayOfMonth = billFrom
-    ? new Date(billFrom.getFullYear(), billFrom.getMonth(), billFrom.getDate())
-    : (minDate ? new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate()) : new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  var lastDayOfMonth = billTo
-    ? new Date(billTo.getFullYear(), billTo.getMonth(), billTo.getDate())
-    : (maxDate ? new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate()) : new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0));
+  var firstDayOfMonth = minDate
+    ? new Date(minDate.getFullYear(), minDate.getMonth(), minDate.getDate())
+    : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  var lastDayOfMonth = maxDate
+    ? new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate())
+    : new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0);
   window.__hstDefaultRange = { from: firstDayOfMonth, to: lastDayOfMonth };
 
   var supplierDisplayName = isAdminView ? "📊 All Suppliers" : clientName;
@@ -463,6 +469,22 @@ window.showSupplierCollectionHistory = async function (e, f, selectedPersonKey) 
             </div>
           </div>
 
+          <!-- ========== ANIMAL SELECTION (applies to table and cards) ========== -->
+          <div class="cm-field" style="margin:6px 0 10px;">
+            <label class="cm-label">🐄 Animal</label>
+            <div style="display:flex; gap:12px; padding:6px 0; flex-wrap:wrap;">
+              <label style="display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
+                <input type="radio" name="historyAnimalFilter" value="all" onchange="window.suplrApplyHistoryFilter()"> All
+              </label>
+              <label style="display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
+                <input type="radio" name="historyAnimalFilter" value="1" onchange="window.suplrApplyHistoryFilter()"> 🐃 Buffalo
+              </label>
+              <label style="display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
+                <input type="radio" name="historyAnimalFilter" value="2" onchange="window.suplrApplyHistoryFilter()"> 🐄 Cow
+              </label>
+            </div>
+          </div>
+
           <!-- ========== SUPPLIER SUMMARY ========== -->
           <div class="cm-sec-header" onclick="window.toggleSection('summaryContent', this)">
             <div class="cm-sec-left">
@@ -530,20 +552,6 @@ window.showSupplierCollectionHistory = async function (e, f, selectedPersonKey) 
 
             <div id="milkCardsView" style="display:none;">
               <div id="milkCardsTotal" class="cm-total-strip">TOTAL: ₹0.00</div>
-              <div class="cm-field" style="margin:6px 0 10px;">
-                <label class="cm-label">🐄 Animal</label>
-                <div style="display:flex; gap:12px; padding:6px 0; flex-wrap:wrap;">
-                  <label style="display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
-                    <input type="radio" name="historyAnimalFilter" value="all" ${!selectedTy || (selectedTy !== "1" && selectedTy !== "2") ? "checked" : ""} onchange="window.suplrApplyHistoryFilter()"> All
-                  </label>
-                  <label style="display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
-                    <input type="radio" name="historyAnimalFilter" value="1" ${selectedTy === "1" ? "checked" : ""} onchange="window.suplrApplyHistoryFilter()"> 🐃 Buffalo
-                  </label>
-                  <label style="display:flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
-                    <input type="radio" name="historyAnimalFilter" value="2" ${selectedTy === "2" ? "checked" : ""} onchange="window.suplrApplyHistoryFilter()"> 🐄 Cow
-                  </label>
-                </div>
-              </div>
               <div id="milkCardsGrid" class="cm-cards-grid">
               </div>
             </div>
@@ -618,8 +626,8 @@ window.showSupplierCollectionHistory = async function (e, f, selectedPersonKey) 
       ? "cards"
       : "table";
 
-  populateMilkTable(personRecords, pricingMap, personPayments);
-  populateMilkCards(personRecords, pricingMap);
+  populateMilkTable(personRecords, personPayments, personDateKeys);
+  populateMilkCards(personRecords, personDateKeys);
   populatePaymentTable(personPayments);
 
   setTimeout(function () {
@@ -641,42 +649,99 @@ function historySessionSymbol(record) {
 function historyAnimalSymbol(animalType) {
   return animalType == 1 ? "🐃" : (animalType == 2 ? "🐄" : "-");
 }
+function recordAnimalType(record) {
+  if (record && record.animalCode) {
+    return parseInt(String(record.animalCode).split("_").pop()) || 0;
+  }
+  return record && record.h != null ? parseInt(record.h) || 0 : 0;
+}
+// As-is timeline: every calendar date between the oldest and newest record,
+// evening then morning. A missing session is emitted as a blank entry so the
+// line/card still appears for that date.
+function buildHistoryTimeline(personRecords, dateKeys) {
+  var out = [];
+  var byKey = {};
+  (personRecords || []).forEach(function (r) {
+    if (!r || !r.f) return;
+    var key = String(r.f) + "|" + String(parseInt(r.g) || 0);
+    if (!byKey[key]) byKey[key] = [];
+    byKey[key].push(r);
+  });
+  var min = null, max = null;
+  var trackDate = function (ds) {
+    var d = parseDateLocal(ds);
+    if (!d) return;
+    if (!min || d < min) min = d;
+    if (!max || d > max) max = d;
+  };
+  Object.keys(byKey).forEach(function (k) { trackDate(k.split("|")[0]); });
+  // Dates present in the data even with empty values extend the span.
+  (dateKeys || []).forEach(function (key) { if (key && key.f) trackDate(key.f); });
+  if (!min || !max) return out;
+  var d = new Date(max.getFullYear(), max.getMonth(), max.getDate());
+  var last = new Date(min.getFullYear(), min.getMonth(), min.getDate());
+  while (d >= last) {
+    var ds = formatDateYYYYMMDD(d);
+    [2, 1].forEach(function (g) {
+      var list = byKey[ds + "|" + g];
+      if (list && list.length) {
+        list.slice().sort(function (a, b) {
+          return String(a.animalCode).localeCompare(String(b.animalCode));
+        }).forEach(function (r) { out.push(r); });
+      } else {
+        out.push({ blank: true, f: ds, g: g });
+      }
+    });
+    d.setDate(d.getDate() - 1);
+  }
+  return out;
+}
 
 // ============================================================
 // POPULATE MILK TABLE
 // ============================================================
 
-function populateMilkTable(personRecords, pricingMap, personPayments) {
+function populateMilkTable(personRecords, personPayments, dateKeys) {
   var tableBody = document.getElementById("historyTableBody");
   if (!tableBody) return;
 
-  if (personRecords.length === 0 && (!personPayments || personPayments.length === 0)) {
+  var timeline = buildHistoryTimeline(personRecords, dateKeys);
+  if (timeline.length === 0 && (!personPayments || personPayments.length === 0)) {
     tableBody.innerHTML =
       '<tr><td colspan="7" style="text-align:center;padding:20px;color:#999;">No records found</td></tr>';
     return;
   }
 
   var html = "";
-  personRecords.forEach(function (record) {
-    var pricing = pricingMap[record.k || record.h] || {};
-    var animalType = record.k
-      ? parseInt(record.h) || 0
-      : parseInt(pricing.f || pricing.a) || 0;
-    var animalName = historyAnimalSymbol(animalType);
-    var sessionName = historySessionSymbol(record);
+  timeline.forEach(function (record) {
+    if (record.blank) {
+      html += `
+      <tr data-date="${record.f}" data-animal="" data-blank="1">
+        <td>${formatDateDisplay(record.f)}</td>
+        <td>${historySessionSymbol(record)}</td>
+        <td>-</td>
+        <td>-</td>
+        <td>-</td>
+        <td>-</td>
+        <td>-</td>
+      </tr>
+    `;
+      return;
+    }
+    var animalType = recordAnimalType(record);
     var qty = parseFloat(record.i) || 0;
-    var rate = parseFloat(pricing.i) || 0;
+    var rate = parseFloat(record.rate) || 0;
     var amount = parseFloat(record.j) || qty * rate;
 
     html += `
       <tr data-date="${record.f}" data-animal="${animalType}">
         <td>${formatDateDisplay(record.f)}</td>
-        <td>${sessionName}</td>
-        <td>${animalName}</td>
-        <td>${window.fmtMilk(qty)}</td>
-        <td>${window.fmtSnf(parseFloat(pricing.h || 0))}</td>
-        <td>${window.fmtFat(parseFloat(pricing.g || 0))}</td>
-        <td style="font-weight:700; color:#1a237e;">₹${amount.toFixed(2)}</td>
+        <td>${historySessionSymbol(record)}</td>
+        <td>${historyAnimalSymbol(animalType)}</td>
+        <td>${window.my1Fixed(qty, window.ltrDeci())}</td>
+        <td>${window.my1Fixed(record.snf, window.snfDeci())}</td>
+        <td>${window.my1Fixed(record.fat, window.fatDeci())}</td>
+        <td style="font-weight:700; color:#1a237e;">₹${window.my1Fixed(amount, 2)}</td>
       </tr>
     `;
   });
@@ -710,43 +775,58 @@ function populateMilkTable(personRecords, pricingMap, personPayments) {
 // POPULATE MILK CARDS
 // ============================================================
 
-function populateMilkCards(personRecords, pricingMap) {
+function populateMilkCards(personRecords, dateKeys) {
   var grid = document.getElementById("milkCardsGrid");
   if (!grid) return;
 
-  if (personRecords.length === 0) {
+  var timeline = buildHistoryTimeline(personRecords, dateKeys);
+  if (timeline.length === 0) {
     grid.innerHTML =
       '<div style="grid-column:1/-1; text-align:center; padding:20px; color:#999; font-size:12px;">No records found</div>';
     return;
   }
 
   var html = "";
-  personRecords.forEach(function (record) {
-    var pricing = pricingMap[record.k || record.h] || {};
-    var animalType = record.k
-      ? parseInt(record.h) || 0
-      : parseInt(pricing.f || pricing.a) || 0;
-    var animalName = historyAnimalSymbol(animalType);
-    var sessionName = historySessionSymbol(record);
+  timeline.forEach(function (record) {
+    if (record.blank) {
+      html += `
+      <div class="history-card" data-date="${record.f}" data-animal="" data-blank="1" data-amount="0">
+        <div style="padding:8px 10px;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px 8px; background:#f8f9fa; border-radius:8px; padding:6px 8px; font-size:12px; color:#666;">
+            <span>Liter <strong>-</strong></span>
+            <span>Rate <strong>-</strong></span>
+            <span>Fat <strong>-</strong></span>
+            <span>SNF <strong>-</strong></span>
+          </div>
+        </div>
+        <div class="cm-amount-bar">
+          <span>${formatShortDate(record.f)} ${historySessionSymbol(record)}</span>
+          <span>Total - -</span>
+        </div>
+      </div>
+    `;
+      return;
+    }
+    var animalType = recordAnimalType(record);
     var qty = parseFloat(record.i) || 0;
-    var snf = parseFloat(pricing.h) || 0;
-    var fat = parseFloat(pricing.g) || 0;
-    var rate = parseFloat(pricing.i) || 0;
+    var snf = parseFloat(record.snf) || 0;
+    var fat = parseFloat(record.fat) || 0;
+    var rate = parseFloat(record.rate) || 0;
     var amount = parseFloat(record.j) || qty * rate;
 
     html += `
       <div class="history-card" data-date="${record.f}" data-animal="${animalType}" data-amount="${amount.toFixed(2)}" style="background:white; border-radius:12px; overflow:hidden; border:1.2px solid #444; box-shadow:0 2px 8px rgba(0,0,0,0.06);">
         <div style="padding:8px 10px;">
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px 8px; background:#f8f9fa; border-radius:8px; padding:6px 8px; font-size:12px; color:#666;">
-            <span>Liter <strong style="color:#1b5e20;">${window.fmtMilk(qty)}</strong></span>
-            <span>Rate <strong style="color:#5c6bc0;">₹${rate.toFixed(2)}</strong></span>
-            <span>Fat <strong style="color:#1565c0;">${window.fmtFat(fat)}</strong></span>
-            <span>SNF <strong style="color:#e65100;">${window.fmtSnf(snf)}</strong></span>
+            <span>Liter <strong style="color:#1b5e20;">${window.my1Fixed(qty, window.ltrDeci())}</strong></span>
+            <span>Rate <strong style="color:#5c6bc0;">₹${window.my1Fixed(rate, 2)}</strong></span>
+            <span>Fat <strong style="color:#1565c0;">${window.my1Fixed(fat, window.fatDeci())}</strong></span>
+            <span>SNF <strong style="color:#e65100;">${window.my1Fixed(snf, window.snfDeci())}</strong></span>
           </div>
         </div>
         <div class="cm-amount-bar">
-          <span>${animalName} ${formatShortDate(record.f)} ${historySessionSymbol(record)}</span>
-          <span>Total - ₹${amount.toFixed(2)}</span>
+          <span>${historyAnimalSymbol(animalType)} ${formatShortDate(record.f)} ${historySessionSymbol(record)}</span>
+          <span>Total - ₹${window.my1Fixed(amount, 2)}</span>
         </div>
       </div>
     `;
@@ -839,7 +919,8 @@ window.suplrApplyHistoryFilter = function () {
   var toDate = document.getElementById("historyToDate")?.value;
   var paymentType = document.getElementById("historyPaymentFilterType")?.value;
   var animalFilterEl = document.querySelector('input[name="historyAnimalFilter"]:checked');
-  var animalFilter = animalFilterEl ? animalFilterEl.value : "all";
+  var animalChosen = !!animalFilterEl;
+  var animalFilter = animalFilterEl ? animalFilterEl.value : "";
 
   var tableBody = document.getElementById("historyTableBody");
   var paymentBody = document.getElementById("paymentHistoryBody");
@@ -886,10 +967,13 @@ window.suplrApplyHistoryFilter = function () {
         }
       }
 
-      if (show && !isPaymentRow && animalFilter !== "all") {
-        var rowAnimal = row.getAttribute("data-animal") || "";
-        if (rowAnimal !== animalFilter) {
+      if (show && !isPaymentRow) {
+        var isBlankRow = row.hasAttribute("data-blank");
+        if (!animalChosen) {
           show = false;
+        } else if (!isBlankRow && animalFilter !== "all") {
+          var rowAnimal = row.getAttribute("data-animal") || "";
+          if (rowAnimal !== animalFilter) show = false;
         }
       }
 
@@ -942,15 +1026,16 @@ window.suplrApplyHistoryFilter = function () {
         }
       }
 
-      if (show) {
-        totalCardsAmt += parseFloat(card.getAttribute("data-amount")) || 0;
+      var isBlankCard = card.hasAttribute("data-blank");
+      if (show && !animalChosen) {
+        show = false;
+      } else if (show && !isBlankCard && animalFilter !== "all") {
+        var cardAnimal = card.getAttribute("data-animal") || "";
+        if (cardAnimal !== animalFilter) show = false;
       }
 
-      if (show && animalFilter !== "all") {
-        var cardAnimal = card.getAttribute("data-animal") || "";
-        if (cardAnimal !== animalFilter) {
-          show = false;
-        }
+      if (show) {
+        totalCardsAmt += parseFloat(card.getAttribute("data-amount")) || 0;
       }
 
       card.style.display = show ? "" : "none";
@@ -1070,15 +1155,13 @@ window.suplrResetHistoryFilter = function () {
   if (fromDateInput) fromDateInput.value = formatDateYYYYMMDD(firstDayOfMonth);
   if (toDateInput) toDateInput.value = formatDateYYYYMMDD(lastDayOfMonth);
 
-  // Reset keeps the selected animal type (from the milk-id chip) instead of
-  // forcing buffalo every time.
+  // No animal is preselected: only an explicit ty (sid_ty) checks a radio.
   var selectedKey = window.__miSelectedPersonKey || "";
   var selectedTyReset = selectedKey ? String(selectedKey).split("_").pop() : "";
-  var allTy = !selectedTyReset || (selectedTyReset !== "1" && selectedTyReset !== "2");
   var animalAll = document.querySelector('input[name="historyAnimalFilter"][value="all"]');
   var animalBuffalo = document.querySelector('input[name="historyAnimalFilter"][value="1"]');
   var animalCow = document.querySelector('input[name="historyAnimalFilter"][value="2"]');
-  if (animalAll) animalAll.checked = allTy;
+  if (animalAll) animalAll.checked = false;
   if (animalBuffalo) animalBuffalo.checked = selectedTyReset === "1";
   if (animalCow) animalCow.checked = selectedTyReset === "2";
 

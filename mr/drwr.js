@@ -393,7 +393,7 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
    icon: 'fas fa-share-alt',
    color: '#6c757d', // Grey color
    onClick: () => {
-    if (typeof shareApp === 'function') shareApp();
+    if (typeof window.my1ShareApp === 'function') window.my1ShareApp({ text: 'Check out this profile!' });
    }
   },
   {
@@ -647,29 +647,9 @@ function toggleDrawer(menuItems = [], title = 'Menu', position = 'left') {
  }
 }
 
-function shareApp(opts) {
- opts = opts || {};
- var url = opts.url || window.location.href;
- var title = opts.title || document.title || 'My App';
- var text = opts.text || 'Check out this profile!';
- var bridge = window.My1App || (typeof Android !== 'undefined' ? Android : null);
- if (bridge) {
-  if (typeof bridge.shareApp === 'function') {
-   try { bridge.shareApp(url, title, text); return; } catch (e) { }
-  }
-  if (typeof bridge.shareUrl === 'function') { try { bridge.shareUrl(url); return; } catch (e) { } }
- }
- if (navigator.share) {
-  navigator.share({ title: title, text: text, url: url }).catch(function () { fallbackShare(url); });
- } else {
-  fallbackShare(url);
- }
-}
-
-function fallbackShare(url) {
- url = url || window.location.href;
- if (typeof window.my1CopyLink === 'function') window.my1CopyLink(url);
-}
+// Sharing lives in the shared core: window.my1ShareApp (my1e4.js) — native
+// Android/iOS sharing box first, then navigator.share, copy-link last. It
+// must not depend on this lazy file being loaded first (see playbook).
 
 // Updated toggle button function with profile
 function createDrawerToggleButton(menuItems = [], title = 'Menu', position = 'left') {

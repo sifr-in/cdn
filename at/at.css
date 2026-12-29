@@ -1,0 +1,57 @@
+/* at shared attendance styles.
+   Visual styling comes from Bootstrap; only layout hooks live here. */
+body {
+  background-color: var(--bs-tertiary-bg);
+}
+
+.at_loader {
+  display: none;
+  z-index: 2000;
+}
+
+.at_clickable {
+  cursor: pointer;
+}
+
+.at_roll_circle {
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 auto;
+}
+
+.at_class_card {
+  box-shadow: 0 .5rem 1rem rgba(var(--bs-body-color-rgb), .08),
+    inset 0 1px 0 rgba(255, 255, 255, .65);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+
+.at_class_card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 .75rem 1.5rem rgba(var(--bs-body-color-rgb), .12),
+    inset 0 1px 0 rgba(255, 255, 255, .75);
+}
+
+.at_glow_effect {
+  animation: atGlowPulse 1s ease-out;
+}
+
+@keyframes atGlowPulse {
+  0% {
+    box-shadow: 0 0 0 .25rem rgba(var(--bs-primary-rgb), .45);
+  }
+  100% {
+    box-shadow: 0 0 0 .75rem rgba(var(--bs-primary-rgb), 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .at_class_card {
+    transition: none;
+  }
+  .at_class_card:hover {
+    transform: none;
+  }
+  .at_glow_effect {
+    animation: none;
+  }
+}

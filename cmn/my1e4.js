@@ -128,12 +128,20 @@ var MY1_MODAL_TONES = {
  }
  function my1ModalMakeModal(prefix) {
   if (typeof create_modal_dynamically !== 'function' || typeof bootstrap === 'undefined') return null;
+  my1ModalEnsureMessageStyle();
   const id = prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
   return create_modal_dynamically(id, {
    dialogClass: 'modal-dialog modal-dialog-centered modal-sm',
    inlineBodyStyle: false,
    plain: true
   });
+ }
+ function my1ModalEnsureMessageStyle() {
+  if (document.getElementById('my1-modal-msg-style')) return;
+  const style = document.createElement('style');
+  style.id = 'my1-modal-msg-style';
+  style.textContent = '.my1-modal-msg{white-space:pre-wrap !important;overflow-wrap:anywhere;word-break:break-word;max-height:55vh;overflow-y:auto;overflow-x:hidden;}';
+  document.head.appendChild(style);
  }
  function my1ModalCleanup(m) {
   try { m.modalInstance.dispose(); } catch (e) { }
@@ -305,6 +313,64 @@ window.my1CopyLink = function (url, options) {
  }
 };
 
+// Share a link explicitly: native sharing box first (Android bridge / iOS
+// hybrid handler), then the Web Share API, copy-link only as last fallback.
+// Never gate this on a lazily loaded app file's global (the drwr.js
+// shareApp bug: the card-ID link copied the URL until the drawer had
+// been opened once). Clicking .app-card__id--link must open the native
+// sharing box on Android/iOS from the very first click.
+window.my1ShareApp = function (opts) {
+ opts = opts || {};
+ var url = opts.url;
+ if (!url) {
+  // Generic "Share App" call: pick the app link for the native host from 0.da.
+  // Android interface -> apLnk-a, iOS interface -> apLnk-i; blank -> current URL.
+  var key = '';
+  var isAndroid = !!(window.My1App || (typeof Android !== 'undefined' && Android));
+  var isIOS = !!(window.webkit && window.webkit.messageHandlers);
+  if (isAndroid) key = 'apLnk-a';
+  else if (isIOS) key = 'apLnk-i';
+  var apLnk = '';
+  if (key) {
+   try {
+    var pg = (window.my1uzr && window.my1uzr.worknOnPg) ? window[window.my1uzr.worknOnPg] : {};
+    var adm = (pg && pg.clientConfigByAdm) || {};
+    apLnk = typeof adm[key] === 'string' ? adm[key].trim() : '';
+   } catch (e) { }
+  }
+  url = apLnk !== '' ? apLnk : window.location.href;
+ }
+ var title = opts.title || document.title || 'My App';
+ var text = opts.text || '';
+ function fallback() {
+  if (typeof window.my1CopyLink === 'function') window.my1CopyLink(url);
+ }
+ var bridge = window.My1App || (typeof Android !== 'undefined' ? Android : null);
+ if (bridge) {
+  if (typeof bridge.shareApp === 'function') {
+   try { bridge.shareApp(url, title, text); return; } catch (e) { }
+  }
+  if (typeof bridge.shareUrl === 'function') {
+   try { bridge.shareUrl(url); return; } catch (e) { }
+  }
+ }
+ if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.my1Share &&
+     typeof window.webkit.messageHandlers.my1Share.postMessage === 'function') {
+  try { window.webkit.messageHandlers.my1Share.postMessage({ url: url, title: title, text: text }); return; } catch (e) { }
+ }
+ if (navigator.share) {
+  navigator.share({ title: title, text: text, url: url }).catch(function (e) {
+   if (e && e.name === 'AbortError') return; // user dismissed the share box
+   fallback();
+  });
+ } else {
+  fallback();
+ }
+};
+// Compatibility alias: existing callers used the bare global shareApp()
+// from lazily loaded app files; the core now provides it from boot.
+window.shareApp = window.my1ShareApp;
+
 var escapeHTML = function (str) {
  if (str == null) return '';
  var div = document.createElement('div');
@@ -322,7 +388,7 @@ async function chkModuLstAgainstFNF(moduLst) {
  }
  const tableHandal_f = await dbDexieManager.getAllRecords(dbnm, 'f');
  moduLst.forEach(module => {
-  // Convert ",82,72,86," â†’ ["82", "72", "86"]
+  // Convert ",82,72,86," → ["82", "72", "86"]
   const moduleIds = module.a
    .split(',')
    .filter(id => id !== '');
@@ -577,9 +643,11 @@ function createDynamicLoader(message = 'Loading...', countdown = null) {
 
  // Create message element
  const messageElement = document.createElement('div');
+ messageElement.className = 'my1_loader_message';
  messageElement.style.marginTop = '1rem';
  messageElement.style.color = 'white';
  messageElement.style.fontSize = '1.1rem';
+ messageElement.style.textAlign = 'center';
  messageElement.textContent = message;
 
  // Create loader content container
@@ -1499,6 +1567,33 @@ function my1ShowUsageExpiredModal(fn) {
  });
 }
 
+// Deep link: ?mono=<mobile> shows that client's info (e.g. outstanding amount).
+// Each app declares window.my1MonoMainFn (the fn used to fetch records) and
+// window.my1OnMono(mono). The main function must not be expired (f.j).
+window.my1HandleMonoParam = async function () {
+ try {
+  var mono = new URLSearchParams(window.location.search).get('mono');
+  if (!mono) return false;
+  var mainFn = window.my1MonoMainFn;
+  if (mainFn == null || mainFn === '') {
+   if (window.my1Modal) window.my1Modal.ok('mono: main function is not declared for this app.', { tone: 'warning' });
+   return false;
+  }
+  if (await my1FnExpired(mainFn)) {
+   var extended = await my1ShowUsageExpiredModal(mainFn);
+   if (!extended) return false;
+  }
+  if (typeof window.my1OnMono === 'function') {
+   await window.my1OnMono(String(mono));
+   return true;
+  }
+  if (window.my1Modal) window.my1Modal.ok('mono feature is not available in this app.', { tone: 'info' });
+ } catch (e) {
+  console.warn('mono handling failed:', e);
+ }
+ return false;
+};
+
 async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId = null, timeout = 20000, shoLoginByOas2orByPas1 = 0, loaderSho1Hide0 = 1) {
  let xhr = null;
  let isAborted = false;
@@ -1630,7 +1725,8 @@ async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId =
     }
    }
    // fn usage-period check (table f: h = fn, j = allowed till).
-   if (await my1FnExpired(jsonPayload.fn)) {
+   // Callers routed through a gate without fu() may opt out with noFuChk.
+   if (!jsonPayload.noFuChk && await my1FnExpired(jsonPayload.fn)) {
     cleanupLoader();
     if (!(await my1ShowUsageExpiredModal(jsonPayload.fn))) {
      return Promise.reject(new Error("Your usage period expired"));
@@ -2629,6 +2725,56 @@ function my1BackEnv() {
 
 window.my1IsNativeApp = function () { return !!my1BackEnv().isNativeApp; };
 
+// Native floating window info badge (Android/iOS bridge). The colour is
+// optional: the native side falls back to blue. Pass hasInfo=false to hide.
+window.my1NotifyFloatingInfo = function (hasInfo, color) {
+ try {
+  if (window.My1Floating && typeof window.My1Floating.setInfo === 'function') {
+   window.My1Floating.setInfo(!!hasInfo, color ? String(color) : '');
+  }
+ } catch (e) { }
+};
+
+// Shared fullscreen image viewer (cmn/my1img.js, csh 11). Like every csh
+// entry the file is lazy: when openViewer is not available yet, load it
+// through the standard loader and then call it. loadExe2Fn is not used
+// here because csh 11's r runs open_addimage (the picker), which must not
+// open just to show a picture. Concurrent clicks share one load attempt.
+var __my1OpenViewerLoad = null;
+window.my1OpenImageViewer = async function (src, options) {
+ if (!src) return null;
+ if (!(window.my1img && typeof window.my1img.openViewer === 'function')) {
+  try {
+   if (!__my1OpenViewerLoad) {
+    __my1OpenViewerLoad = (async function () {
+     var loaded = await loadCshScriptsSequentially("my1img.js");
+     if (!loaded || loaded.success === false) throw new Error("image viewer file could not be loaded");
+    })();
+   }
+   await __my1OpenViewerLoad;
+  } catch (e) {
+   __my1OpenViewerLoad = null;
+   if (typeof window.showToast === 'function') {
+    window.showToast("Image viewer is still loading. Please try again.", { type: "warning", duration: 3000, position: "top", dismissible: true });
+   }
+   return null;
+  }
+  if (!(window.my1img && typeof window.my1img.openViewer === 'function')) {
+   __my1OpenViewerLoad = null;
+   if (typeof window.showToast === 'function') {
+    window.showToast("Image viewer is still loading. Please try again.", { type: "warning", duration: 3000, position: "top", dismissible: true });
+   }
+   return null;
+  }
+ }
+ try {
+  return window.my1img.openViewer(src, options || {});
+ } catch (e) {
+  console.warn("image viewer failed:", e);
+  return null;
+ }
+};
+
 var my1PullRefreshEnabled = null;
 function my1NotifyPullRefresh() {
  var open = !!document.querySelector('.modal.show, .rg-overlay.open, .mrp-overlay.open, .my1iv-overlay.open, .ht-modal-overlay.open, .lui-overlay.open, .mr-wlcm-overlay, #collectionHistoryModal, #collectionReportModal');
@@ -3120,12 +3266,12 @@ function create_modal_dynamically(modalId = 'dynamicModal', opts = {}) {
  modal.setAttribute('aria-labelledby', `${modalId}Label`);
  modal.setAttribute('aria-hidden', 'true');
 
- // âœ… FIX: Set z-index for proper stacking (Bootstrap backdrop is 1040-1050)
+ // ✅ FIX: Set z-index for proper stacking (Bootstrap backdrop is 1040-1050)
  my1SetModalLayer(modal); // allocate above everything currently open
 
  const modalContentId = `${modalId}_modal_content`;
 
- // âœ… FIX: Add modal-body wrapper inside modal-content for proper scrolling
+ // ✅ FIX: Add modal-body wrapper inside modal-content for proper scrolling
  //optional structure: callers can supply header/body/footer or full content,
  //otherwise the original body-only structure is preserved
  const dialogClass = opts.dialogClass || 'modal-dialog modal-dialog-scrollable';
@@ -3163,7 +3309,7 @@ ${innerHtml}
   keyboard: true
  });
 
- // âœ… FIX: Manually handle backdrop z-index
+ // ✅ FIX: Manually handle backdrop z-index
  modalInstance._config.backdrop = true;
 
  // Manually add to stack since we're creating dynamically
@@ -3182,14 +3328,14 @@ ${innerHtml}
    modalStack.push(modalId);
   }
 
-  // âœ… FIX: Ensure modal z-index is properly set when shown
+  // ✅ FIX: Ensure modal z-index is properly set when shown
   // Layer is allocated at creation; do not reassign on show.
  });
 
  // Add event listener for when modal is hidden
  modal.addEventListener('hidden.bs.modal', function () {
   removeModalFromStack(modalId);
-  // âœ… FIX: Reset z-index counter if this was the topmost modal
+  // ✅ FIX: Reset z-index counter if this was the topmost modal
   if (modalStack.length === 0) {
    // Layer floor is monotonic; no reset on close.
   }
@@ -3986,6 +4132,30 @@ window.preloadWajiwSounds = preloadWajiwSounds;
     showToast(tblFailureCount + " Table Creation Failure - contact admin");
   }
  } catch (e) { throw new Error("Failed to load required scripts: " + e); }
+
+ // Generic per-app config: <app>.da (owner) -> clientConfig, 0.da (company)
+ // -> clientConfigByAdm, fetched relative to the app page. Fail-soft to {} when
+ // a file is absent. Both files are loaded once, fully, here at app start and
+ // awaited before the app file loads below; window.my1DaReady lets app code
+ // await it explicitly. App code must read these objects (or await
+ // my1DaReady) and never fetch <app>.da / 0.da lazily on demand.
+ window.my1DaReady = (async function () {
+  const pg = window[my1uzr.worknOnPg];
+  const loadDa = async function (file) {
+   try {
+    const resp = await fetch(file);
+    if (!resp.ok) return {};
+    const cfg = await resp.json();
+    return (cfg && typeof cfg === "object") ? cfg : {};
+   } catch (e) { return {}; }
+  };
+  const pj = window.ownr_pj || '';
+  const cfgs = await Promise.all([pj ? loadDa(pj + ".da") : {}, loadDa("0.da")]);
+  pg.clientConfig = cfgs[0];
+  pg.clientConfigByAdm = cfgs[1];
+  return { clientConfig: cfgs[0], clientConfigByAdm: cfgs[1] };
+ })();
+ try { await window.my1DaReady; } catch (e) { }
 
  loadPromiseScript(url);
 })();

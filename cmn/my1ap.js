@@ -326,7 +326,7 @@ function initializePWAAfterFirebase() {
    loaderTimeout = setTimeout(() => {
     if (!registrationCompleted) {
      loader.updateCountdown(0);
-     const messageElement = loader.querySelector('div:last-child');
+     const messageElement = loader.querySelector('.my1_loader_message');
      if (messageElement) messageElement.textContent = 'Still working, please wait...';
     }
    }, 5000);
@@ -409,9 +409,9 @@ function initializePWAAfterFirebase() {
     .catch(error => {
      registrationCompleted = true;
      if (loaderTimeout) clearTimeout(loaderTimeout);
-     const messageElement = loader.querySelector('div:last-child');
+     const messageElement = loader.querySelector('.my1_loader_message');
      if (messageElement) {
-      messageElement.textContent = 'service-x';
+      messageElement.innerHTML = 'Configuring<br>App';
       messageElement.style.color = '#ff6b6b';
      }
      setTimeout(() => { loader.removeLoader(); }, 3000);
@@ -657,6 +657,17 @@ function initializePWAAfterFirebase() {
    messaging.onMessage((payload) => {
     if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
      navigator.serviceWorker.controller.postMessage({ type: 'foregroundMessage', payload: payload });
+     return;
+    }
+    // No active SW controller yet: process the foreground payload in-page so
+    // local IndexedDB still receives the row.
+    if (typeof dbDexieManager !== 'undefined' && typeof dbDexieManager.processNotificationPayload === 'function') {
+     dbDexieManager.processNotificationPayload(payload).then(function (result) {
+      if (typeof handleFCMpayloadByfn === 'function') handleFCMpayloadByfn(payload);
+      return result;
+     }).catch(function (error) {
+      console.error('Error processing foreground notification:', error);
+     });
     }
    });
    if ('serviceWorker' in navigator) {

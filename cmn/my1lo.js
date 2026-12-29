@@ -924,6 +924,16 @@ function set_innerHTML_of_shoLgnO() {
 }
 
 async function openLoginWithPassFromLoginWith() {
+    // Carry whatever mobile number is already typed in the OTP form over to
+    // the password form (one-shot; my1lp clears it after applying).
+    try {
+        const ccEl = document.getElementById("lo-loginCountryCode");
+        const mobile = Array.prototype.map.call(
+            document.querySelectorAll("#lo-mobileDigitsContainer input"),
+            function (i) { return i.value || ""; }
+        ).join("");
+        window.__my1PrefillLogin = { countryCode: ccEl ? ccEl.value : "", mobile: mobile };
+    } catch (e) { window.__my1PrefillLogin = null; }
     const modal = bootstrap.Modal.getInstance(document.getElementById(id_of_dv_shoLgnO_to_set_processed_dom_object));
     if (modal) modal.hide();
     const t932 = getCacheId("my1lp.js");

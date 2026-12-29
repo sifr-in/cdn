@@ -326,31 +326,20 @@
     }
     function closeDetail() { closeModalById(MODAL_ID); }
 
-    // Thin wrapper: the viewer itself lives in cmn/my1img.js so every app can use it.
-    var viewerWaitTimer = null;
+    // Thin wrapper: the viewer itself lives in cmn/my1img.js (csh 11, lazy).
+    // my1OpenImageViewer (my1e4.js) loads that file through the standard
+    // loader when it is not available yet, then opens the viewer.
     function openImageViewer(src) {
         if (!src) return;
         var opts = {
             alt: "Photo",
             resolve: (window.mrImg && typeof window.mrImg.load === "function") ? window.mrImg.load : null
         };
-        if (window.my1img && typeof window.my1img.openViewer === "function") {
-            window.my1img.openViewer(src, opts);
+        if (typeof window.my1OpenImageViewer === "function") {
+            window.my1OpenImageViewer(src, opts);
             return;
         }
-        if (viewerWaitTimer) clearInterval(viewerWaitTimer);
-        var tries = 0;
-        viewerWaitTimer = setInterval(function () {
-            if (window.my1img && typeof window.my1img.openViewer === "function") {
-                clearInterval(viewerWaitTimer);
-                viewerWaitTimer = null;
-                window.my1img.openViewer(src, opts);
-            } else if (++tries >= 40) {
-                clearInterval(viewerWaitTimer);
-                viewerWaitTimer = null;
-                toast("Image viewer is still loading. Please try again.", "warning");
-            }
-        }, 50);
+        toast("Image viewer is still loading. Please try again.", "warning");
     }
 
     document.addEventListener("keydown", function (e) {

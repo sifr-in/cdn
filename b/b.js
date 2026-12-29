@@ -45,7 +45,7 @@ function bBuildSchemaForStore(store) {
  else if (keyName) parts.push(keyName);
  Array.from(store.indexNames || []).forEach(function (indexName) {
   const index = store.index(indexName);
-  const prefix = (index.unique ? '&' : '') + (index.multiEntry ? '*' : '');
+  const prefix = index.multiEntry ? '*' : '';
   parts.push(prefix + bKeyPathToSchemaName(index.keyPath));
  });
  return parts.join(',') || '++a';
@@ -145,11 +145,12 @@ async function ensureRequiredTables(dbName, tableNames) {
    if (!cacheIsUsable) {
     try {
      if (cachedDb && cachedDb.isOpen()) cachedDb.close();
-     const storedSchemas = JSON.parse(localStorage.getItem('my1_in_indexedDBs') || '[]');
+     const storedSchemas = typeof dbDexieManager.readStoredSchemas === 'function' ? dbDexieManager.readStoredSchemas() : (JSON.parse(localStorage.getItem('my1_in_indexedDBs') || '[]') || []);
      const schema = {};
      info.schemas.forEach(function (derivedSchema, storeName) {
       const declared = storedSchemas.find(function (entry) { return entry.tb === storeName; });
-      schema[storeName] = (declared && declared.ix) || derivedSchema;
+      const rawIx = (declared && declared.ix) || derivedSchema;
+      schema[storeName] = typeof dbDexieManager.normalizeSchemaIx === 'function' ? dbDexieManager.normalizeSchemaIx(rawIx) : String(rawIx || '++a').replace(/&/g, '');
      });
      const reopenedDb = new Dexie(dbName);
      reopenedDb.version(info.version).stores(schema);
@@ -168,6 +169,9 @@ async function ensureRequiredTables(dbName, tableNames) {
     }
    }
 
+   if (typeof dbDexieManager.ensureNonUniqueIndexes === 'function') {
+    await dbDexieManager.ensureNonUniqueIndexes(dbName);
+   }
    tableNames.forEach(function (tableName) {
     bClearMissingTableWarning(dbName, bGetActualTableName(tableName));
    });
@@ -182,27 +186,35 @@ async function ensureRequiredTables(dbName, tableNames) {
 
   try {
    const storageKey = 'my1_in_indexedDBs';
-   const storedSchemas = JSON.parse(localStorage.getItem(storageKey) || '[]');
+   const storedSchemas = typeof dbDexieManager.readStoredSchemas === 'function' ? dbDexieManager.readStoredSchemas() : (JSON.parse(localStorage.getItem(storageKey) || '[]') || []);
    const mergedSchema = {};
+   const normalizeIx = function (raw) {
+    return typeof dbDexieManager.normalizeSchemaIx === 'function'
+     ? dbDexieManager.normalizeSchemaIx(raw)
+     : String(raw || '++a').replace(/&/g, '');
+   };
 
    // Preserve every real store so the upgrade does not delete data.
    // Prefer the app's declared schema (it knows index aliases); derive a
    // fallback from the live store metadata only when no declaration exists.
    info.schemas.forEach(function (derivedSchema, storeName) {
     const declared = storedSchemas.find(function (entry) { return entry.tb === storeName; });
-    mergedSchema[storeName] = (declared && declared.ix) || derivedSchema;
+    mergedSchema[storeName] = normalizeIx((declared && declared.ix) || derivedSchema);
    });
 
    for (const tableName of missing) {
     const actualName = bGetActualTableName(tableName);
     const baseName = tableName.includes('~') ? tableName.split('~')[0] : tableName;
-    const schema = await dbDexieManager.getSchema(baseName, storedSchemas);
-    mergedSchema[actualName] = (schema && schema.ix) || '++a';
-    if (!storedSchemas.some(function (entry) { return entry.tb === actualName; })) {
-     const newEntry = { tb: actualName, ix: mergedSchema[actualName] };
-     if (schema && schema.nu) newEntry.nu = schema.nu;
-     if (schema && schema.xp) newEntry.xp = schema.xp;
-     storedSchemas.push(newEntry);
+    // Table creation does not look up my1xi.da; use the built-in schema map.
+    const ix = typeof dbDexieManager.getDefaultTableSchema === 'function'
+     ? dbDexieManager.getDefaultTableSchema(baseName)
+     : '++a';
+    mergedSchema[actualName] = normalizeIx(ix);
+    const existingEntry = storedSchemas.find(function (entry) { return entry.tb === actualName; });
+    if (!existingEntry) {
+     storedSchemas.push({ tb: actualName, ix: mergedSchema[actualName] });
+    } else {
+     existingEntry.ix = mergedSchema[actualName];
     }
    }
    localStorage.setItem(storageKey, JSON.stringify(storedSchemas));
@@ -222,6 +234,9 @@ async function ensureRequiredTables(dbName, tableNames) {
 
    dbDexieManager.dbCache.set(dbName, repairedDb);
    dbDexieManager.versionCache.set(dbName, newVersion);
+   if (typeof dbDexieManager.setPersistedVersion === 'function') {
+    dbDexieManager.setPersistedVersion(dbName, newVersion);
+   }
    bDbStoreInfoCache.delete(dbName);
    tableNames.forEach(function (tableName) {
     bClearMissingTableWarning(dbName, bGetActualTableName(tableName));
@@ -359,7 +374,11 @@ window[my1uzr.worknOnPg].onModuLstAllowed = function (allowedModules) {
 // ])
 // Make it dynamecally;
 // ```
-window[my1uzr.worknOnPg].clientConfig = {};
+if (!window[my1uzr.worknOnPg]) window[my1uzr.worknOnPg] = {};
+if (!window[my1uzr.worknOnPg].clientConfig || typeof window[my1uzr.worknOnPg].clientConfig !== 'object') {
+ // b.da is preloaded by the core at app start (window.my1DaReady).
+ window[my1uzr.worknOnPg].clientConfig = {};
+}
 
 Object.defineProperty(window, 'clientConfig', {
  get() { return window[my1uzr.worknOnPg].clientConfig; },
@@ -370,34 +389,38 @@ let billingModule = 0;
 let bePrModule = 3;
 async function bDaConfig() {
  const state = window[my1uzr.worknOnPg];
- if (state.clientConfig && typeof state.clientConfig === 'object' && Object.keys(state.clientConfig).length) {
-  return state.clientConfig;
- }
- try {
-  const response = await fetch('b.da');
-  const config = (await response.json()) || {};
-  if (config.print_logo) {
-   const resolveLogo = typeof window.getGoogleDriveImageUrl === 'function' ? window.getGoogleDriveImageUrl : (value) => value;
-   config.print_logo = resolveLogo(config.print_logo) || 'https://i.postimg.cc/gJ62yjJf/my1.jpg';
+ // b.da and 0.da are loaded once, fully, at app start by the core
+ // (window.my1DaReady -> clientConfig / clientConfigByAdm). Never read them
+ // lazily on demand; only fetch as a fallback when the boot preload is missing.
+ if (!state.clientConfig || typeof state.clientConfig !== 'object' || !Object.keys(state.clientConfig).length) {
+  try {
+   const response = await fetch('b.da');
+   const config = (await response.json()) || {};
+   state.clientConfig = config;
+  } catch (err) {
+   console.error('Failed to load b.da:', err);
+   state.clientConfig = state.clientConfig || {};
   }
-  state.clientConfig = config;
- } catch (err) {
-  console.error('Failed to load b.da:', err);
-  state.clientConfig = state.clientConfig || {};
  }
- // Load super-admin config independently from 0.da
- try {
-  const admResp = await fetch('0.da');
-  if (admResp.ok) {
-   const admConfig = (await admResp.json()) || {};
-   state.clientConfigByAdm = admConfig;
-   if (admConfig.cust_da_const && state.clientConfig) {
-    state.clientConfig.cust_da_const = admConfig.cust_da_const;
+ const config = state.clientConfig || {};
+ if (config.print_logo) {
+  const resolveLogo = typeof window.getGoogleDriveImageUrl === 'function' ? window.getGoogleDriveImageUrl : (value) => value;
+  config.print_logo = resolveLogo(config.print_logo) || 'https://i.postimg.cc/gJ62yjJf/my1.jpg';
+ }
+ if (!state.clientConfigByAdm || typeof state.clientConfigByAdm !== 'object' || !Object.keys(state.clientConfigByAdm).length) {
+  try {
+   const admResp = await fetch('0.da');
+   if (admResp.ok) {
+    state.clientConfigByAdm = (await admResp.json()) || {};
    }
+  } catch (e) {
+   console.warn('Failed to load 0.da:', e);
+   state.clientConfigByAdm = state.clientConfigByAdm || {};
   }
- } catch (e) {
-  console.warn('Failed to load 0.da:', e);
-  state.clientConfigByAdm = state.clientConfigByAdm || {};
+ }
+ const admConfig = state.clientConfigByAdm || {};
+ if (admConfig.cust_da_const && state.clientConfig) {
+  state.clientConfig.cust_da_const = admConfig.cust_da_const;
  }
  return state.clientConfig;
 }
@@ -1275,12 +1298,10 @@ function formatShortDisplay(val) {
    await billingRequisit_be();
   }
 
-  const urlParams = new URLSearchParams(window.location.search);
-  const monoValue = urlParams.get('mono');
-
-  if (monoValue) {
-   await show_client_bills(monoValue);
-  }
+  // ?mono=<mobile> deep link is handled by the shared core helper.
+  window.my1MonoMainFn = 4;
+  window.my1OnMono = show_client_bills;
+  await window.my1HandleMonoParam();
 
   // Load default remark from localStorage
   setTimeout(() => {
@@ -6730,7 +6751,7 @@ margin-top: 70px;
   const clients = clientReferrerArray.filter(client => client.e.toString() == mono);
 
   if (clients.length === 0) {
-   window.showelsemodal("No clients found with this mobile number");
+   window.showToast("No clients found with this mobile number", { type: "info", duration: 4000, position: "top", dismissible: true });
    return;
   }
 
@@ -13079,7 +13100,7 @@ async function show_client_bills(mono) {
  const clients = clientReferrerArray.filter(client => client.e.toString() == mono);
 
  if (clients.length === 0) {
-  window.showelsemodal("No clients found with this mobile number");
+  window.showToast("No clients found with this mobile number", { type: "info", duration: 4000, position: "top", dismissible: true });
   return;
  }
 

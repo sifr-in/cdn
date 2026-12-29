@@ -35,6 +35,17 @@ When working on any such project, also use the `my1in` reference to inspect the 
 - Prefer small targeted edits over rewrites. Verify with `node --check` (JS) and `php -l` (PHP).
 - Keep each PHP fragment's own `switch`; shared functions live in `2\0f.php`, loaded in library mode via `$MR_PROFILE_FN_LIB_ONLY = 1`.
 
+## Before changing an app
+
+- Check the respective `<app>.da` and `0.da` first: a constant or declaration there may already configure, extend, or prevent the behaviour you are about to change.
+- Check `index.html` too: some styles (and in future some scripts) live there instead of the app CSS/JS.
+
+## Deep link (`?mono=`)
+
+- `my1e4.js` owns the check: `window.my1HandleMonoParam()` reads `mono` from the URL, requires `window.my1MonoMainFn`, verifies it with `my1FnExpired()` (`f.j`; shows the usage-expired modal with re-check), then runs `window.my1OnMono(mono)`.
+- Each app declares `window.my1MonoMainFn` (the fn used to fetch its records) and `window.my1OnMono`; if not declared, ask the owner which fn to use.
+- If an app has no mono feature, the helper shows a "not available" notice and the developer must be told.
+
 ## Shared-first / minimal code (ALWAYS)
 
 - With many projects built on this core, prefer **one common facility over per-app copies**. Before writing app-specific code, check `local-cdn/cmn/` and extend an existing module or add a reusable one there.
@@ -102,6 +113,8 @@ When working on any such project, also use the `my1in` reference to inspect the 
 ## Configuration ownership
 
 - `0.da` is **ours** (super-admin controlled; no one else should edit it). `mr.da` is **owner-editable**.
+- **Every deployed app must have its required info in `0.da`.** Before/at deployment, verify the required keys exist in the app's `0.da`. If any key is missing, **stop and ask the owner for its value, then set it — never guess or invent a value.** Required keys include: `"x-ttl"`, `"x-dscrp"`, `"ttl"`, `"logo512"`, `"logo"`, `"ml"`, `"eo"`, `"ec"`, `"wb"`, `"apLnk-a"`, `"apLnk-i"` (plus app-specific keys the app needs). Android Share App uses `apLnk-a`; iOS uses `apLnk-i`; blank falls back to the current URL.
+- **`0.da` and `<app>.da` are loaded once, fully, when the app starts — never read lazily when a feature/modal/settings page needs them.** The core loads both at boot: `my1e4.js` fetches `<app>.da` → `window[worknOnPg].clientConfig` and `0.da` → `clientConfigByAdm` (relative to the app page, fail-soft `{}`), awaited before the app file loads and also exposed as `window.my1DaReady`. App code must read these already-loaded objects (or `await window.my1DaReady`), never `fetch('<app>.da')` / `fetch('0.da')` on demand. If an admin settings screen saves a `.da` file, update the in-memory config object too.
 - Filter fields are declared in `fltr.js` defaults (`FLTR_DEFAULT_FIELDS`, including x2/x3); `colsToShowOnFilter` stays in `0.da`. `filterFields` merge order: fltr.js defaults → `mr.da` → `0.da`. Owner-facing descriptions (e.g. Hindi text for x2/x3) belong in `mr.da`.
 - Allowed option values: defaults live in `MR_TONE_CONFIG.fields[field].vals` in `mr.js`; `<field>_alod_vals` in `mr.da` then `0.da` narrow them (0.da wins). Only allowed values render in pickers, filters and profile detail; a stored disallowed value in profile detail shows as plain text without tone color.
 - `fieldNameMap` defaults live in `mr.js` (`MR_DEFAULT_FIELD_NAMES`). `mr.da` holds only overrides/extensions; a value starting with `+` appends that text to the default label (e.g. `x2: "+ / अंतर-जाति स्वीकार्य"`). `mr.js` merges them into `cfg.fieldNameMap` after config load so all consumers see the result.
@@ -127,12 +140,38 @@ When working on any such project, also use the `my1in` reference to inspect the 
 - Loaders and message-modal overlays that intentionally stay topmost are exempt.
 - `modalZIndexCounter` is removed from `my1e4.js`; do not reintroduce it.
 
+## Sharing (all projects)
+
+- When the owner says "share link" / "we want to share", **ask first** (question tool) whether the native sharing box
+  on Android/iOS must be shown, before coding anything or assuming the share order. Code only after that answer:
+  native box required → bridge/handler first; otherwise `navigator.share`/copy fallback may lead. Already decided by
+  the owner for one case: `.app-card__id--link` = native box, first click (see last bullet) — unless the owner says
+  otherwise in that request.
+- When the owner says "we want to share", code it explicitly via `window.my1ShareApp({url, title, text})` in `cmn/my1e4.js`
+  (`window.shareApp` is its compatibility alias). Order inside the helper: Android bridge (`My1App`/`Android`
+  `shareApp`/`shareUrl`) → iOS hybrid `webkit.messageHandlers.my1Share` → `navigator.share` → `my1CopyLink` last.
+- Never gate sharing on a global from a lazily loaded app file (the `drwr.js` `shareApp` bug: the card-ID link copied
+  the URL until the drawer had been opened once, because `shareApp` only existed after `drwr.js` loaded).
+- Clicking `.app-card__id--link` must open the native sharing box on Android/iOS from the very first click; `window.my1ShareApp` is available from boot in the core, so no per-app share copies are needed in `mr.js`/`e.js`/`drwr.js`.
+- Drawer "Share App" (a `my1ShareApp` call without an explicit `url`) uses the platform app link from `0.da` (`clientConfigByAdm`): Android interface → `apLnk-a`, iOS interface → `apLnk-i`; if that value is blank `""` (or absent) fall back to `window.location.href`. Explicit-URL shares (profile links) do not use these keys.
+
+## Icons (all projects)
+
+- All projects must use Font Awesome icons (`fa-solid` / `fa-regular` / `fa-brands`, loaded by core csh 3) for UI icons. Never use flaticon or other external PNG/SVG icon images - their intrinsic sizes break layouts (e.g. the `at` header icons rendering at natural 512px size after the CSS rewrite dropped the old size rule).
+- If the owner asks to use an image for an icon, remind him of this rule first and confirm before using any image icon.
+- App logos, manifest/PWA icons, and user-content images are not UI icons and are unaffected.
+
+## PWA URL rule (all projects)
+
+- This is a PWA: do not use URL GET params for in-app state or mode (e.g. `?admin=1&action=...`) unless the owner explicitly tells you to. Installed PWAs relaunch from their start_url/shortcuts, so params get lost or go stale. Keep mode/state inside the app - localStorage (namespaced per logged-in user) plus permission-based routing (`moduLst`/`f` permits) - and navigate with clean same-page reloads.
+
 ## Refresh / data flow
 
 - No automatic page-load or timer refresh.
 - Header refresh button enforces two slots/day (after 15:00 and 21:00); logged-out `mi` users skip the time gates.
 - External non-sifr CDNs (e.g. jQuery) stay remote.
 - `2\0f.php` includes `..\3\0q` and `..\3\0q2` via absolute `__DIR__` paths.
+- The service-worker failure loader text in `cmn/my1ap.js` (`registerServiceWorker()` catch) must show `Configuring<br>App` (two lines via `innerHTML`), never `service-x`.
 
 ## Working on another my1.in project
 

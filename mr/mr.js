@@ -286,11 +286,17 @@ window.__mrInitPromise = (async function initMr() {
  //cache while the boot loader is still on screen. The result is reused below.
  var __cfgPromise = null;
  try {
-  __cfgPromise = fetch("mr.da").then(function (r) {
-   if (!r.ok) throw new Error("HTTP " + r.status);
-   return r.json();
-  });
-  __cfgPromise.catch(function () { });
+  var __pgCfg = window[my1uzr.worknOnPg] || {};
+  if (__pgCfg.clientConfig && typeof __pgCfg.clientConfig === "object" && Object.keys(__pgCfg.clientConfig).length) {
+   // Loaded once at app start by the core (my1DaReady) - do not refetch.
+   __cfgPromise = Promise.resolve(__pgCfg.clientConfig);
+  } else {
+   __cfgPromise = fetch("mr.da").then(function (r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+   });
+   __cfgPromise.catch(function () { });
+  }
  } catch (eCf) { __cfgPromise = null; }
  try {
   let result1 = await loadCshScriptsSequentially("mr.css", "ow.css", "conta.js", "plans.js");
@@ -328,9 +334,12 @@ window.__mrInitPromise = (async function initMr() {
 
   try { window.da_mr = cfg; } catch (e) { }
   try { if (!window[my1uzr.worknOnPg]) window[my1uzr.worknOnPg] = {}; window[my1uzr.worknOnPg].clientConfig = cfg; } catch (e) { }
-  //load super-admin-controlled config independently from 0.da
+  // Super-admin-controlled config (0.da) was loaded once at app start by the core.
   try {
-   const admCfg = await fetch('0.da').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+   var admCfg = window[my1uzr.worknOnPg] && window[my1uzr.worknOnPg].clientConfigByAdm;
+   if (!admCfg || typeof admCfg !== 'object' || !Object.keys(admCfg).length) {
+    admCfg = await fetch('0.da').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+   }
    if (admCfg && typeof admCfg === 'object') {
     if (!window[my1uzr.worknOnPg]) window[my1uzr.worknOnPg] = {};
     window[my1uzr.worknOnPg].clientConfigByAdm = admCfg;
@@ -1892,7 +1901,7 @@ function createProfileCard(profile) {
    const pj = window.ownr_pj || '';
    if (!eo || !ec || !pj) return `<span class="app-card__id">ID: ${__mrEscHtml(uid)}</span>`;
    const url = `https://my1.in/${eo}/${ec}/${pj}/p/${encodeURIComponent(uid)}.html`;
-   return `<span class="app-card__id app-card__id--link" role="button" tabindex="0" title="Share profile" onclick="event.stopPropagation(); var u='${url.replace(/'/g, "\\'")}'; if(typeof shareApp==='function'){ shareApp({url:u}); } else if(navigator.share){ navigator.share({url:u}).catch(function(){ try{window.my1CopyLink(u);}catch(e){} }); } else { try{window.my1CopyLink(u);} catch(e){} }">ID: ${__mrEscHtml(uid)}</span>`;
+   return `<span class="app-card__id app-card__id--link" role="button" tabindex="0" title="Share profile" onclick="event.stopPropagation(); window.my1ShareApp({url:'${url.replace(/'/g, "\\'")}'});">ID: ${__mrEscHtml(uid)}</span>`;
   })()}
             </div>
 
@@ -2067,7 +2076,7 @@ function mrOpenRegistrationForMe() { __mrOpenRegistration(); }
 
 function createEmptyProfileCard() {
  const col = document.createElement('div');
- col.className = 'col-12 col-sm-6 col-md-4 col-lg-3 mb-4 app-card app-card--new';
+ col.className = 'col-12 col-sm-6 col-md-4 col-lg-3 mb-4 app-card app-card--new app-card--empty';
  col.style.visibility = 'hidden';
 
  const optsHtml = (list) => list

@@ -26,6 +26,41 @@ function fltrPlaySound(key) {
  } catch (e) { }
 }
 
+// ---- config-driven filter fields ----
+// Defaults live here (ours). 0.da (super-admin config) may extend/override.
+const FLTR_DEFAULT_COLS = 'j,s,b2,c3,a2,age,h,i,a';
+const FLTR_DEFAULT_FIELDS = {
+ j: { label:'Marital Status', icon:'fas fa-ring', type:'multi', arr:'marital_status', param:'marital_status', column:'j', op:'in', dropdownId:'maritalStatusDropdown', textId:'maritalStatusText' },
+ s: { label:'Education', icon:'fas fa-graduation-cap', type:'multi', arr:'var_degres', param:'degree', column:'s', op:'like', search:1, dropdownId:'degreeDropdown', textId:'degreeText', hiddenId:'selectedDegrees', listId:'degreeList', searchId:'degreeSearch' },
+ b2: { label:'Native place', icon:'fas fa-map-marker-alt', type:'place', param:'native_city', countryCfg:'fltrNativeCntry' },
+ c3: { label:'Living place', icon:'fas fa-map-pin', type:'place', param:'living_city', countryCfg:'fltrLivingCntry' },
+ a2: { label:'Working place', icon:'fas fa-briefcase', type:'place', param:'working_city', countryCfg:'fltrWorkingCntry' },
+ age: { label:'Age (years)', icon:'fas fa-birthday-cake', type:'agerange', paramMin:'min_age', paramMax:'max_age', min:18, max:99 },
+ h: { label:'Height (ft.in)', icon:'fas fa-ruler-vertical', type:'range', paramMin:'min_height', paramMax:'max_height', column:'h', min:4.9, max:7.11, phMin:'5.10', phMax:'6.00' },
+ i: { label:'Yearly Income (Lakhs)', icon:'fas fa-rupee-sign', type:'range', paramMin:'min_income', paramMax:'max_income', column:'i', phMin:'Min e.g. 2.4', phMax:'Max e.g. 6' },
+ a: { label:'Specific Profile ID', icon:'fas fa-id-card', type:'text', param:'specific_profile_id', column:'w', pattern:'^[0-9a-z]{6,8}$', maxlength:8 },
+ x2: { label:'Inter-caste', icon:'fas fa-users', type:'multi', arr:'var_inter_caste', param:'inter_caste', column:'x2', op:'in' },
+ x3: { label:'Inter-religion', icon:'fas fa-dharmachakra', type:'multi', arr:'var_inter_religion', param:'inter_religion', column:'x3', op:'in' }
+};
+function fltrDefs() {
+ var pg = (window.my1uzr && window.my1uzr.worknOnPg) ? window[window.my1uzr.worknOnPg] : {};
+ var adm = pg.clientConfigByAdm || {};
+ var cols = (FLTR_DEFAULT_COLS + ',' + (adm.colsToShowOnFilter || '')).split(',')
+  .map(function (x) { return String(x).trim(); })
+  .filter(function (x, i, a) { return !!x && a.indexOf(x) === i; });
+ var fields = {};
+ Object.keys(FLTR_DEFAULT_FIELDS).forEach(function (k) { fields[k] = FLTR_DEFAULT_FIELDS[k]; });
+ var app = window.da_mr || (pg && pg.clientConfig) || {};
+ if (app.filterFields && typeof app.filterFields === 'object') {
+  Object.keys(app.filterFields).forEach(function (k) { fields[k] = app.filterFields[k]; });
+ }
+ if (adm.filterFields && typeof adm.filterFields === 'object') {
+  Object.keys(adm.filterFields).forEach(function (k) { fields[k] = adm.filterFields[k]; });
+ }
+ return { cols: cols, fields: fields };
+}
+function fltrHiddenVal(id) { var el = document.getElementById(id); return el ? el.value : ''; }
+
 async function showFilterBox() {
  //sweep backdrops left behind by a replaced/interrupted modal; this keeps any
  //backdrop that still belongs to an open modal
@@ -123,40 +158,6 @@ maritalStatusOptions.forEach(status => {
     `;
 });
 
-// ---- config-driven filter fields ----
-// Defaults live here (ours). 0.da (super-admin config) may extend/override.
-const FLTR_DEFAULT_COLS = 'j,s,b2,c3,a2,age,h,i,a';
-const FLTR_DEFAULT_FIELDS = {
- j: { label:'Marital Status', icon:'fas fa-ring', type:'multi', arr:'marital_status', param:'marital_status', column:'j', op:'in', dropdownId:'maritalStatusDropdown', textId:'maritalStatusText' },
- s: { label:'Education', icon:'fas fa-graduation-cap', type:'multi', arr:'var_degres', param:'degree', column:'s', op:'like', search:1, dropdownId:'degreeDropdown', textId:'degreeText', hiddenId:'selectedDegrees', listId:'degreeList', searchId:'degreeSearch' },
- b2: { label:'Native place', icon:'fas fa-map-marker-alt', type:'place', param:'native_city', countryCfg:'fltrNativeCntry' },
- c3: { label:'Living place', icon:'fas fa-map-pin', type:'place', param:'living_city', countryCfg:'fltrLivingCntry' },
- a2: { label:'Working place', icon:'fas fa-briefcase', type:'place', param:'working_city', countryCfg:'fltrWorkingCntry' },
- age: { label:'Age (years)', icon:'fas fa-birthday-cake', type:'agerange', paramMin:'min_age', paramMax:'max_age', min:18, max:99 },
- h: { label:'Height (ft.in)', icon:'fas fa-ruler-vertical', type:'range', paramMin:'min_height', paramMax:'max_height', column:'h', min:4.9, max:7.11, phMin:'5.10', phMax:'6.00' },
- i: { label:'Yearly Income (Lakhs)', icon:'fas fa-rupee-sign', type:'range', paramMin:'min_income', paramMax:'max_income', column:'i', phMin:'Min e.g. 2.4', phMax:'Max e.g. 6' },
- a: { label:'Specific Profile ID', icon:'fas fa-id-card', type:'text', param:'specific_profile_id', column:'w', pattern:'^[0-9a-z]{6,8}$', maxlength:8 },
- x2: { label:'Inter-caste', icon:'fas fa-users', type:'multi', arr:'var_inter_caste', param:'inter_caste', column:'x2', op:'in' },
- x3: { label:'Inter-religion', icon:'fas fa-dharmachakra', type:'multi', arr:'var_inter_religion', param:'inter_religion', column:'x3', op:'in' }
-};
-function fltrDefs() {
- var pg = (window.my1uzr && window.my1uzr.worknOnPg) ? window[window.my1uzr.worknOnPg] : {};
- var adm = pg.clientConfigByAdm || {};
- var cols = (FLTR_DEFAULT_COLS + ',' + (adm.colsToShowOnFilter || '')).split(',')
-  .map(function (x) { return String(x).trim(); })
-  .filter(function (x, i, a) { return !!x && a.indexOf(x) === i; });
- var fields = {};
- Object.keys(FLTR_DEFAULT_FIELDS).forEach(function (k) { fields[k] = FLTR_DEFAULT_FIELDS[k]; });
- var app = window.da_mr || (pg && pg.clientConfig) || {};
- if (app.filterFields && typeof app.filterFields === 'object') {
-  Object.keys(app.filterFields).forEach(function (k) { fields[k] = app.filterFields[k]; });
- }
- if (adm.filterFields && typeof adm.filterFields === 'object') {
-  Object.keys(adm.filterFields).forEach(function (k) { fields[k] = adm.filterFields[k]; });
- }
- return { cols: cols, fields: fields };
-}
-function fltrHiddenVal(id) { var el = document.getElementById(id); return el ? el.value : ''; }
 function fltrSaved(name) { return (savedFilters && savedFilters[name] != null) ? savedFilters[name] : ''; }
 function fltrChecked(name, v) {
  var s = fltrSaved(name);
@@ -164,12 +165,11 @@ function fltrChecked(name, v) {
 }
 function fltrToneCfg() { return window.MR_TONE_CONFIG || null; }
 function fltrToneOn(arr) { var c = fltrToneCfg(); return !!(c && Array.isArray(c.arrays) && c.arrays.indexOf(arr) >= 0); }
-function fltrToneLabel(v) { var n = Number(v) || 0; return (n > 0 ? '+' : '') + n; }
 function fltrToneItem(o, f) {
  var ck = fltrChecked(f.param, o.a);
  return '<li class="dropdown-item p-0 filter-item ad-tone-item" data-ad-tone="' + o.a + '">' +
   '<div class="form-check m-0"><input class="form-check-input" type="checkbox" value="' + o.a + '" ' + ck + '>' +
-  '<label class="form-check-label w-100 d-flex align-items-center"><span class="ad-tone-num">' + fltrToneLabel(o.a) + '</span>' + o.e + '</label></div></li>';
+  '<label class="form-check-label w-100 d-flex align-items-center">' + o.e + '</label></div></li>';
 }
 function fltrToneGrid(list, f, fieldKey) {
  var out = '<div class="ad-tone-grid">';

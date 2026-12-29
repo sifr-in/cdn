@@ -29,7 +29,7 @@ function bBuildSchemaForStore(store) {
  else if (keyName) parts.push(keyName);
  Array.from(store.indexNames || []).forEach(function (indexName) {
   const index = store.index(indexName);
-  const prefix = (index.unique ? '&' : '') + (index.multiEntry ? '*' : '');
+  const prefix = index.multiEntry ? '*' : '';
   parts.push(prefix + bKeyPathToSchemaName(index.keyPath));
  });
  return parts.join(',') || '++a';
@@ -129,11 +129,12 @@ async function ensureRequiredTables(dbName, tableNames) {
    if (!cacheIsUsable) {
     try {
      if (cachedDb && cachedDb.isOpen()) cachedDb.close();
-     const storedSchemas = JSON.parse(localStorage.getItem('my1_in_indexedDBs') || '[]');
+     const storedSchemas = typeof dbDexieManager.readStoredSchemas === 'function' ? dbDexieManager.readStoredSchemas() : (JSON.parse(localStorage.getItem('my1_in_indexedDBs') || '[]') || []);
      const schema = {};
      info.schemas.forEach(function (derivedSchema, storeName) {
       const declared = storedSchemas.find(function (entry) { return entry.tb === storeName; });
-      schema[storeName] = (declared && declared.ix) || derivedSchema;
+      const rawIx = (declared && declared.ix) || derivedSchema;
+      schema[storeName] = typeof dbDexieManager.normalizeSchemaIx === 'function' ? dbDexieManager.normalizeSchemaIx(rawIx) : String(rawIx || '++a').replace(/&/g, '');
      });
      const reopenedDb = new Dexie(dbName);
      reopenedDb.version(info.version).stores(schema);
@@ -152,6 +153,9 @@ async function ensureRequiredTables(dbName, tableNames) {
     }
    }
 
+   if (typeof dbDexieManager.ensureNonUniqueIndexes === 'function') {
+    await dbDexieManager.ensureNonUniqueIndexes(dbName);
+   }
    tableNames.forEach(function (tableName) {
     bClearMissingTableWarning(dbName, bGetActualTableName(tableName));
    });
@@ -166,27 +170,35 @@ async function ensureRequiredTables(dbName, tableNames) {
 
   try {
    const storageKey = 'my1_in_indexedDBs';
-   const storedSchemas = JSON.parse(localStorage.getItem(storageKey) || '[]');
+   const storedSchemas = typeof dbDexieManager.readStoredSchemas === 'function' ? dbDexieManager.readStoredSchemas() : (JSON.parse(localStorage.getItem(storageKey) || '[]') || []);
    const mergedSchema = {};
+   const normalizeIx = function (raw) {
+    return typeof dbDexieManager.normalizeSchemaIx === 'function'
+     ? dbDexieManager.normalizeSchemaIx(raw)
+     : String(raw || '++a').replace(/&/g, '');
+   };
 
    // Preserve every real store so the upgrade does not delete data.
    // Prefer the app's declared schema (it knows index aliases); derive a
    // fallback from the live store metadata only when no declaration exists.
    info.schemas.forEach(function (derivedSchema, storeName) {
     const declared = storedSchemas.find(function (entry) { return entry.tb === storeName; });
-    mergedSchema[storeName] = (declared && declared.ix) || derivedSchema;
+    mergedSchema[storeName] = normalizeIx((declared && declared.ix) || derivedSchema);
    });
 
    for (const tableName of missing) {
     const actualName = bGetActualTableName(tableName);
     const baseName = tableName.includes('~') ? tableName.split('~')[0] : tableName;
-    const schema = await dbDexieManager.getSchema(baseName, storedSchemas);
-    mergedSchema[actualName] = (schema && schema.ix) || '++a';
-    if (!storedSchemas.some(function (entry) { return entry.tb === actualName; })) {
-     const newEntry = { tb: actualName, ix: mergedSchema[actualName] };
-     if (schema && schema.nu) newEntry.nu = schema.nu;
-     if (schema && schema.xp) newEntry.xp = schema.xp;
-     storedSchemas.push(newEntry);
+    // Table creation does not look up my1xi.da; use the built-in schema map.
+    const ix = typeof dbDexieManager.getDefaultTableSchema === 'function'
+     ? dbDexieManager.getDefaultTableSchema(baseName)
+     : '++a';
+    mergedSchema[actualName] = normalizeIx(ix);
+    const existingEntry = storedSchemas.find(function (entry) { return entry.tb === actualName; });
+    if (!existingEntry) {
+     storedSchemas.push({ tb: actualName, ix: mergedSchema[actualName] });
+    } else {
+     existingEntry.ix = mergedSchema[actualName];
     }
    }
    localStorage.setItem(storageKey, JSON.stringify(storedSchemas));
@@ -206,6 +218,9 @@ async function ensureRequiredTables(dbName, tableNames) {
 
    dbDexieManager.dbCache.set(dbName, repairedDb);
    dbDexieManager.versionCache.set(dbName, newVersion);
+   if (typeof dbDexieManager.setPersistedVersion === 'function') {
+    dbDexieManager.setPersistedVersion(dbName, newVersion);
+   }
    bDbStoreInfoCache.delete(dbName);
    tableNames.forEach(function (tableName) {
     bClearMissingTableWarning(dbName, bGetActualTableName(tableName));
@@ -593,33 +608,32 @@ const dontRestartAfterLogin = 1;
     window.refreshProductsCache = safeRefreshProductsCache;
    }
 
-   fetch('o.da').then(function (r) { return r.json(); }).then(function (d) {
-    if (d && typeof d === 'object' && !Array.isArray(d)) {
-     window[my1uzr.worknOnPg].clientConfig = d;
-     window[my1uzr.worknOnPg].categorys = Array.isArray(d.cata) ? d.cata : [];
+   // o.da and 0.da are loaded once, fully, at app start by the core
+   // (window.my1DaReady -> clientConfig / clientConfigByAdm). Read them from
+   // memory; never refetch them here.
+   try {
+    var pgO = window[my1uzr.worknOnPg] = window[my1uzr.worknOnPg] || {};
+    var oDaCfg = pgO.clientConfig;
+    if (oDaCfg && typeof oDaCfg === 'object' && !Array.isArray(oDaCfg) && Object.keys(oDaCfg).length) {
+     pgO.categorys = Array.isArray(oDaCfg.cata) ? oDaCfg.cata : [];
      rerenderCategoriesWhenDomReady();
     } else {
-     window[my1uzr.worknOnPg].clientConfig = {};
-     window[my1uzr.worknOnPg].categorys = [];
+     pgO.clientConfig = {};
+     pgO.categorys = [];
     }
-   }).catch(function (e) {
-    window[my1uzr.worknOnPg].clientConfig = {};
-    window[my1uzr.worknOnPg].categorys = [];
-    console.warn('Could not load o.da, using defaults:', e);
-   });
-   fetch('0.da').then(function (r) { return r.json(); }).then(function (d) {
-    if (d && typeof d === 'object' && !Array.isArray(d)) {
-     window[my1uzr.worknOnPg].clientConfigByAdm = d;
-     window.driverimageupload = d?.cust_da_const?.driverimageupload;
+    var oAdmCfg = pgO.clientConfigByAdm;
+    if (oAdmCfg && typeof oAdmCfg === 'object' && !Array.isArray(oAdmCfg) && Object.keys(oAdmCfg).length) {
+     window.driverimageupload = oAdmCfg?.cust_da_const?.driverimageupload;
     } else {
-     window[my1uzr.worknOnPg].clientConfigByAdm = {};
+     pgO.clientConfigByAdm = {};
      window.driverimageupload = undefined;
     }
-   }).catch(function (e) {
-    window[my1uzr.worknOnPg].clientConfigByAdm = {};
+   } catch (e) {
+    window[my1uzr.worknOnPg] = window[my1uzr.worknOnPg] || {};
+    window[my1uzr.worknOnPg].categorys = [];
     window.driverimageupload = undefined;
-    console.warn('Could not load 0.da, using defaults:', e);
-   });
+    console.warn('Could not read o.da/0.da config, using defaults:', e);
+   }
    const createResult = await dbDexieManager.handleNwTables("loader", dbnm, tblsRequired);
    const repairResult = await ensureRequiredTables(dbnm, tblsRequired);
    tblFailureCount = (createResult?.failureCount || 0) + (repairResult?.failureCount || 0);

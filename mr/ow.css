@@ -306,6 +306,8 @@ body{min-height:100vh}
 }
 .profile-image-container--empty{ display:flex; align-items:center; justify-content:center; }
 .profile-image-container--empty > i{ font-size:3.2rem; color:rgba(184,63,93,.3); }
+#profiles-container .app-card--empty .profile-image-container--empty{ aspect-ratio:auto; height:110px; min-height:0; }
+#profiles-container .app-card--empty .profile-image-container--empty > i{ font-size:2.2rem; }
 
 /* ---------- APP STATE ---------- */
 .app-state{

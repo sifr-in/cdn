@@ -80,9 +80,10 @@ const imgObjDimensRqd = ["500x500"];
    advOnBoard: [],
   };
   try {
-   const response = await fetch("cs.da");
-   if (response.ok) {
-    const da = await response.json();
+   // cs.da is loaded once at app start by the core -> clientConfig.
+   const pg = (typeof my1uzr !== "undefined" && window[my1uzr.worknOnPg]) || {};
+   const da = pg.clientConfig;
+   if (da && typeof da === "object" && Object.keys(da).length) {
     if (da.entNm) base.printCompNm = da.entNm;
     if (da.entAdrs !== undefined && da.entAdrs !== null)
      base.printAdrs = String(da.entAdrs);
@@ -97,12 +98,10 @@ const imgObjDimensRqd = ["500x500"];
       return Number(v);
      });
    } else {
-    console.warn(
-     "cs.da not found (" + response.status + "), using fallback defaults",
-    );
+    console.warn("cs.da config not loaded, using fallback defaults");
    }
   } catch (e) {
-   console.warn("Could not load cs.da, using fallback defaults:", e);
+   console.warn("Could not read cs.da config, using fallback defaults:", e);
   }
   return base;
  }
@@ -571,6 +570,16 @@ const imgObjDimensRqd = ["500x500"];
    //   1,
    // );
    if (resp && resp.su == 1) {
+    // Keep the in-memory cs.da config in sync with the saved file.
+    try {
+     if (typeof my1uzr !== "undefined" && window[my1uzr.worknOnPg]) {
+      window[my1uzr.worknOnPg].clientConfig = Object.assign(
+       {},
+       window[my1uzr.worknOnPg].clientConfig || {},
+       data || {},
+      );
+     }
+    } catch (eSync) { }
     if (typeof showsuccessmodal === "function")
      showsuccessmodal(resp.ms || "Settings saved successfully!");
     else

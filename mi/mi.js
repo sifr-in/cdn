@@ -12,7 +12,7 @@ const inTbls = ["dontCret:", "public:76", "2/0b-23~r", "2/0h-71~mb", "2/0h-72~",
 const cust_const = [
  {"76":[{ "a": "milkReportModule", "b": 0, "c": "more customiztaion", "d": "if 0 then show suppiler records as normal source and if 1 then show suppiler records as clinet provided source c.c1", "u": "url-explaining-video" },
  { "a": "showClntReckonInTbl", "b": 1, "c": "more customiztaion", "d": "if 1 then show milk records to milker in table view on reports and if 0 then only print", "u": "url-explaining-video" },
- { "a": "milkDeci", "b": 2, "c": "more custom", "d": "show milk collection in given digits", "u": "url" },
+ { "a": "ltrDeci", "b": 2, "c": "more custom", "d": "show milk collection liters in given digits", "u": "url" },
  { "a": "fatDeci", "b": 1, "c": "", "d": "show fat in given digits", "u": "url" },
  { "a": "snfDeci", "b": 1, "c": "", "d": "show snf in given digits", "u": "url" },
  { "a": "rfrshAfternoonTT", "b": 15, "c": "", "d": "restriction to refresh collection afternoon-data after given time", "u": "url" },
@@ -215,17 +215,32 @@ function _custDeci(key, dflt) {
  return isFinite(Number(v)) ? Number(v) : dflt;
 }
 
-window.milkDeci = function () {
- return _custDeci("milkDeci", 2);
+window.ltrDeci = function () {
+ return _custDeci("ltrDeci", 2);
 };
+// Backward-compatible alias for cached/older modules.
+window.milkDeci = window.ltrDeci;
 window.fatDeci = function () {
  return _custDeci("fatDeci", 1);
 };
 window.snfDeci = function () {
  return _custDeci("snfDeci", 1);
 };
+// Fixed decimals WITHOUT rounding: pads short values and truncates long ones.
+// e.g. 8.5 -> 8.50 (2), 8.555 -> 8.55 (2), 9 -> 9.00 (2).
+window.my1Fixed = function (v, deci) {
+ if (v === undefined || v === null || v === "") return "-";
+ var s = String(v).trim();
+ if (!/^-?\d+(\.\d+)?$/.test(s)) return s;
+ var neg = s.charAt(0) === "-";
+ if (neg) s = s.slice(1);
+ var parts = s.split(".");
+ var d = Math.max(0, parseInt(deci, 10) || 0);
+ var dec = ((parts[1] || "") + "000000").slice(0, d);
+ return (neg ? "-" : "") + (parts[0] || "0") + (d ? "." + dec : "");
+};
 window.fmtMilk = function (n) {
- return (parseFloat(n) || 0).toFixed(window.milkDeci());
+ return window.my1Fixed(n, window.ltrDeci());
 };
 window.fmtFat = function (n) {
  return (parseFloat(n) || 0).toFixed(window.fatDeci());
@@ -240,7 +255,7 @@ window.keepDec = function (el, deci) {
  if (i !== -1 && v.length - i - 1 > deci) el.value = v.slice(0, i + 1 + deci);
 };
 window.keepMilk = function (el) {
- window.keepDec(el, window.milkDeci());
+ window.keepDec(el, window.ltrDeci());
 };
 window.keepFat = function (el) {
  window.keepDec(el, window.fatDeci());
@@ -307,13 +322,18 @@ const CSH_PUSH = [
   ];
  }
 
+ // mi.da is loaded once at app start by the core (window.my1DaReady ->
+ // window[worknOnPg].clientConfig). Keep these functions as accessors; only
+ // fetch as a fallback when the boot preload is missing.
  window.loadMilkCollectConfig = async function () {
   try {
+   var pg = window[my1uzr.worknOnPg] = window[my1uzr.worknOnPg] || {};
+   if (pg.clientConfig && typeof pg.clientConfig === "object" && Object.keys(pg.clientConfig).length) return;
    var resp = await fetch("mi.da");
    if (!resp.ok) throw new Error("HTTP " + resp.status);
    var cfg = await resp.json();
    if (!cfg || typeof cfg !== "object") throw new Error("bad config");
-   window[my1uzr.worknOnPg].clientConfig = cfg;
+   pg.clientConfig = cfg;
   } catch (err) {
    console.error("Failed to load mi.da:", err);
    window[my1uzr.worknOnPg].clientConfig = {};
@@ -321,14 +341,17 @@ const CSH_PUSH = [
  };
 
  // Admin-controlled config lives separately in 0.da so the super admin can
- // update it independently from the per-project mi.da.
+ // update it independently from the per-project mi.da. Loaded once at app start
+ // by the core (window.my1DaReady -> clientConfigByAdm).
  window.loadAdminConfig = async function () {
   try {
+   var pg = window[my1uzr.worknOnPg] = window[my1uzr.worknOnPg] || {};
+   if (pg.clientConfigByAdm && typeof pg.clientConfigByAdm === "object" && Object.keys(pg.clientConfigByAdm).length) return;
    var resp = await fetch("0.da");
    if (!resp.ok) throw new Error("HTTP " + resp.status);
    var cfg = await resp.json();
    if (!cfg || typeof cfg !== "object") throw new Error("bad config");
-   window[my1uzr.worknOnPg].clientConfigByAdm = cfg;
+   pg.clientConfigByAdm = cfg;
   } catch (err) {
    console.error("Failed to load 0.da:", err);
    window[my1uzr.worknOnPg].clientConfigByAdm = {};
@@ -972,45 +995,6 @@ window.updateHeaderActionButtons = function () {
   if (box) box.hidden = !logged;
 };
 
-function showC1TypeChooser(sid, choices) {
-  var mid = "c1TypeChooser_" + Date.now();
-  var items = "";
-  choices.forEach(function (choice, idx) {
-    items +=
-      '<button type="button" class="c1-type-item" data-idx="' + idx + '">' +
-      "History + " + c1AnimalLabel(choice.ty) +
-      "</button>";
-  });
-  var wrap = document.createElement("div");
-  wrap.innerHTML =
-    '<div class="modal fade" id="' + mid + '" tabindex="-1">' +
-    '<div class="modal-dialog modal-dialog-centered"><div class="modal-content">' +
-    '<div class="modal-header" style="background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;">' +
-    '<h6 class="modal-title">ðŸ¥› Milk ID ' + c1Esc(sid) + '</h6>' +
-    '<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>' +
-    '<div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">' + items + "</div>" +
-    '<div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button></div>' +
-    "</div></div></div>";
-  document.body.appendChild(wrap);
-  var modalEl = document.getElementById(mid);
-  modalEl.style.zIndex = "100001";
-  var modal = new bootstrap.Modal(modalEl);
-  modal.show();
-  var backdrop = document.querySelector(".modal-backdrop:last-of-type");
-  if (backdrop) backdrop.style.zIndex = "100000";
-  modalEl.querySelectorAll(".c1-type-item").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var choice = choices[parseInt(btn.getAttribute("data-idx"), 10)];
-      modal.hide();
-      if (choice) {
-        setC1Choice(choice);
-        window.openSupplierHistory(choice);
-      }
-    });
-  });
-  modalEl.addEventListener("hidden.bs.modal", function () { this.remove(); });
-}
-
 async function loadHeaderChipsFromDexie() {
  var box = document.getElementById("headerC1Chips");
  var logged = !!(window.my1uzr && window.my1uzr.jk);
@@ -1100,14 +1084,11 @@ window.renderC1ChipPortal = async function (options) {
    });
    chipBox.querySelectorAll(".c1-chip").forEach(function (btn) {
     btn.addEventListener("click", function () {
-     var sid = btn.getAttribute("data-sid");
-     var list = choices.filter(function (c) { return c.sid === sid; });
-     if (list.length === 1) {
-      setC1Choice(list[0]);
-      window.openSupplierHistory(list[0]);
-     } else if (list.length > 1) {
-      showC1TypeChooser(sid, list);
-     }
+     // No animal is chosen here: open history scoped to this milk id and let
+     // the user pick the animal there (the type-chooser step is removed).
+     window.__miSelectedSid = btn.getAttribute("data-sid") || "";
+     setC1Choice(null);
+     window.openSupplierHistory();
     });
    });
    setC1Choice(keep);
@@ -1417,12 +1398,12 @@ window.openSupplierHistory = async function (selected) {
   return;
  }
 
- // In C1 mode a chip selection limits history to that milk id / animal type.
- // With no selection, default to the buffalo account (first person fallback).
- var sel = isC1ModeNow()
-  ? (selected || window.__miSelectedMilk || (await defaultC1Choice()))
-  : null;
+ // In C1 mode a chip selection limits history to that milk id, but no animal
+ // is preselected. The sid scope is read once by the history module.
+ var sel = isC1ModeNow() ? (selected || window.__miSelectedMilk || null) : null;
  var personKey = sel && sel.personKey ? sel.personKey : "";
+ window.__miHistorySidScope = isC1ModeNow() ? (window.__miSelectedSid || "") : "";
+ window.__miSelectedSid = "";
  window.__miSelectedMilk = sel || null;
  window.__miSelectedPersonKey = personKey;
 

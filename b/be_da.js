@@ -153,17 +153,18 @@ function resolveLogoUrl(value) {
  // Latest image returned by afterimagesetcallrun (objjjj.g1) - sent as print_logo
  let currentLogoValue = '';
 
- // Load settings from b.da
+ // Settings come from b.da, loaded once at app start by the core
+ // (window.my1DaReady -> window[worknOnPg].clientConfig). Never refetch here.
  async function loadSettings() {
   try {
-   const response = await fetch('b.da');
-   if (response.ok) {
-    const data = await response.json();
+   const pg = (typeof my1uzr !== 'undefined' && window[my1uzr.worknOnPg]) || {};
+   const data = pg.clientConfig;
+   if (data && typeof data === 'object' && Object.keys(data).length) {
     loadedSettings = { ...defaultSettings, ...data };
     return loadedSettings;
    }
   } catch (e) {
-   console.warn('Could not load b.da, using defaults:', e);
+   console.warn('Could not read b.da config, using defaults:', e);
   }
   loadedSettings = { ...defaultSettings };
   return loadedSettings;
@@ -487,6 +488,13 @@ function resolveLogoUrl(value) {
     const response = await fnj4(null, payload0, 1, 1, null, 20000, 2, 1);
     //const response = await fnj3("https://my1.in/2/t.php", payload0, 1, true, null, 20000, 0, 2, 1);
     if (response && response.su == 1) {
+     // Keep the in-memory config in sync with the saved b.da.
+     try {
+      if (typeof my1uzr !== 'undefined' && window[my1uzr.worknOnPg]) {
+       window[my1uzr.worknOnPg].clientConfig = Object.assign({}, window[my1uzr.worknOnPg].clientConfig || {}, settings);
+      }
+      loadedSettings = { ...defaultSettings, ...settings };
+     } catch (eSync) { }
      if (typeof showToast === 'function') {
       showToast(response.ms || 'Settings saved successfully!', { type: 'success', duration: 2000 });
      }

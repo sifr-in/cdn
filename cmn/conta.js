@@ -31,6 +31,19 @@
     return {};
   }
 
+  // Contact email comes from 0.da (clientConfigByAdm.ml), preloaded at app start.
+  function getAdmContactEmail() {
+    try {
+      if (typeof my1uzr !== "undefined" && window[my1uzr.worknOnPg] &&
+          window[my1uzr.worknOnPg].clientConfigByAdm &&
+          typeof window[my1uzr.worknOnPg].clientConfigByAdm === "object") {
+        var ml = window[my1uzr.worknOnPg].clientConfigByAdm.ml;
+        if (ml != null) return String(ml).trim();
+      }
+    } catch (e) {}
+    return "";
+  }
+
   window.showContactModal = function () {
 
     var old = document.getElementById(MODAL_ID);
@@ -48,6 +61,11 @@
       }, 260);
     };
 
+    var admMail = getAdmContactEmail();
+    var mailHtml = admMail
+      ? '<div class="ht-cont-mail"><i class="fa-solid fa-envelope"></i><a href="mailto:' + esc(admMail) + '">' + esc(admMail) + '</a></div>'
+      : "";
+
     ov.innerHTML =
       '<div class="ht-modal ht-cont-modal">' +
       '<button type="button" class="ht-cont-x" id="htContX" title="Close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>' +
@@ -56,6 +74,7 @@
       "<h3>" + esc(getContaUsInfo().title || "Contact Us") + "</h3>" +
       "</div>" +
       '<div class="m-sub">' + esc(getContaUsInfo().sub || "We would love to hear from you. Drop us a message below.") + '</div>' +
+      mailHtml +
       '<form class="ht-cont-form" id="htContForm" novalidate>' +
       '<div class="ht-cont-field"><label for="htContNm">Name</label><input class="ht-cont-input" id="htContNm" name="nm" type="text" autocomplete="name" placeholder="Your name" required></div>' +
       '<div class="ht-cont-field"><label for="htContNu">Email</label><input class="ht-cont-input" id="htContNu" name="nu" type="email" autocomplete="email" placeholder="you@example.com" required></div>' +

@@ -2017,28 +2017,13 @@ function shareProfl(inputId, value, divId, key, fullObject) {
  // Construct the share URL
  const shareUrl = `${window.location.protocol}//${window.location.host}${basePath}p/${profileId}.html`;
 
- // Share using native Android or Web Share API
- var bridge = window.My1App || (typeof Android !== 'undefined' ? Android : null);
- if (bridge && typeof bridge.shareApp === 'function') {
-  // For Android WebView - pass the specific profile URL
-  if (typeof bridge.shareUrl === 'function') {
-   bridge.shareUrl(shareUrl);
-  } else {
-   bridge.shareApp(shareUrl, 'Matrimony Profile', 'Check out this profile!');
-  }
- } else if (navigator.share) {
-  navigator.share({
-   title: 'Matrimony Profile',
-   text: 'Check out this profile!',
-   url: shareUrl
-  }).catch(() => fallbackShare(shareUrl));
- } else {
-  fallbackShare(shareUrl);
- }
-}
-
-function fallbackShare(url) {
- if (typeof window.my1CopyLink === 'function') window.my1CopyLink(url);
+ // Share via the shared core helper: native Android/iOS sharing box
+ // first, then navigator.share, copy-link only as last fallback.
+ window.my1ShareApp({
+  url: shareUrl,
+  title: 'Matrimony Profile',
+  text: 'Check out this profile!'
+ });
 }
 
 function confirmLeaveProfile(inputId, value, divId, key, fullObject) {

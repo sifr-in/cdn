@@ -29,14 +29,21 @@ async function populateCaseAdvocateOptions(mid) {
  if (!sel) return;
  var ids = [];
  try {
-  var da = JSON.parse(await (await fetch("cs.da")).text());
+  // cs.da is loaded once at app start by the core -> clientConfig.
+  var pg = window[my1uzr.worknOnPg] || {};
+  var da = pg.clientConfig;
+  if (!da || typeof da !== "object" || !Object.keys(da).length) {
+   da = await (window.my1DaReady || Promise.resolve(null)).then(function (c) {
+    return (c && c.clientConfig) || {};
+   }).catch(function () { return {}; });
+  }
   ids = ((da && da.advOnBoard) || [])
    .map(Number)
    .filter(function (v) {
     return !isNaN(v);
    });
  } catch (e) {
-  console.warn("cs.da load failed:", e);
+  console.warn("cs.da config read failed:", e);
  }
  var seen = {};
  var count = 0;
@@ -2632,9 +2639,9 @@ window.deleteCaseRecord = function (record) {
      m.hide();
      var db = dbDexieManager.dbCache.get(dbnm);
      if (db) {
-      await db.table("cs").where("a").equals(record.a).delete();
+      await db.table("cs").delete(record.a);
       var linkedId = resolveLinkedCs91Id(record);
-      if (linkedId != null) { await db.table("cs91").where("a").equals(linkedId).delete(); }
+      if (linkedId != null) { await db.table("cs91").delete(linkedId); }
       await db
        .table("a")
        .filter(function (d) {
@@ -2761,10 +2768,10 @@ window.hndlRspo101 = async function (response, recordA) {
  await handl_ks_rspons(response);
  var db = dbDexieManager.dbCache.get(dbnm);
  if (db) {
-  await db.table("cs").where("a").equals(recordA).delete();
+  await db.table("cs").delete(recordA);
   var linkedId = window._deleteCaseLinkedId;
   if (linkedId == null && typeof caseRecords !== "undefined") { var rc = caseRecords.find(function (r) { return r.a == recordA; }); linkedId = resolveLinkedCs91Id(rc); }
-  if (linkedId != null) { await db.table("cs91").where("a").equals(linkedId).delete(); }
+  if (linkedId != null) { await db.table("cs91").delete(linkedId); }
   await db
    .table("a")
    .filter(function (d) {

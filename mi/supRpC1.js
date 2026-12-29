@@ -294,15 +294,9 @@
     return list;
   }
 
-  function animalOf(r, pricingMap) {
-    if (r.k) return parseInt(r.h) || 0;
-    var p = pricingMap[r.animalCode || r.h];
-    return p ? parseInt(p.f || p.a) || 0 : 0;
-  }
-
-  function pricingOf(r, pricingMap) {
-    var id = r.k || r.animalCode || r.h;
-    return pricingMap[id] || {};
+  function animalOf(r) {
+    if (r.animalCode) return parseInt(String(r.animalCode).split("_").pop()) || 0;
+    return parseInt(r.h) || 0;
   }
 
   function billLabel() {
@@ -310,6 +304,8 @@
   }
 
   function applyReportRange(personKey) {
+    // The report period is the person's billing window (b.fr..b.to). Only when
+    // there is no billing window do we fall back to the full stored span.
     var supFrom = "";
     var supTo = "";
     var supplRec =
@@ -338,18 +334,25 @@
       });
     }
     if (!supFrom || !supTo) {
-      var supDates = (dataStore.mi || [])
-        .filter(function (r) {
-          if (parseInt(r.e) !== parseInt(supplier.a) || !r.f) return false;
-          if (personKey && String(r.animalCode) !== String(personKey)) return false;
-          return true;
-        })
-        .map(function (r) { return r.f; })
-        .sort();
-      if (supDates.length) {
-        supFrom = supDates[0];
-        supTo = supDates[supDates.length - 1];
-      }
+      var dates = [];
+      (dataStore.mi || []).forEach(function (r) {
+        if (parseInt(r.e) !== parseInt(supplier.a) || !r.f) return;
+        if (personKey && String(r.animalCode) !== String(personKey)) return;
+        dates.push(r.f);
+      });
+      (dataStore.dates || []).forEach(function (d) {
+        if (parseInt(d.e) !== parseInt(supplier.a) || !d.f) return;
+        if (personKey && String(d.animalCode) !== String(personKey)) return;
+        dates.push(d.f);
+      });
+      (dataStore.r || []).forEach(function (rec) {
+        if (parseInt(rec.h) !== parseInt(supplier.a) || !rec.k) return;
+        if (personKey && String(rec.animalCode) !== String(personKey)) return;
+        dates.push(rec.k);
+      });
+      dates = dates.filter(Boolean).sort();
+      supFrom = dates.length ? dates[0] : "";
+      supTo = dates.length ? dates[dates.length - 1] : "";
     }
     var range = currentMonthRange();
     state.from = supFrom || range.from;
@@ -371,7 +374,7 @@
       }
       // Parse c1 JSON from c records; derive records from mlk data.
       var allRecords = [];
-      var allPricing = [];
+      var allDateKeys = [];
       var allPayments = [];
       personById = {};
       personOrder = [];
@@ -412,16 +415,16 @@
             Object.keys(m).forEach(function (date) {
               var d = m[date] || {};
               var rt = d.rt || {};
+              allDateKeys.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), animalCode: personKey });
               if (d.i === undefined && d.j === undefined) return;
-              allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 1, h: ty, i: d.i, j: d.j, k: null, animalCode: personKey });
-              allPricing.push({ a: ty, f: ty, g: rt.g, h: rt.h, i: rt.i, animalCode: personKey });
+              allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 1, h: ty, i: d.i, j: d.j, k: null, animalCode: personKey, fat: rt.g, snf: rt.h, rate: rt.i });
             });
             Object.keys(e).forEach(function (date) {
               var d = e[date] || {};
               var rt = d.rt || {};
+              allDateKeys.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), animalCode: personKey });
               if (d.i === undefined && d.j === undefined) return;
-              allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 2, h: ty, i: d.i, j: d.j, k: null, animalCode: personKey });
-              allPricing.push({ a: ty, f: ty, g: rt.g, h: rt.h, i: rt.i });
+              allRecords.push({ e: parseInt(rec.a), f: convertDDMMYYYY(date), g: 2, h: ty, i: d.i, j: d.j, k: null, animalCode: personKey, fat: rt.g, snf: rt.h, rate: rt.i });
             });
             var b = one.b || {};
             var de = b.de || [];
@@ -443,7 +446,7 @@
       });
       dataStore = {
         mi: allRecords,
-        mb: allPricing,
+        dates: allDateKeys,
         r: allPayments,
         c: allSuppliers,
       };
@@ -781,6 +784,18 @@
       " .rep-red{color:#d32f2f;font-weight:700}" +
       "#" +
       modalId +
+      " .rep-range-note{text-align:center;font-size:10.5px;font-weight:700;color:#8a4a0b;background:#fdefdd;border:1px solid #e07a1a;border-radius:6px;padding:4px 6px;margin:6px 0}" +
+      "#" +
+      modalId +
+      " .rep-table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}" +
+      "#" +
+      modalId +
+      " .rep-table-wrap .bill-table{min-width:640px;width:100%}" +
+      "#" +
+      modalId +
+      " .rep-deduct-title{text-align:center;font-weight:800;margin:10px 0 6px;text-decoration:underline}" +
+      "#" +
+      modalId +
       " .rep-tot-label{text-align:left!important;font-weight:700}" +
       "#" +
       modalId +
@@ -842,6 +857,12 @@
       " .bill-table th,#" +
       modalId +
       " .bill-table td{border-color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
+      "#" +
+      modalId +
+      " .rep-table-wrap{overflow:visible}" +
+      "#" +
+      modalId +
+      " .rep-table-wrap .bill-table{min-width:0}" +
       "}" +
       "</style>" +
       '<div class="rep-modal">' +
@@ -981,11 +1002,6 @@
 
     var supplierId = parseInt(supplier.a);
     var selectedSid = state.personSid ? String(state.personSid) : "";
-    var pricingMap = {};
-    dataStore.mb.forEach(function (p) {
-      pricingMap[p.a] = p;
-      if (p.animalCode) pricingMap[p.animalCode] = p;
-    });
 
     var fromDate = parseDateLocal(from);
     var toDate = parseDateLocal(to);
@@ -995,7 +1011,7 @@
     dataStore.mi.forEach(function (r) {
       if (parseInt(r.e) !== supplierId) return;
       if (selectedSid && String(r.animalCode) !== selectedSid) return;
-      if (animalOf(r, pricingMap) !== animal) return;
+      if (animalOf(r) !== animal) return;
       var dObj = parseDateLocal(r.f);
       if (fromDate && dObj < fromDate) return;
       if (toDate && dObj > toDate) return;
@@ -1006,28 +1022,43 @@
         rowsMap[dStr] = { date: dStr, mo: null, ev: null };
       }
       var slot = rowsMap[dStr][session];
-      var p = pricingOf(r, pricingMap);
       var qty = parseFloat(r.i) || 0;
-      var rate = parseFloat(p.i) || 0;
+      var rate = parseFloat(r.rate) || 0;
       var amount = parseFloat(r.j) || qty * rate;
+      var fat = parseFloat(r.fat) || 0;
+      var snf = parseFloat(r.snf) || 0;
       if (!slot) {
         rowsMap[dStr][session] = {
           qty: qty,
           amount: amount,
-          fat: parseFloat(p.g) || 0,
-          snf: parseFloat(p.h) || 0,
+          fat: fat,
+          snf: snf,
           rate: rate,
+          n: 1,
         };
       } else {
         slot.qty += qty;
         slot.amount += amount;
         slot.rate = rate;
-        slot.fat = slot.fat ? (slot.fat + parseFloat(p.g) || 0) / 2 : parseFloat(p.g) || 0;
-        slot.snf = slot.snf ? (slot.snf + parseFloat(p.h) || 0) / 2 : parseFloat(p.h) || 0;
+        slot.n = (slot.n || 1) + 1;
+        slot.fat = ((slot.fat || 0) * (slot.n - 1) + fat) / slot.n;
+        slot.snf = ((slot.snf || 0) * (slot.n - 1) + snf) / slot.n;
       }
     });
 
-    var dates = Object.keys(rowsMap).sort();
+    // Every calendar date in the selected range: a missing date still gets a
+    // row with blank morning/evening cells.
+    var dates = [];
+    if (fromDate && toDate) {
+      var dcur = new Date(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate());
+      var dend = new Date(toDate.getFullYear(), toDate.getMonth(), toDate.getDate());
+      while (dcur <= dend) {
+        dates.push(fmtDateYYYYMMDD(dcur));
+        dcur.setDate(dcur.getDate() + 1);
+      }
+    } else {
+      dates = Object.keys(rowsMap).sort();
+    }
 
     var totMoQty = 0,
       totEvQty = 0,
@@ -1039,20 +1070,20 @@
       if (!s) return "<td>-</td><td>-</td><td>-</td><td>-</td><td>-</td>";
       return (
         "<td>" +
-        window.fmtMilk(s.qty) +
+        window.my1Fixed(s.qty, window.ltrDeci()) +
         "</td><td>" +
-        window.fmtFat(s.fat) +
+        window.my1Fixed(s.fat, window.fatDeci()) +
         "</td><td>" +
-        window.fmtSnf(s.snf) +
+        window.my1Fixed(s.snf, window.snfDeci()) +
         "</td><td>" +
-        money(s.rate) +
+        "₹" + window.my1Fixed(s.rate, 2) +
         "</td><td>" +
-        money(s.amount) +
+        "₹" + window.my1Fixed(s.amount, 2) +
         "</td>"
       );
     };
     dates.forEach(function (d) {
-      var row = rowsMap[d];
+      var row = rowsMap[d] || {};
       var mo = row.mo || null;
       var ev = row.ev || null;
       totMoQty += mo ? mo.qty : 0;
@@ -1178,6 +1209,16 @@
       dedRows +
       "</tbody></table>";
 
+    var hasOutside = (dataStore.mi || []).some(function (r) {
+      if (parseInt(r.e) !== supplierId || !r.f) return false;
+      if (selectedSid && String(r.animalCode) !== selectedSid) return false;
+      return r.f < from || r.f > to;
+    });
+    var rangeNote = hasOutside
+      ? '<div class="rep-range-note">Records are more but report is from ' +
+        fmtDateDisplay(from) + " to " + fmtDateDisplay(to) + ".</div>"
+      : "";
+
     var html =
       '<div style="text-align:center;padding:8px 0 2px;border-bottom:2px solid #000;margin-bottom:8px;">' +
       '<div style="font-size:13px;font-weight:800;">' +
@@ -1233,11 +1274,12 @@
       "</td></tr>" +
       "</tbody>" +
       "</table>" +
+      rangeNote +
+      '<div class="rep-table-wrap">' +
       mainTable +
-      '<div style="text-align:center;font-weight:800;margin:10px 0 6px;text-decoration:underline;">' +
-      l.deductTitle +
-      "</div>" +
+      '<div class="rep-deduct-title">' + l.deductTitle + "</div>" +
       dedTable +
+      "</div>" +
       '<table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:12px;">' +
       "<tbody>" +
       '<tr><td style="padding:3px;">' +

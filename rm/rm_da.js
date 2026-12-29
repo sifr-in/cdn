@@ -11,15 +11,16 @@ const SETTINGS_DRML = "sambodhisarang.in";
 
   async function loadSettings() {
     try {
-      var resp = await fetch("rm.da");
-      if (resp.ok) {
-        var da = await resp.json();
-        return da;
-      } else {
-        console.warn("rm.da not found (" + resp.status + ")");
+      // rm.da is loaded once at app start by the core -> clientConfig.
+      var pg = (typeof my1uzr !== "undefined" && window[my1uzr.worknOnPg]) || {};
+      var da = pg.clientConfig;
+      if (da && typeof da === "object" && Object.keys(da).length) {
+        // Return a copy so adding cfg.rm below never mutates the live config.
+        return Object.assign({}, da);
       }
+      console.warn("rm.da config not loaded");
     } catch (e) {
-      console.warn("Could not load rm.da:", e);
+      console.warn("Could not read rm.da config:", e);
     }
     return null;
   }
@@ -42,8 +43,6 @@ const SETTINGS_DRML = "sambodhisarang.in";
       showMsgAbove("Info", "No config data loaded.", false);
       return;
     }
-
-    window[my1uzr.worknOnPg].clientConfig = cfg;
 
     try {
       var rmRecs = (await dbDexieManager.getAllRecords(dbnm, "rm")) || [];
@@ -87,6 +86,18 @@ const SETTINGS_DRML = "sambodhisarang.in";
       payload0.gt = 2;
       var result = await fnj4(null, payload0, 1, 1, null, 20000, 2, 1);
       if (result && result.su == 1) {
+        // Keep the in-memory rm.da config in sync with the saved file.
+        try {
+          if (typeof my1uzr !== "undefined" && window[my1uzr.worknOnPg]) {
+            var savedCfg = Object.assign({}, cfg);
+            delete savedCfg.rm;
+            window[my1uzr.worknOnPg].clientConfig = Object.assign(
+              {},
+              window[my1uzr.worknOnPg].clientConfig || {},
+              savedCfg,
+            );
+          }
+        } catch (eSync) { }
         if (typeof showsuccessmodal === "function")
           showsuccessmodal(result.ms || "Settings saved successfully!");
         else

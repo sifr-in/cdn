@@ -7611,11 +7611,12 @@ async function openAdminPage(action) {
   } catch (e) { }
  }
 
- // super-admin config (0.da) is independent of rm.da; refresh it on admin open
+ // super-admin config (0.da) is preloaded at app start by the core; ensure the
+ // in-memory object is still applied before admin renders
  if (typeof loadAdminClientConfig === "function")
   await loadAdminClientConfig();
 
- // fetch rm.da config once per session (room types/amenities lists);
+ // apply the preloaded rm.da config (room types/amenities lists);
  // needs cfgMt.js (htImgSrc) — guarded for direct deep links
  if (
   !window[my1uzr.worknOnPg].clientConfig &&
@@ -7687,16 +7688,23 @@ function closeAdminPage() {
 // Fails safe: a missing/broken .da file keeps the hardcoded defaults.
 window.loadRoomConfig = async function () {
  try {
-  var resp = await fetch("rm.da");
-  if (!resp.ok) throw new Error("HTTP " + resp.status);
-  var cfg = await resp.json();
-  if (!cfg || typeof cfg !== "object") throw new Error("bad config");
+  // rm.da is loaded once at app start by the core (window.my1DaReady ->
+  // clientConfig). Read the in-memory config; only fetch as a fallback when
+  // the boot preload is missing.
+  var pgRm = window[my1uzr.worknOnPg] = window[my1uzr.worknOnPg] || {};
+  var cfg = pgRm.clientConfig;
+  if (!cfg || typeof cfg !== "object" || !Object.keys(cfg).length) {
+   var resp = await fetch("rm.da");
+   if (!resp.ok) throw new Error("HTTP " + resp.status);
+   cfg = await resp.json();
+   if (!cfg || typeof cfg !== "object") throw new Error("bad config");
+  }
   if (cfg.bzlogo) {
    cfg.bzlogo =
     htImgSrc(cfg.bzlogo) || "https://i.postimg.cc/gJ62yjJf/my1.jpg";
   }
-  window[my1uzr.worknOnPg].clientConfig = cfg;
-  window.HOTEL_SLIDES = window[my1uzr.worknOnPg].clientConfig?.HOTEL_SLIDES || [];
+  pgRm.clientConfig = cfg;
+  window.HOTEL_SLIDES = pgRm.clientConfig?.HOTEL_SLIDES || [];
   applyRoomLists(cfg);
   if (
    document.getElementById("roomsGrid") &&
@@ -7710,16 +7718,21 @@ window.loadRoomConfig = async function () {
  }
 };
 
-// Load the super-admin config (0.da) independently of rm.da. The file keeps
-// the "cust_da_const" wrapper, so readers use clientConfigByAdm.cust_da_const.
-// No hardcoded fallback: a missing/broken 0.da is only logged to the console.
+// Super-admin config (0.da) loaded once at app start by the core
+// (window.my1DaReady -> clientConfigByAdm). The file keeps the "cust_da_const"
+// wrapper, so readers use clientConfigByAdm.cust_da_const. No hardcoded
+// fallback: a missing/broken 0.da is only logged to the console.
 window.loadAdminClientConfig = async function () {
  try {
-  var resp = await fetch("0.da", { cache: "no-store" });
-  if (!resp.ok) throw new Error("HTTP " + resp.status);
-  var cfg = await resp.json();
-  if (!cfg || typeof cfg !== "object") throw new Error("bad config");
-  window[my1uzr.worknOnPg].clientConfigByAdm = cfg;
+  var pgRmAdm = window[my1uzr.worknOnPg] = window[my1uzr.worknOnPg] || {};
+  var cfg = pgRmAdm.clientConfigByAdm;
+  if (!cfg || typeof cfg !== "object" || !Object.keys(cfg).length) {
+   var resp = await fetch("0.da", { cache: "no-store" });
+   if (!resp.ok) throw new Error("HTTP " + resp.status);
+   cfg = await resp.json();
+   if (!cfg || typeof cfg !== "object") throw new Error("bad config");
+   pgRmAdm.clientConfigByAdm = cfg;
+  }
  } catch (err) {
   console.error("Failed to load 0.da:", err);
  }

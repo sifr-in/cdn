@@ -599,14 +599,12 @@ async function openCommonSelectionModal(inputId, value, divId, key, fullObject) 
   var c = mrToneCfg();
   return !!(c && Array.isArray(c.arrays) && c.arrays.indexOf(name) >= 0);
  }
- function mrToneLabel(v) { var n = Number(v) || 0; return (n > 0 ? '+' : '') + n; }
  function mrToneItemHtml(item, currentValueArray) {
   var id = getItemId(item), name = getItemDisplayName(item);
   var sel = currentValueArray.indexOf(String(id)) >= 0;
   return '<div class="select-item ad-tone-item' + (sel ? ' selected' : '') + '" data-item-id="' + id + '"' +
    ' data-item-name="' + escapeHtml(name) + '" data-has-children="false"' +
    ' data-ad-tone="' + id + '">' +
-   '<span class="ad-tone-num">' + mrToneLabel(id) + '</span>' +
    '<span class="item-name">' + escapeHtml(name) + '</span></div>';
  }
  function mrToneItemsHtml(items, currentValueArray, fieldKey) {
@@ -1098,10 +1096,6 @@ function setValByProprtyToElm(inputId, value, divId, key, fullObject) {
    if (allowed.map(String).indexOf(String(singleValue)) >= 0) {
     tagElement.classList.add('ad-tone-item');
     tagElement.setAttribute('data-ad-tone', String(singleValue));
-    var badgeNum = document.createElement('span');
-    badgeNum.className = 'ad-tone-num';
-    badgeNum.textContent = (Number(singleValue) > 0 ? '+' : '') + singleValue;
-    tagElement.appendChild(badgeNum);
    }
   }
   tagElement.appendChild(document.createTextNode(matchedLabel));

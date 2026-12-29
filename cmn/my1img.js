@@ -407,6 +407,35 @@
   });
  }
 
+ // Selected-image preview (thumb + info): an image icon placeholder until
+ // an image is loaded, the photo afterwards. Reset restores the icon.
+ function adSetSelectedThumb(src, info) {
+  const thumb = document.getElementById('upSelectedThumb');
+  const icon = document.getElementById('upSelectedThumbIcon');
+  const infoEl = document.getElementById('upSelectedInfo');
+  if (thumb) {
+   if (src) { thumb.src = src; thumb.classList.remove('ad-img-hidden'); }
+   else { thumb.removeAttribute('src'); thumb.classList.add('ad-img-hidden'); }
+  }
+  if (icon) icon.classList.toggle('ad-img-hidden', !!src);
+  if (infoEl) infoEl.textContent = src ? (info || '') : 'No image selected';
+ }
+ function adResetSelectedThumb() { adSetSelectedThumb(null, ''); }
+
+ // The preview is one node shown on every tab: inside the upload zone (one
+ // row with Browse/file-info) on the Upload tab, in its slot beside the
+ // tabs on the URL/Camera tabs. Moved on tab show; updated by id anywhere.
+ function adPlaceSelectedPreview(tabId) {
+  const box = document.getElementById('upSelectedPreview');
+  if (!box) return;
+  const zone = document.querySelector('#addImageModal .ad-img-upload-zone');
+  const slot = document.getElementById('upSelectedPreviewSlot');
+  const target = (tabId === 'upUploadTab') ? zone : slot;
+  if (!target || box.parentElement === target) return;
+  if (tabId === 'upUploadTab') zone.insertBefore(box, zone.firstChild);
+  else target.appendChild(box);
+ }
+
  window.handleImageUrlInput = async function (url, prefix, fileType) {
   if (!url) return;
   adSetOutputType(url, fileType);
@@ -452,12 +481,7 @@
    window._adCropStates = {};
    window._adOrigInfo = `${img.width}×${img.height}px · ${formatSize(origSize)}`;
 
-   const selThumb = document.getElementById('upSelectedThumb');
-   const selInfo = document.getElementById('upSelectedInfo');
-   const selBox = document.getElementById('upSelectedPreview');
-   if (selThumb) selThumb.src = originalDataUrl;
-   if (selInfo) selInfo.textContent = window._adOrigInfo;
-   if (selBox) selBox.classList.remove('ad-img-hidden');
+   adSetSelectedThumb(originalDataUrl, window._adOrigInfo);
 
    if (dims.length) {
     // Convert to each configured canvas frame.
@@ -547,6 +571,9 @@
    if (window._adImgLoadSeq !== mySeq) return;
 
    adSetSaveButtons(true);
+   window._adOrigDataUrl = null;
+   window._adOrigInfo = '';
+   adResetSelectedThumb();
 
    const fileInfo = document.getElementById('upFileInfo');
    const uploadZone = document.getElementById('upUploadZone');
@@ -1041,6 +1068,7 @@
    } else if (e.target && (e.target.id === 'upUrlTab' || e.target.id === 'upUploadTab')) {
     upCamStop();
    }
+   if (e.target && e.target.id) adPlaceSelectedPreview(e.target.id);
   });
   document.addEventListener('hidden.bs.modal', function (e) {
    if (e.target && e.target.id === 'addImageModal') upCamStop();
@@ -1200,7 +1228,14 @@
                                 </div>
                                 <div class="tab-pane fade border border-dark ${defTab === 2 ? 'show active' : ''}" id="upUploadPane" role="tabpanel">
                                     <input type="file" id="upCataPopFileInput" accept="image/*" class="ad-img-hidden" onchange="window.handleFileUpload(this, 'up')">
-                                    <div class="border rounded p-3 text-center bg-light upload-zone ad-img-upload-zone">
+                                    <div class="border rounded p-3 bg-light upload-zone ad-img-upload-zone">
+                                        <div id="upSelectedPreview" class="ad-selected-preview">
+                                            <button type="button" class="ad-selected-thumb-btn" onclick="window.upShowFullImage()" title="View full image">
+                                                <img id="upSelectedThumb" class="ad-img-hidden" alt="Selected image">
+                                                <i id="upSelectedThumbIcon" class="fas fa-image ad-selected-thumb-icon"></i>
+                                            </button>
+                                            <span id="upSelectedInfo" class="text-muted small">No image selected</span>
+                                        </div>
                                         <div id="upUploadZone" class="ad-img-upload-pointer">
                                             <button type="button" class="btn ad-img-btn-outline" id="upBrowseBtn">
                                                 <i class="fas fa-folder-open me-2"></i>Browse Files
@@ -1208,19 +1243,17 @@
                                             <p class="text-muted small mt-1 mb-0">or drag & drop image here</p>
                                         </div>
                                         <div id="upFileInfo" class="ad-img-hidden">
-                                            <div class="d-flex align-items-center justify-content-between">
-                                                <div class="d-flex align-items-center gap-2">
-                                                    <i class="fas fa-file-image ad-img-accent ad-img-file-icon me-2"></i>
-                                                    <div class="text-start">
-                                                        <span id="upFileName" class="fw-bold small"></span><br>
-                                                        <span id="upFileSize" class="text-muted ad-img-file-size"></span>
-                                                    </div>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <i class="fas fa-file-image ad-img-accent ad-img-file-icon"></i>
+                                                <div class="text-start">
+                                                    <span id="upFileName" class="fw-bold small"></span><br>
+                                                    <span id="upFileSize" class="text-muted ad-img-file-size"></span>
                                                 </div>
+                                                <button type="button" class="btn ad-img-btn-outline btn-sm" id="upChangeBtn">
+                                                    <i class="fas fa-exchange-alt me-1"></i> Change Image
+                                                </button>
                                                 <button type="button" class="btn btn-sm btn-outline-danger" id="upRemoveFileBtn"><i class="fas fa-times"></i></button>
                                             </div>
-                                            <button type="button" class="btn ad-img-btn-outline btn-sm w-100 mt-2" id="upChangeBtn">
-                                                <i class="fas fa-exchange-alt me-1"></i> Change Image
-                                            </button>
                                         </div>
                                     </div>
                                 </div>
@@ -1238,12 +1271,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div id="upSelectedPreview" class="ad-selected-preview ad-img-hidden">
-                            <button type="button" class="ad-selected-thumb-btn" onclick="window.upShowFullImage()" title="View full image">
-                                <img id="upSelectedThumb" alt="Selected image">
-                            </button>
-                            <span id="upSelectedInfo" class="text-muted small"></span>
-                        </div>
+                        <div id="upSelectedPreviewSlot"></div>
                      </div>
 
                         <!-- Hidden fields -->
@@ -1289,6 +1317,8 @@
 
   // Setup handlers after modal is shown
   modalElement.addEventListener('shown.bs.modal', function () {
+   const activeTab = document.querySelector('#addImageModal .nav-link.active');
+   adPlaceSelectedPreview(activeTab && activeTab.id ? activeTab.id : '');
    const fileInput = document.getElementById('upCataPopFileInput');
    const uploadZone = document.getElementById('upUploadZone');
    const changeBtn = document.getElementById('upChangeBtn');
@@ -1318,9 +1348,10 @@
      document.getElementById('upUploadZone').style.display = 'block';
      adSetSaveButtons(true);
 
-     // Clear previews
-     const selBoxClear = document.getElementById('upSelectedPreview');
-     if (selBoxClear) selBoxClear.classList.add('ad-img-hidden');
+     // Clear previews (selected thumb back to the icon placeholder)
+     window._adOrigDataUrl = null;
+     window._adOrigInfo = '';
+     adResetSelectedThumb();
      for (let i = 1; i <= outCount; i++) {
       const previewEl = document.getElementById('upCataPopImagePreviewContent' + i);
       const infoEl = document.getElementById('upCataPopImagePreviewInfo' + i);

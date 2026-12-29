@@ -1134,7 +1134,6 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
     if (allowed.map(String).indexOf(String(raw)) >= 0) {
      cls += " ad-tone-item";
      tone = ' data-ad-tone="' + raw + '"';
-     valHtml = '<span class="ad-tone-num">' + (Number(raw) > 0 ? "+" : "") + raw + '</span>' + valHtml;
     }
    }
    return '<div class="' + cls + '"' + tone + '>' +
