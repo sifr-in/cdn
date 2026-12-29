@@ -164,7 +164,7 @@ class DexieDBManager {
   return this.queueOperation(dbName, async () => {
    for (let attempt = 1; attempt <= this.maxRetries; attempt++) {
     try {
-     const db = this.dbCache.get(dbName);
+     const db = await this.ensureDbOpen(dbName);
      if (!db) throw new Error("Database not initialized");
 
      const cleanTableName = this.getActualTableName(tableName);
@@ -459,12 +459,19 @@ class DexieDBManager {
    if (loader) loader.style.display = 'block';
   }
 
+  const names = Array.isArray(tableNames) ? tableNames : [];
   try {
    // Existing devices may still have indexed stores; drop all secondary indexes
    // once while keeping every store and row before accessing/creating tables.
    await this.ensurePrimaryKeyOnlySchemas(dbName);
    // Process all tables (try access first, create if needed)
-   const { results, successCount, failureCount } = await this.processTables(dbName, tableNames);
+   const { results, successCount, failureCount } = await this.processTables(dbName, names);
+   // Always open/cache the DB, even when the required table list is empty.
+   try {
+    await this.ensureDbOpen(dbName);
+   } catch (openError) {
+    console.warn('Could not ensure database open for ' + dbName + ':', openError);
+   }
 
    if (failureCount > 0) {
     console.error("Failed tables:", results.filter(r => r.status === 'failed'));
@@ -475,7 +482,7 @@ class DexieDBManager {
    console.error('Global error in handleNwTables:', error);
    return {
     successCount: 0,
-    failureCount: tableNames.length,
+    failureCount: names.length,
     results: [{ status: 'failed', message: `Global error: ${error.message}` }],
     error: error.message
    };
@@ -805,7 +812,7 @@ async ensureDbOpen(dbName) {
  async getAllRecords(dbName, tableName, limit) {
   return this.queueOperation(dbName, async () => {
    try {
-    const db = this.dbCache.get(dbName);
+    const db = await this.ensureDbOpen(dbName);
     if (!db) throw new Error("Database not initialized");
 
     const cleanTableName = this.getActualTableName(tableName);
@@ -837,7 +844,7 @@ async ensureDbOpen(dbName) {
  async deleteRecords(dbName, tableName, whereCondition = null, compoundIndexFields = null) {
   return this.queueOperation(dbName, async () => {
    try {
-    const db = this.dbCache.get(dbName);
+    const db = await this.ensureDbOpen(dbName);
     if (!db) throw new Error("Database not initialized");
 
     const cleanTableName = this.getActualTableName(tableName);

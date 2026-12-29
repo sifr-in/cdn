@@ -1697,6 +1697,12 @@ async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId =
     xtraj_payload = { ...jsonPayload };
     xtraj_payload.endP = url;
     if (shoLoginByOas2orByPas1 > 0) {
+     var existingLoginModalId = (shoLoginByOas2orByPas1 == 2) ? 'dv_to_set_open_shoJgnO_processed' : 'loginPasswordModal';
+     var existingLoginModal = document.getElementById(existingLoginModalId);
+     if (existingLoginModal && (existingLoginModal.classList.contains('show') || existingLoginModal.style.display === 'block')) {
+      cleanupLoader();
+      return;
+     }
      if (shoLoginByOas2orByPas1 == 2) {
       const t1170 = getCacheId("my1jo.js");
       if (t1170)
@@ -4027,6 +4033,300 @@ window.chkModuLstAgainstFNF = chkModuLstAgainstFNF;
 window.clearPayload0 = clearPayload0;
 window.preloadWajiwSounds = preloadWajiwSounds;
 
+// === 0.da fnOnLp: shared landing call (all apps) ===
+// Format: [p~|o~]<file>~<fn>[~<table>][~<afterSuccessFn>[~<ownerJsFile>]]
+//   p~ password login required, o~ OTP login required, none = no login required
+//   file 2/..., 3/... or 4/... .php (drives payload0.gt = 2/3/4)
+//   table optional data table token sent as payload.request (e.g. cst, cst3);
+//         old format without table still works (file~fn~afterFn~ownerJs)
+//   afterSuccessFn global function called with the response when su == 1
+//   ownerJsFile script defining afterSuccessFn; @path resolves under the owner
+//   folder /<0.da eo>/<0.da ec>/path, otherwise app-relative.
+(function () {
+ var state = {
+  lastResponse: null,
+  lastRaw: '',
+  pending: null,
+  invoking: null,
+  loading: Object.create(null)
+ };
+ window.__my1FnOnLpState = state;
+
+ function getDa() {
+  try {
+   var pg = window[my1uzr.worknOnPg];
+   return (pg && pg.clientConfigByAdm) ? pg.clientConfigByAdm : {};
+  } catch (e) { return {}; }
+ }
+
+ function resolveOwnerJs(raw) {
+  if (raw == null) return '';
+  var file = String(raw).trim();
+  if (!file) return '';
+  if (file.charAt(0) === '@') {
+   var rel = file.slice(1).replace(/^\/+/, '');
+   if (!rel || rel.indexOf('..') !== -1 || rel.indexOf('\\') !== -1 || rel.indexOf('//') !== -1 || !/^[A-Za-z0-9._\/-]+\.js$/.test(rel)) return '';
+   var da = getDa();
+   var eo = String((da && da.eo) || window.ownr_eo || '');
+   var ec = String((da && da.ec) || window.ownr_ec || '');
+   if (!/^[A-Za-z0-9._-]+$/.test(eo) || !/^[A-Za-z0-9._-]+$/.test(ec)) return '';
+   return '/' + eo + '/' + ec + '/' + rel;
+  }
+  if (/^https?:\/\//i.test(file)) return file;
+  if (file.indexOf('..') !== -1 || file.indexOf('\\') !== -1) return '';
+  if (file.charAt(0) === '/') return file;
+  try { return new URL(file, window.location.href).href; } catch (e) { return file; }
+ }
+
+ window.my1ParseFnOnLp = function (raw) {
+  if (raw == null) return null;
+  var text = String(raw).trim();
+  if (!text) return null;
+  var parts = text.split('~').map(function (s) { return String(s).trim(); });
+  var loginMode = '';
+  if (parts.length && (parts[0] === 'p' || parts[0] === 'o')) loginMode = parts.shift();
+  if (parts.length < 2) return null;
+  var file = String(parts[0] || '').replace(/^\/+/, '');
+  var fnRaw = String(parts[1] || '');
+  if (!/^(2|3|4)\/[A-Za-z0-9._-]+\.php$/.test(file) || file.indexOf('..') !== -1) return null;
+  if (!/^\d+$/.test(fnRaw) || Number(fnRaw) <= 0) return null;
+  var rest = parts.slice(2);
+  if (rest.length > 3) return null;
+  var table = '';
+  var afterSuccessFn = '';
+  var ownerJsRaw = '';
+  function looksLikeJsFile(v) {
+   return /^@/.test(v) || /\.js(?:[?#].*)?$/i.test(v) || /^https?:\/\//i.test(v) || v.indexOf('/') !== -1;
+  }
+  if (rest.length === 3) {
+   table = String(rest[0] || '');
+   afterSuccessFn = String(rest[1] || '');
+   ownerJsRaw = String(rest[2] || '');
+  } else if (rest.length === 2) {
+   if (looksLikeJsFile(String(rest[1] || ''))) {
+    afterSuccessFn = String(rest[0] || '');
+    ownerJsRaw = String(rest[1] || '');
+   } else {
+    table = String(rest[0] || '');
+    afterSuccessFn = String(rest[1] || '');
+   }
+  } else if (rest.length === 1) {
+   var only = String(rest[0] || '');
+   if (/^cst[0-9]*$/i.test(only)) table = only;
+   else afterSuccessFn = only;
+  }
+  if (table && !/^[A-Za-z0-9_]+$/.test(table)) return null;
+  if (afterSuccessFn && !/^[A-Za-z_$][0-9A-Za-z_$]*$/.test(afterSuccessFn)) return null;
+  if (ownerJsRaw && !afterSuccessFn) return null;
+  var ownerJsFile = ownerJsRaw ? resolveOwnerJs(ownerJsRaw) : '';
+  if (ownerJsRaw && !ownerJsFile) return null;
+  return {
+   raw: text,
+   loginMode: loginMode,
+   loginRequired: loginMode ? 1 : 0,
+   shoLogin: loginMode === 'p' ? 1 : (loginMode === 'o' ? 2 : 0),
+   file: file,
+   gt: Number(file.charAt(0)),
+   fn: Number(fnRaw),
+   table: table,
+   afterSuccessFn: afterSuccessFn,
+   ownerJsFile: ownerJsFile
+  };
+ };
+
+ window.my1GetFnOnLpInfo = function () {
+  var da = getDa();
+  return window.my1ParseFnOnLp(da && da.fnOnLp);
+ };
+
+ function loadOnce(url) {
+  if (!url) return Promise.resolve();
+  if (state.loading[url]) return state.loading[url];
+  state.loading[url] = new Promise(function (resolve, reject) {
+   var s = document.createElement('script');
+   s.src = url;
+   s.async = true;
+   s.onload = function () { resolve(); };
+   s.onerror = function () { reject(new Error('Failed to load script: ' + url)); };
+   document.head.appendChild(s);
+  });
+  state.loading[url].catch(function () { delete state.loading[url]; });
+  return state.loading[url];
+ }
+
+ async function invokeAfter(info, response) {
+  if (!info || !info.afterSuccessFn) return false;
+  if (info.ownerJsFile) await loadOnce(info.ownerJsFile);
+  var fn = window[info.afterSuccessFn];
+  if (typeof fn !== 'function') throw new Error('fnOnLp callback not found: ' + info.afterSuccessFn);
+  await fn(response);
+  return true;
+ }
+
+ function showError(message) {
+  var msg = String(message == null ? '' : message);
+  if (!msg) return;
+  if (window.my1Modal && typeof window.my1Modal.ok === 'function') {
+   window.my1Modal.ok(msg, { title: 'No Success', tone: 'error' });
+  } else if (typeof window.showelsemodal === 'function') {
+   window.showelsemodal(msg);
+  }
+ }
+
+ async function handleResponse(info, response, opts) {
+  opts = opts || {};
+  if (response && response.su == 1) {
+   state.lastResponse = response;
+   state.lastRaw = info.raw;
+   if (info.afterSuccessFn) {
+    try { await invokeAfter(info, response); }
+    catch (err) {
+     console.warn('fnOnLp afterSuccess failed:', err);
+     if (opts.showErrors) showError(err && err.message ? err.message : err);
+    }
+   }
+   return response;
+  }
+  var msg = (response && response.ms) ? response.ms : 'Request failed';
+  console.warn('fnOnLp failed:', msg);
+  if (opts.showErrors) showError(msg);
+  return response || null;
+ }
+
+ window.my1RunFnOnLp = async function (opts) {
+  opts = opts || {};
+  var info = window.my1GetFnOnLpInfo();
+  if (!info) return null;
+  if (opts.cacheFirst && info.table) {
+   var loggedIn = false;
+   try { loggedIn = !!(window.my1uzr && (window.my1uzr.jk != null || window.my1uzr.mk != null)); } catch (e) { }
+   if (loggedIn) {
+    var cachedRows = await readCachedFnOnLpRows(info);
+    if (cachedRows && cachedRows.length) {
+     var cachedResponse = { su: 1, __my1FromCache: true };
+     cachedResponse[info.table] = { l: cachedRows };
+     return await handleResponse(info, cachedResponse, { showErrors: !!opts.showErrors });
+    }
+   }
+  }
+  try {
+   clearPayload0();
+   window.payload0.fn = info.fn;
+   window.payload0.ul = info.file;
+   window.payload0.gt = info.gt;
+   if (info.table) window.payload0.request = info.table;
+  } catch (e) {
+   console.warn('fnOnLp payload failed:', e);
+   return null;
+  }
+  var pending = { info: info, showErrors: !!opts.showErrors };
+  state.pending = pending;
+  var response;
+  try {
+   response = await fnj4(null, window.payload0, info.loginRequired ? 1 : 0, 1, null, 20000, info.shoLogin || 0, 1);
+  } catch (err) {
+   if (state.pending === pending) state.pending = null;
+   var errMsg = err && err.message ? err.message : String(err);
+   console.warn('fnOnLp request failed:', errMsg);
+   if (opts.showErrors) showError(errMsg);
+   return null;
+  }
+  // p~/o~ while logged out: fnj4 armed xtraj_payload and opened login;
+  // the login script's xtra result calls my1OnXtraLoginResult below.
+  if (response === undefined && info.loginRequired && info.shoLogin > 0) {
+   return null;
+  }
+  if (state.pending === pending) state.pending = null;
+  return await handleResponse(info, response, { showErrors: !!opts.showErrors });
+ };
+
+ window.my1OnXtraLoginResult = async function (xtra) {
+  var pending = state.pending;
+  if (!pending || !xtra) return false;
+  if (xtra.fn == null || String(xtra.fn) !== String(pending.info.fn)) return false;
+  state.pending = null;
+  await handleResponse(pending.info, xtra, { showErrors: !!pending.showErrors });
+  return true;
+ };
+
+ async function readCachedFnOnLpRows(info) {
+  if (!info || !info.table) return null;
+  try {
+   if (!window.dbnm || typeof dbDexieManager === 'undefined' || !dbDexieManager ||
+       typeof dbDexieManager.getAllRecords !== 'function') return null;
+   var rows = await dbDexieManager.getAllRecords(window.dbnm, info.table);
+   return Array.isArray(rows) ? rows : null;
+  } catch (e) {
+   return null;
+  }
+ }
+
+ window.my1InvokeFnOnLpSuccess = function () {
+  var info = window.my1GetFnOnLpInfo();
+  if (!info || !info.afterSuccessFn) return Promise.resolve(null);
+  if (state.invoking) return state.invoking;
+  state.invoking = (async function () {
+   try {
+    // Cache-first: when the configured table already has rows, show those
+    // without calling the server. Re-check explicitly bypasses this path.
+    var cachedRows = await readCachedFnOnLpRows(info);
+    if (cachedRows && cachedRows.length) {
+     var cachedResponse = { su: 1, __my1FromCache: true };
+     cachedResponse[info.table] = { l: cachedRows };
+     try {
+      await invokeAfter(info, cachedResponse);
+      return cachedResponse;
+     } catch (err) {
+      console.warn('fnOnLp cached-table callback failed:', err);
+      showError(err && err.message ? err.message : err);
+      return cachedResponse;
+     }
+    }
+    if (state.lastResponse && state.lastResponse.su == 1 && state.lastRaw === info.raw) {
+     try {
+      await invokeAfter(info, state.lastResponse);
+      return state.lastResponse;
+     } catch (err) {
+      console.warn('fnOnLp cached callback failed:', err);
+      showError(err && err.message ? err.message : err);
+      return state.lastResponse;
+     }
+    }
+    return await window.my1RunFnOnLp({ source: 'button', showErrors: true });
+   } finally {
+    state.invoking = null;
+   }
+  })();
+  return state.invoking;
+ };
+})();
+
+// Required IndexedDB stores for a logged-in user DB: base tables + app
+// tblsRequired + project tables from f/fp + the configured fnOnLp table.
+window.my1GetRequiredTables = async function (fnf, fnp) {
+ var out = [];
+ var add = function (v) {
+  var name = String(v == null ? '' : v).trim();
+  if (!name || !/^[A-Za-z0-9_]+$/.test(name)) return;
+  if (out.indexOf(name) === -1) out.push(name);
+ };
+ ['f', 'fp', 'c'].forEach(add);
+ try {
+  if (typeof tblsRequired !== 'undefined' && Array.isArray(tblsRequired)) tblsRequired.forEach(add);
+ } catch (e) { }
+ try {
+  if (typeof window.getTableNamesRequiredForPrj === 'function') {
+   var prjTables = await window.getTableNamesRequiredForPrj(fnf, fnp);
+   if (Array.isArray(prjTables)) prjTables.forEach(add);
+  }
+ } catch (e) { console.warn('Could not resolve project tables:', e); }
+ try {
+  var info = (typeof window.my1GetFnOnLpInfo === 'function') ? window.my1GetFnOnLpInfo() : null;
+  if (info && info.table) add(info.table);
+ } catch (e) { }
+ return out;
+};
+
 (async function bootLoadAppScr() {
  const src = document.currentScript ? document.currentScript.src : '';
  let __chkLgIn = '';
@@ -4157,7 +4457,35 @@ window.preloadWajiwSounds = preloadWajiwSounds;
  })();
  try { await window.my1DaReady; } catch (e) { }
 
- loadPromiseScript(url);
+ // 0.da is now loaded: ensure the active DB also has project tables and the
+ // configured fnOnLp table (cst, cst3, ...) even when the user is already logged in.
+ try {
+  if (typeof dbDexieManager !== 'undefined' && typeof window.my1GetRequiredTables === 'function' && window.dbnm) {
+   const u = window.my1uzr || {};
+   const extraTbls = await window.my1GetRequiredTables(u.fnf, u.fnp);
+   const extraResult = await dbDexieManager.handleNwTables(null, window.dbnm, extraTbls);
+   if (extraResult && extraResult.failureCount > 0) {
+    tblFailureCount = extraResult.failureCount;
+   }
+  }
+ } catch (e) {
+  console.warn('Could not ensure required tables at boot:', e);
+ }
+
+ try {
+  await loadPromiseScript(url);
+ } catch (e) {
+  console.warn('App script load failed:', e);
+ }
+ try {
+  if (typeof window.my1RunFnOnLp === 'function') {
+   window.my1RunFnOnLp({ source: 'boot', showErrors: false, cacheFirst: true }).catch(function (e) {
+    console.warn('fnOnLp failed:', e);
+   });
+  }
+ } catch (e) {
+  console.warn('fnOnLp failed:', e);
+ }
 })();
 
 // === Invalid-input red glow helpers (shared across all modules) ===

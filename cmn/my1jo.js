@@ -800,10 +800,13 @@ async function verifyOTP_LO(otp) {
     dbnm = "my1_in_" + window.appOwner.tn + "_" + my1uzr.mo.replace(/\./g, "_") + "_" + my1uzr.mc + "_" + payload0.fi + "_" + payload0.fk;
     window.dbnm = dbnm;
     if (typeof dbDexieManager !== 'undefined' && typeof dbDexieManager.handleNwTables === 'function') {
-     const allTblsRequired = [
-      ...(typeof tblsRequired !== 'undefined' && Array.isArray(tblsRequired) ? tblsRequired : []),
-      ...(await window.getTableNamesRequiredForPrj(response.fnf, response.fnp))
-     ];
+     const allTblsRequired = (typeof window.my1GetRequiredTables === 'function')
+      ? await window.my1GetRequiredTables(response.fnf, response.fnp)
+      : [
+       "f", "fp", "c",
+       ...(typeof tblsRequired !== 'undefined' && Array.isArray(tblsRequired) ? tblsRequired : []),
+       ...(await window.getTableNamesRequiredForPrj(response.fnf, response.fnp))
+      ];
      await dbDexieManager.handleNwTables(null, dbnm, allTblsRequired);
     }
    }
@@ -816,6 +819,12 @@ async function verifyOTP_LO(otp) {
    const modal = bootstrap.Modal.getInstance(document.getElementById(id_of_dv_shoJgnO_to_set_processed_dom_object));
    if (modal) { modal.hide(); }
    if (response.xtra && response.xtra.fn) {
+    let xtraHandled = false;
+    if (typeof window.my1OnXtraLoginResult === 'function') {
+     try {
+      xtraHandled = (await window.my1OnXtraLoginResult(response.xtra)) === true;
+     } catch (e) { console.warn('my1OnXtraLoginResult failed:', e); }
+    }
     const fnName = "hndlRspo" + response.xtra.fn;
     const handler = window[fnName];
     if (typeof handler === 'function') {
@@ -823,7 +832,9 @@ async function verifyOTP_LO(otp) {
      if (maybePromise && typeof maybePromise.then === 'function') {
       await maybePromise;
      }
-    } else { console.log("No success to xtra"); }
+     xtraHandled = true;
+    }
+    if (!xtraHandled) console.log("No success to xtra");
    }
    setTimeout(async () => {
     const activeDb = dbnm || window.dbnm;
@@ -2034,6 +2045,8 @@ async function open_shoJgnO(...args) {
   else { showLogoutOptionLO(); }
   return;
  }
+ var existingLoginModalO = document.getElementById('dv_to_set_open_shoJgnO_processed');
+ if (existingLoginModalO && (existingLoginModalO.classList.contains('show') || existingLoginModalO.style.display === 'block')) return;
 
  let targetElement = document.getElementById(id_of_dv_shoJgnO_to_set_processed_dom_object);
  const modalResult = create_modal_dynamically(id_of_dv_shoJgnO_to_set_processed_dom_object);

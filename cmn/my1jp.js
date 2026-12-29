@@ -770,6 +770,8 @@ async function open_shoJgnP(...args) {
   //if (swtch_2shoInfoInsteadOfLogot_1shoLogout_0shoYouAreAlreadyLoggedIn == 2) { }
   return;
  }
+ var existingLoginModalP = document.getElementById('loginPasswordModal');
+ if (existingLoginModalP && (existingLoginModalP.classList.contains('show') || existingLoginModalP.style.display === 'block')) return;
 
  const { contentElement, modalInstance, modalElement } = create_modal_dynamically('loginPasswordModal');
  const dialog = modalElement.querySelector('.modal-dialog');
@@ -1850,10 +1852,13 @@ async function performLogin(countryCode, mobileNumber, password) {
          dbnm = "my1_in_" + window.appOwner.tn + "_" + my1uzr.mo.replace(/\./g, "_") + "_" + my1uzr.mc + "_" + payload0.fi + "_" + payload0.fk;
          window.dbnm = dbnm;
          if (typeof dbDexieManager !== 'undefined' && typeof dbDexieManager.handleNwTables === 'function') {
-          const allTblsRequired = [
-           ...(typeof tblsRequired !== 'undefined' && Array.isArray(tblsRequired) ? tblsRequired : []),
-           ...(await window.getTableNamesRequiredForPrj(response.fnf, response.fnp))
-          ];
+          const allTblsRequired = (typeof window.my1GetRequiredTables === 'function')
+           ? await window.my1GetRequiredTables(response.fnf, response.fnp)
+           : [
+            "f", "fp", "c",
+            ...(typeof tblsRequired !== 'undefined' && Array.isArray(tblsRequired) ? tblsRequired : []),
+            ...(await window.getTableNamesRequiredForPrj(response.fnf, response.fnp))
+           ];
           await dbDexieManager.handleNwTables(null, dbnm, allTblsRequired);
          }
         }
@@ -1864,6 +1869,12 @@ async function performLogin(countryCode, mobileNumber, password) {
         if (modal) { modal.hide(); }
 
         if (result.xtra && result.xtra.fn) {
+         let xtraHandled = false;
+         if (typeof window.my1OnXtraLoginResult === 'function') {
+          try {
+           xtraHandled = (await window.my1OnXtraLoginResult(result.xtra)) === true;
+          } catch (e) { console.warn('my1OnXtraLoginResult failed:', e); }
+         }
          const fnName = "hndlRspo" + result.xtra.fn;
          const handler = window[fnName];
          if (typeof handler === 'function') {
@@ -1871,7 +1882,9 @@ async function performLogin(countryCode, mobileNumber, password) {
           if (maybePromise && typeof maybePromise.then === 'function') {
            await maybePromise;
           }
-         } else { console.log("No success to xtra"); }
+          xtraHandled = true;
+         }
+         if (!xtraHandled) console.log("No success to xtra");
         }
         setTimeout(async () => {
          const activeDb = dbnm || window.dbnm;
@@ -1892,22 +1905,23 @@ async function performLogin(countryCode, mobileNumber, password) {
            if (typeof hook === 'function') hook(allowedModules);
            else console.warn(hookName + " hook not defined; allowed modules not shown in menu");
           }
-          if (window.__my1jpCaller === "my1ctr") {
-           try {
-            delete window.__my1jpCaller;
-            if (typeof showUserInfoModal === "function") await showUserInfoModal();
-            else if (typeof open_my1ctr === "function") await open_my1ctr("dv_to_set_open_my1ctr_processed", 0, 1, 2);
-           } catch (e) { console.warn('my1ctr re-render failed:', e); }
-          } else {
-           var my1ctrOpen = (typeof admPpModalRefs !== 'undefined' && admPpModalRefs && admPpModalRefs.instance && document.getElementById('admPpModMenu'));
-           if (my1ctrOpen && typeof admPpRenderModMenu === 'function') {
-            try { await admPpRenderModMenu(); }
-            catch (e) { console.warn('admPp menu refresh failed:', e); }
-           }
+         }
+         var calledByMy1ctr = (window.__my1jpCaller === "my1ctr");
+         if (calledByMy1ctr) {
+          try {
+           delete window.__my1jpCaller;
+           if (typeof showUserInfoModal === "function") await showUserInfoModal();
+           else if (typeof open_my1ctr === "function") await open_my1ctr("dv_to_set_open_my1ctr_processed", 0, 1, 2);
+          } catch (e) { console.warn('my1ctr re-render failed:', e); }
+         } else {
+          var my1ctrOpen = (typeof admPpModalRefs !== 'undefined' && admPpModalRefs && admPpModalRefs.instance && document.getElementById('admPpModMenu'));
+          if (my1ctrOpen && typeof admPpRenderModMenu === 'function') {
+           try { await admPpRenderModMenu(); }
+           catch (e) { console.warn('admPp menu refresh failed:', e); }
           }
          }
          try {
-          if (swtch_2showMy1ctrOnLogin_1showOtherDynamicly_0normalNoOpenAny && swtch_2showMy1ctrOnLogin_1showOtherDynamicly_0normalNoOpenAny == 2) {
+          if (!calledByMy1ctr && swtch_2showMy1ctrOnLogin_1showOtherDynamicly_0normalNoOpenAny && swtch_2showMy1ctrOnLogin_1showOtherDynamicly_0normalNoOpenAny == 2) {
            var my1ctrArgs = ['dv_to_set_open_my1ctr_processed', 0, 1, 2, swtch_2showMy1ctrOnLogin_1showOtherDynamicly_0normalNoOpenAny];
            var my1ctrId = null;
            try { my1ctrId = getCacheId('my1ctr.js'); } catch (e) { my1ctrId = null; }

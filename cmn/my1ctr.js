@@ -398,6 +398,18 @@ async function admPpRenderModMenu() {
       h: hVal
     });
   });
+  var fnOnLpInfo = null;
+  try {
+    if (typeof window.my1GetFnOnLpInfo === 'function') fnOnLpInfo = window.my1GetFnOnLpInfo();
+  } catch (e) { fnOnLpInfo = null; }
+  if (fnOnLpInfo && fnOnLpInfo.afterSuccessFn) {
+    allowed.push({
+      b: 'Auto Reply Status',
+      c: 'fa-bell',
+      d: '__my1FnOnLpSuccess',
+      e: '#0d6efd'
+    });
+  }
   if (window[my1uzr && my1uzr.worknOnPg]) window[my1uzr.worknOnPg].allowedModulesMenuItems = allowed;
   var mods = allowed;
   if (!mods.length) { menuEl.innerHTML = ''; return; }
@@ -416,6 +428,13 @@ async function admPpRenderModMenu() {
     btn.addEventListener('click', async function () {
       var action = btn.dataset.action;
       if (admPpModalRefs.instance) admPpModalRefs.instance.hide();
+      if (action === '__my1FnOnLpSuccess') {
+        if (typeof window.my1InvokeFnOnLpSuccess === 'function') {
+          try { await window.my1InvokeFnOnLpSuccess(); }
+          catch (e) { console.warn('fnOnLp invoke failed:', e); }
+        }
+        return;
+      }
       if (action === 'manageTables') {
         if (!(window[my1uzr && my1uzr.worknOnPg] && window[my1uzr.worknOnPg].admPp_f) ||
             !(window[my1uzr && my1uzr.worknOnPg] && window[my1uzr.worknOnPg].admPp_fp)) await AdmPpLoadPermData();
@@ -456,11 +475,20 @@ async function admPpRenderModMenu() {
   const pageTarget = pageTargetId ? document.getElementById(pageTargetId) : null;
   let contentElement, modalInstance, modalElement, mContent;
   if (pageTarget) {
-    pageTarget.innerHTML = '';
-    contentElement = pageTarget;
+    var pageRoot = pageTarget;
+    if (pageTarget === document.body) {
+      pageRoot = pageTarget.querySelector('#admPpPageRoot');
+      if (!pageRoot) {
+        pageRoot = document.createElement('div');
+        pageRoot.id = 'admPpPageRoot';
+        pageTarget.appendChild(pageRoot);
+      }
+    }
+    pageRoot.innerHTML = '';
+    contentElement = pageRoot;
     modalInstance = null;
-    modalElement = pageTarget;
-    mContent = pageTarget;
+    modalElement = pageRoot;
+    mContent = pageRoot;
   } else {
     const created = create_modal_dynamically('user_info');
     contentElement = created.contentElement;
@@ -500,14 +528,15 @@ async function admPpRenderModMenu() {
  contentElement.innerHTML = `
 <div class="modal-header" style="position:sticky; top:0; z-index:5; background:${theme.headerBg};">
 <div class="ms-3 mt-1">
+  <button type="button" id="admPpBtnProfile" class="btn btn-outline-secondary btn-sm me-1" title="Profile" aria-label="Profile"><i class="fa-solid fa-user"></i></button>
   <button type="button" id="admPpBtnProxy" class="btn btn-outline-success btn-sm">Proxy</button>
   <button type="button" id="admPpBtnPermissions" class="btn btn-outline-primary btn-sm ms-1">Permissions</button>
-  <button type="button" class="btn btn-outline-danger btn-sm ms-1 bg-white" onclick="logPout()">Logout</button>
+  <button type="button" id="admPpBtnLogout" class="btn btn-outline-danger btn-sm ms-1 bg-white d-none" onclick="logPout()">Logout</button>
 </div>
  <!--h5 class="modal-title mb-0">User  Information</h5-->
  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 </div>
-<div id="admPp_view_profile" class="px-3 pb-2 pt-2" style="background:${theme.headerBg};">
+<div id="admPp_view_profile" class="px-3 pb-2 pt-2 d-none" style="background:${theme.headerBg};">
  <div style="background:#fff; border:1px solid #6c757d; border-radius:14px; box-shadow:0 2px 12px rgba(36,27,69,.07); padding:16px; min-height:96px; display:flex; align-items:center;">
   <div style="display:flex; align-items:center; gap:16px; width:100%;">
    <div class="d-flex flex-column align-items-center justify-content-center flex-shrink-0" style="gap:4px;">
@@ -550,6 +579,17 @@ admPpState.view = 'profile';
   admPpState.selectedUser = null;
   admPpGvPrmOnlyPermitted = false;
 
+ try {
+  if (new URLSearchParams(window.location.search).has('shoLogOut')) {
+   const loEl = contentElement.querySelector('#admPpBtnLogout');
+   if (loEl) loEl.classList.remove('d-none');
+  }
+ } catch (e) { }
+ const bprofEl = contentElement.querySelector('#admPpBtnProfile');
+ if (bprofEl) bprofEl.addEventListener('click', () => {
+   const profEl = contentElement.querySelector('#admPp_view_profile');
+   if (profEl) profEl.classList.toggle('d-none');
+ });
  const bpEl = contentElement.querySelector('#admPpBtnProxy');
   const btEl = contentElement.querySelector('#admPpBtnPermissions');
  if (bpEl) bpEl.addEventListener('click', () => { if (admPpState.view !== 'proxy') AdmPpSetView('proxy'); });
@@ -1470,7 +1510,9 @@ document.addEventListener('DOMContentLoaded', function () {
 // so other projects that share my1e3.js keep working unchanged.
 (async function autoOpenMy1ctrIfRequested() {
   try {
-    if (window.__chkLgIn !== '1') return;
+    var cstDefault = false;
+    try { cstDefault = (window.ownr_pj === 'cst'); } catch (e) { }
+    if (window.__chkLgIn !== '1' && !cstDefault) return;
 
     // Make sure the body exists before appending a modal (this file may load from <head>).
     if (!document.body) {
@@ -1490,6 +1532,11 @@ document.addEventListener('DOMContentLoaded', function () {
     var loginArgs = ['dv_to_set_open_shoJgnP_processed', 0, 1, 2, swtch_2showMy1ctrOnLogin_1showOtherDynamicly_0normalNoOpenAny];
     var loginId = null;
     try { loginId = getCacheId('my1jp.js'); } catch (e) { loginId = null; }
+    var existingLoginModal = document.getElementById('loginPasswordModal');
+    if (existingLoginModal && (existingLoginModal.classList.contains('show') || existingLoginModal.style.display === 'block')) {
+      window.__my1jpCaller = 'my1ctr';
+      return;
+    }
     if (loginId != null && typeof loadExe2Fn === 'function') {
       window.__my1jpCaller = 'my1ctr';
       await loadExe2Fn(loginId, loginArgs, [1]);

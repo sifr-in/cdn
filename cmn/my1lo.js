@@ -780,7 +780,14 @@ async function verifyOTP_LO(otp) {
     const dbnm = "my1_in_" + window.appOwner.tn + "_" + my1uzr.mo.replace(/\./g, "_") + "_" + my1uzr.mc + "_" + payload0.fi + "_" + payload0.fk;
     window.dbnm = dbnm;
     if (typeof dbDexieManager !== 'undefined' && typeof dbDexieManager.handleNwTables === 'function') {
-     await dbDexieManager.handleNwTables(null, dbnm, typeof tblsRequired !== 'undefined' ? tblsRequired : ["f", "fp"]);
+     const allTblsRequired = (typeof window.my1GetRequiredTables === 'function')
+      ? await window.my1GetRequiredTables(result.fnf, result.fnp)
+      : [
+       "f", "fp", "c",
+       ...(typeof tblsRequired !== 'undefined' && Array.isArray(tblsRequired) ? tblsRequired : []),
+       ...(await window.getTableNamesRequiredForPrj(result.fnf, result.fnp))
+      ];
+     await dbDexieManager.handleNwTables(null, dbnm, allTblsRequired);
     }
    }
    if (typeof releaseWakeLock === 'function') { releaseWakeLock(); }
@@ -792,6 +799,12 @@ async function verifyOTP_LO(otp) {
    const modal = bootstrap.Modal.getInstance(document.getElementById(id_of_dv_shoLgnO_to_set_processed_dom_object));
    if (modal) { modal.hide(); }
    if (result.xtra && result.xtra.fn) {
+    let xtraHandled = false;
+    if (typeof window.my1OnXtraLoginResult === 'function') {
+     try {
+      xtraHandled = (await window.my1OnXtraLoginResult(result.xtra)) === true;
+     } catch (e) { console.warn('my1OnXtraLoginResult failed:', e); }
+    }
     const fnName = "hndlRspo" + result.xtra.fn;
     const handler = window[fnName];
     if (typeof handler === 'function') {
@@ -799,7 +812,9 @@ async function verifyOTP_LO(otp) {
      if (maybePromise && typeof maybePromise.then === 'function') {
       await maybePromise;
      }
-    } else { console.log("No success to xtra"); }
+     xtraHandled = true;
+    }
+    if (!xtraHandled) console.log("No success to xtra");
    }
    setTimeout(async () => {
     if (typeof dbDexieManager !== 'undefined' && typeof dbDexieManager.handleNwTables === 'function') {
