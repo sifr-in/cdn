@@ -2399,6 +2399,22 @@ box-sizing: border-box;
   const blob = await new Promise(resolve => {
    canvas.toBlob(resolve, 'image/jpeg', 0.95);
   });
+  if (!blob) throw new Error('Could not create image');
+
+  // Native Android/iOS hosts cannot download blob URLs from WebView.
+  if (typeof window.my1DeliverBlob === 'function') {
+   const delivery = await window.my1DeliverBlob(blob, {
+    filename: filename + '.jpg',
+    mime: 'image/jpeg',
+    title: 'Invoice',
+    text: `Invoice ${data.curr_bill_info.g} from ${ensureUTF(data.clientConfig.printCompNm)}`,
+    action: 'share'
+   });
+   if (delivery.method === 'native') createToast('Image ready to share', 'success');
+   else if (delivery.method === 'share') createToast('Image shared successfully!', 'success');
+   else if (delivery.method !== 'share-cancelled') createToast('Image downloaded successfully!', 'success');
+   return;
+  }
 
   // Try to use Web Share API for mobile devices
   if (navigator.share) {

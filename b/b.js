@@ -588,9 +588,9 @@ function formatShortDisplay(val) {
  };
  const addItemModule = addItemModules[billingModule] || addItemModules[0];
  const bePrModules = {
-  1: { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@9f56004/b/bePr.js" },
-  2: { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/bePr2.js" },
-  3: { u: "https://cdn.jsdelivr.net/gh/sifr-in/cdn@70795ad/b/bePr3.js" }
+  1: { u: "/local-cdn/b/bePr.js" },
+  2: { u: "/local-cdn/b/bePr2.js" },
+  3: { u: "/local-cdn/b/bePr3.js" }
  };
  const bePrModuleSelected = bePrModules[bePrModule] || bePrModules[2];
  csh1.push(

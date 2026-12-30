@@ -371,6 +371,114 @@ window.my1ShareApp = function (opts) {
 // from lazily loaded app files; the core now provides it from boot.
 window.shareApp = window.my1ShareApp;
 
+// Native file delivery bridge. Android WebViews cannot download blob URLs or
+// open a blob PDF in a new tab, especially inside the floating overlay. The
+// bridge accepts (base64, filename, mime, action) where action is
+// share | open | save; iOS can expose a my1File message handler with the same
+// payload. Returns null when no native bridge is available.
+window.my1NativeFileBridge = function () {
+ var names = ['My1Floating', 'My1App'];
+ for (var i = 0; i < names.length; i++) {
+  try {
+   var candidate = window[names[i]];
+   if (candidate && typeof candidate.deliverFile === 'function') return candidate;
+  } catch (e) { }
+ }
+ try {
+  if (typeof Android !== 'undefined' && Android && typeof Android.deliverFile === 'function') return Android;
+ } catch (e) { }
+ try {
+  var ios = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.my1File;
+  if (ios && typeof ios.postMessage === 'function') {
+   return {
+    deliverFile: function (base64, filename, mime, action) {
+     ios.postMessage({ base64: base64, filename: filename, mime: mime, action: action });
+     return true;
+    }
+   };
+  }
+ } catch (e) { }
+ return null;
+};
+window.my1HasNativeFileBridge = function () {
+ return !!window.my1NativeFileBridge();
+};
+
+function my1BlobToBase64(blob) {
+ return new Promise(function (resolve, reject) {
+  try {
+   var reader = new FileReader();
+   reader.onload = function () {
+    var data = String(reader.result || '');
+    var comma = data.indexOf(',');
+    resolve(comma >= 0 ? data.slice(comma + 1) : data);
+   };
+   reader.onerror = function () { reject(reader.error || new Error('Could not read file')); };
+   reader.readAsDataURL(blob);
+  } catch (e) { reject(e); }
+ });
+}
+
+// Deliver a generated Blob (JPG/PDF) to the host. Chrome/PWA keeps the
+// existing Web Share / new-tab / download order. Native hosts get the file
+// first because anchor downloads and window.open do not work in Android
+// WebView / the floating window.
+// opts: { filename, mime, title, text, action, targetWindow }
+window.my1DeliverBlob = async function (blob, opts) {
+ opts = opts || {};
+ var filename = String(opts.filename || ('file_' + Date.now()));
+ var mime = String(opts.mime || (blob && blob.type) || 'application/octet-stream');
+ var action = String(opts.action || 'share').toLowerCase();
+ var title = opts.title || 'Invoice';
+ var text = opts.text || '';
+ var targetWindow = opts.targetWindow || null;
+
+ var bridge = window.my1NativeFileBridge();
+ if (bridge) {
+  var base64 = await my1BlobToBase64(blob);
+  var accepted = false;
+  try {
+   accepted = bridge.deliverFile(base64, filename, mime, action);
+  } catch (e) {
+   console.warn('my1DeliverBlob: native file bridge failed', e);
+  }
+  if (accepted === false) throw new Error('Could not hand the file to the app');
+  return { method: 'native', handled: true, action: action };
+ }
+
+ if (action === 'share' && typeof File === 'function' && navigator.share && navigator.canShare) {
+  try {
+   var file = new File([blob], filename, { type: mime });
+   var shareData = { title: title, text: text, files: [file] };
+   if (navigator.canShare(shareData)) {
+    await navigator.share(shareData);
+    return { method: 'share', handled: true, action: action };
+   }
+  } catch (e) {
+   if (e && e.name === 'AbortError') return { method: 'share-cancelled', handled: true, action: action };
+   console.warn('my1DeliverBlob: share failed, falling back', e);
+  }
+ }
+
+ var url = URL.createObjectURL(blob);
+ if (action === 'open' && targetWindow && !targetWindow.closed) {
+  try {
+   targetWindow.location.href = url;
+   setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) { } }, 60000);
+   return { method: 'tab', handled: true, action: action };
+  } catch (e) { }
+ }
+
+ var link = document.createElement('a');
+ link.download = filename;
+ link.href = url;
+ document.body.appendChild(link);
+ link.click();
+ link.remove();
+ setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) { } }, action === 'open' ? 60000 : 1500);
+ return { method: 'download', handled: true, action: action };
+};
+
 var escapeHTML = function (str) {
  if (str == null) return '';
  var div = document.createElement('div');
@@ -441,8 +549,47 @@ function my1SetModalLayer(modal, syncBackdrop) {
  if (syncBackdrop) my1SetBackdropLayer(z);
  return z;
 }
+// Keep a modal's own backdrop one layer below it. Bootstrap appends the
+// backdrop synchronously inside show(); using the instance's backdrop avoids
+// relying on DOM order when several modals are stacked.
+function my1SyncBackdropLayer(modal) {
+ if (!modal) return;
+ var z = parseInt(modal.style.zIndex, 10);
+ if (!isFinite(z)) return;
+ var bd = null;
+ try {
+  if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+   var inst = bootstrap.Modal.getInstance(modal);
+   if (inst && inst._backdrop && inst._backdrop._element && inst._backdrop._element.style) {
+    bd = inst._backdrop._element;
+   }
+  }
+ } catch (e) { }
+ if (bd) {
+  bd.style.zIndex = String(z - 1);
+  return;
+ }
+ my1SetBackdropLayer(z - 1);
+}
+// True while any Bootstrap modal is open or still opening/closing. Bootstrap
+// 5.3.8 adds .modal.show only after the backdrop fade, so checking only for
+// .modal.show treats a freshly opening modal as orphan and strips its backdrop.
+function my1ModalIsActive() {
+ if (document.querySelector('.modal.show')) return true;
+ try {
+  if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+   var els = document.querySelectorAll('.modal');
+   for (var i = 0; i < els.length; i++) {
+    var inst = bootstrap.Modal.getInstance(els[i]);
+    if (inst && (inst._isShown || inst._isTransitioning)) return true;
+   }
+  }
+ } catch (e) { }
+ return false;
+}
 window.my1NextLayer = my1NextLayer;
 window.my1SetModalLayer = my1SetModalLayer;
+window.my1SyncBackdropLayer = my1SyncBackdropLayer;
 
 // Live image preview: mark any <img data-my1img-preview> to follow my1img edits.
 document.addEventListener('my1img-preview', function (e) {
@@ -501,6 +648,9 @@ function setupWakeLockVisibilityHandler() {
 }
 
 function attachModalListeners() {
+ if (window.__my1ModalListenersAttached) return;
+ window.__my1ModalListenersAttached = true;
+
  // Listen for Bootstrap modal show events
  document.addEventListener('show.bs.modal', function (event) {
   const modal = event.target;
@@ -518,13 +668,15 @@ function attachModalListeners() {
     modalStack: [...modalStack]
    }, '');
   }
+
+  // Bootstrap appends the backdrop right after this event; move it below the
+  // modal before the first paint so CSS z-index (1050) can never cover it.
+  setTimeout(function () { my1SyncBackdropLayer(modal); }, 0);
  });
 
  // Bootstrap creates the backdrop after show; keep it one layer below its modal.
  document.addEventListener('shown.bs.modal', function (event) {
-  var modal = event.target;
-  var z = parseInt(modal.style.zIndex, 10);
-  if (isFinite(z)) my1SetBackdropLayer(z - 1);
+  my1SyncBackdropLayer(event.target);
  });
 
  // Listen for Bootstrap modal hide events
@@ -533,6 +685,7 @@ function attachModalListeners() {
   removeModalFromStack(modalId);
  });
 }
+attachModalListeners();
 
 function removeModalFromStack(modalId) {
  const index = modalStack.indexOf(modalId);
@@ -820,11 +973,12 @@ async function loadCshScriptsSequentially(...scriptRefs) {
 }
 
 function getNextCshId() {
- if (!window[my1uzr.worknOnPg].cach || window[my1uzr.worknOnPg].cach.length === 0) {
+ const csh = window[my1uzr.worknOnPg] && window[my1uzr.worknOnPg].csh;
+ if (!Array.isArray(csh) || csh.length === 0) {
   return 1;
  }
  // Get the highest 'a' value and increment
- const maxA = Math.max(...window[my1uzr.worknOnPg].cach.map(item => item.a));
+ const maxA = Math.max(0, ...csh.map(item => Number(item.a) || 0));
  return maxA + 1;
 }
 var __loadExe2FnInflight =
@@ -3189,13 +3343,17 @@ function areAnyModalsOpen() {
 
 function cleanupOrphanModalBackdrops() {
  try {
-  var openModal = document.querySelector('.modal.show');
-  if (!openModal) {
-   document.querySelectorAll('.modal-backdrop').forEach(function (el) { el.remove(); });
-   document.body.classList.remove('modal-open');
-   document.body.style.removeProperty('overflow');
-   document.body.style.removeProperty('padding-right');
+  if (my1ModalIsActive()) {
+   // A lower stacked modal is still open; keep the page locked.
+   if (document.body && !document.body.classList.contains('modal-open')) {
+    document.body.classList.add('modal-open');
+   }
+   return;
   }
+  document.querySelectorAll('.modal-backdrop').forEach(function (el) { el.remove(); });
+  document.body.classList.remove('modal-open');
+  document.body.style.removeProperty('overflow');
+  document.body.style.removeProperty('padding-right');
  } catch (e) { /* ignore */ }
 }
 window.cleanupOrphanModalBackdrops = cleanupOrphanModalBackdrops;
@@ -3206,7 +3364,7 @@ if (typeof document !== 'undefined' && !window.__orphanBackdropListenerSet) {
  }, true);
  if (typeof MutationObserver === 'function') {
   var __backdropObserver = new MutationObserver(function () {
-   if (!document.querySelector('.modal.show')) cleanupOrphanModalBackdrops();
+   cleanupOrphanModalBackdrops();
   });
   // This file is loaded in <head>, so document.body may still be null here.
   var __attachBackdropObserver = function () {
@@ -3938,7 +4096,7 @@ function pageLoader(on = true) {
  loader.style.display = on ? "flex" : "none";
 }
 
-function pushCsh(u, c, r) {
+function pushCsh(u, c, r, a) {
   u = mrResolveCdnUrl(u);
  const pg = window[my1uzr.worknOnPg];
  if (!pg) return null;
@@ -3946,6 +4104,28 @@ function pushCsh(u, c, r) {
  const csh = pg.csh;
  const norm = s => String(s).replace(/\.min(?=\.js$)/i, "");
  const key = norm(u);
+
+ // Explicit ID (4th argument): honour the caller's cache id so menu
+ // functions keep pointing at the same module (b/o/rm rely on this).
+ const hasA = a !== undefined && a !== null && a !== '' && !isNaN(Number(a));
+ const wantA = hasA ? Number(a) : null;
+ if (hasA) {
+  const byA = csh.find(x => Number(x.a) === wantA);
+  if (byA && typeof byA.u === 'string' && norm(byA.u) === key) {
+   if (c !== undefined) byA.c = c;
+   if (r !== undefined) byA.r = r;
+   return byA.a;
+  }
+  const byUrl = csh.find(x => typeof x.u === 'string' && norm(x.u) === key);
+  if (byUrl) {
+   byUrl.a = wantA;
+   if (c !== undefined) byUrl.c = c;
+   if (r !== undefined) byUrl.r = r;
+   return byUrl.a;
+  }
+  csh.push({ a: wantA, u, c, r });
+  return wantA;
+ }
 
  const existing = csh.find(x => typeof x.u === 'string' && norm(x.u) === key);
  if (existing) {

@@ -1325,13 +1325,28 @@
    if (!blob) throw new Error('Could not create image');
 
    const filename = String(data.filename || ('invoice_' + Date.now())).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+   const shareText = 'Invoice ' + data.curr_bill_info.g + ' from ' + ensureUTF(data.clientConfig.printCompNm);
+
+   if (typeof window.my1DeliverBlob === 'function') {
+    const delivery = await window.my1DeliverBlob(blob, {
+     filename: filename + '.jpg',
+     mime: 'image/jpeg',
+     title: 'Invoice',
+     text: shareText,
+     action: 'share'
+    });
+    if (delivery.method === 'native') createToast('Image ready to share', 'success');
+    else if (delivery.method === 'share') createToast('Image shared successfully!', 'success');
+    else if (delivery.method !== 'share-cancelled') createToast('Image downloaded successfully!', 'success');
+    return;
+   }
 
    if (navigator.share && navigator.canShare) {
     try {
      const file = new File([blob], filename + '.jpg', { type: 'image/jpeg' });
      const shareData = {
       title: 'Invoice',
-      text: 'Invoice ' + data.curr_bill_info.g + ' from ' + ensureUTF(data.clientConfig.printCompNm),
+      text: shareText,
       files: [file]
      };
      if (navigator.canShare(shareData)) {
@@ -1423,6 +1438,22 @@
 
    const blob = pdf.output('blob');
    if (!blob) throw new Error('Could not create PDF');
+
+   if (typeof window.my1DeliverBlob === 'function') {
+    const delivery = await window.my1DeliverBlob(blob, {
+     filename: filename + '.pdf',
+     mime: 'application/pdf',
+     title: 'Invoice',
+     text: 'Invoice ' + data.curr_bill_info.g + ' from ' + ensureUTF(data.clientConfig.printCompNm),
+     action: 'open',
+     targetWindow: targetWindow
+    });
+    if (delivery.method === 'native') createToast('PDF opened', 'success');
+    else if (delivery.method === 'tab') createToast('PDF opened in a new tab', 'success');
+    else createToast('PDF downloaded successfully!', 'success');
+    return;
+   }
+
    pdfUrl = URL.createObjectURL(blob);
 
    if (targetWindow && !targetWindow.closed) {
@@ -1674,8 +1705,10 @@
    contentElement.querySelector('#beprPaperBtn').addEventListener('click', () => openPaperModal(refs));
    contentElement.querySelector('#beprStyleBtn').addEventListener('click', () => openStyleModal(refs));
    contentElement.querySelector('#beprPdfBtn').addEventListener('click', event => {
-    // Open the tab during the click gesture so browsers do not treat it as a popup.
-    const targetWindow = window.open('', '_blank');
+    // Native hosts open/share the finished PDF themselves; only browsers need
+    // a tab opened synchronously during the click to avoid popup blocking.
+    const hasNativeFile = !!(window.my1HasNativeFileBridge && window.my1HasNativeFileBridge());
+    const targetWindow = hasNativeFile ? null : window.open('', '_blank');
     if (targetWindow) {
      try {
       targetWindow.document.write('<title>Generating PDF...</title><p style="font-family:system-ui,sans-serif;padding:24px;color:#495057">Generating PDF...</p>');
