@@ -23,7 +23,7 @@
 
  //clean temporary payload keys after an admin request (missing in the CDN build)
  function admClear() {
-  try { ["x1", "x2", "x3", "la", "vw", "drml", "cd"].forEach(function (k) { delete payload0[k]; }); } catch (eC) { }
+  try { ["x1", "x2", "x3", "la", "vw", "drml", "cd", "gfn"].forEach(function (k) { delete payload0[k]; }); } catch (eC) { }
  }
  var muRows_ = [];      // local "mu" table (unlock records): used count = rows where mu.e == mr.e
  var cardsView_ = 1;    // admin profile list: 1 = card view, 0 = table view (persisted); default = cards
@@ -242,7 +242,7 @@
 
  // ---------------------------------------------------------------
  {
-  try { ["x1", "x2", "x3", "la", "vw", "drml", "cd"].forEach(function (k) { delete payload0[k]; }); } catch (eC) { }
+  try { ["x1", "x2", "x3", "la", "vw", "drml", "cd", "gfn"].forEach(function (k) { delete payload0[k]; }); } catch (eC) { }
  }
 
  function maxDate(tbs) {
@@ -904,12 +904,13 @@
  async function updateStatus(p, val) {
   try {
    if (typeof clearPayload0 === "function") { clearPayload0(); }
-   payload0.fn = 63;
+   payload0.fn = 133;
    payload0.la = await maxDate([{ tb: "mr" }]);
    payload0.x1 = p.a;
-   payload0.x2 = { e: p.e, f: p.f, d: val };
-   payload0.ul = "2/0f.php";
-   payload0.gt = 2;
+   payload0.x2 = { e: p.e, d: val };
+   payload0.ul = "2/0v.php";
+   payload0.gt = 8;
+   payload0.gfn = 60;
    var r = await fnj4(null, payload0, 1, 1, null, 20000, 1, 1);
    //var r = await fnj4("https://my1.in/2/f.php", payload0, 1, true, null, 20000, 0, 1, 1, 1);
    admClear();

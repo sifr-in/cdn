@@ -2075,6 +2075,12 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
   } else {
    base = blankDefaultSelections(setDfltCaste(applyDefaultValues(defaultProfileData())));
   }
+  // Admin add/update share the ent-ind picker for the profile's e value.
+  if (adminMode && isUpdate) {
+   var curE = baseVal(base, "e");
+   rgAdmEntIndId = (curE !== undefined && curE !== null && String(curE).trim() !== "") ? curE : null;
+   rgAdmEntIndName = rgAdmEntIndId ? ("Ent-ind #" + rgAdmEntIndId) : "";
+  }
 
   var rules = resolveValidationRules(P, C);
   //g is rendered as a split [date][time] control; collectData emits "yyyy-mm-dd HH:MM",
@@ -2167,7 +2173,13 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
     ? Cfg.statusMapingAllFromOne
     : (BUILTIN_LISTS.entryStatus || []);
    var curStatus = isUpdate ? String(baseVal(base, "d")) : "1";
-   adminStatusHtml = '<div class="rg-field full" data-key="d">' +
+   var entText = rgAdmEntIndId ? (rgAdmEntIndName || ("Ent-ind #" + rgAdmEntIndId)) : "Select ent-ind";
+   var adminEntHtml = '<div class="rg-field full" data-key="e">' +
+    '<span class="rg-label">' + esc(labelText(map, "e")) + '</span>' +
+    '<div class="rg-inwrap"><button type="button" class="rg-btn rg-btn-white" id="rgAdmEntIndBtn" onclick="window.mrAdminPickEntInd()">' +
+    '<i class="fa-solid fa-user-tie"></i><span>' + esc(entText) + '</span></button></div>' +
+    '<span class="rg-err"></span></div>';
+   adminStatusHtml = adminEntHtml + '<div class="rg-field full" data-key="d">' +
     '<span class="rg-label">Status</span>' +
     '<div class="rg-inwrap"><select class="rg-in" data-name="d">' +
     stList.map(function (o) {
@@ -2202,7 +2214,6 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
     '<div class="rg-actions' + (showRemove ? ' rg-actions-row' : '') + '">' +
     (showRemove ? '<button type="button" class="rg-btn rg-btn-white bg-danger text-white" id="rgRegRemove">' +
      '<i class="fa-solid fa-trash"></i><span>Remove</span></button>' : '') +
-    (adminMode && !isUpdate ? '<button type="button" class="rg-btn rg-btn-white" id="rgAdmEntIndBtn" onclick="window.mrAdminPickEntInd()"><i class="fa-solid fa-user-tie"></i><span>(create) select ent-ind</span></button>' : '') +
     '<button type="submit" class="rg-btn rg-btn-main ' + (isUpdate ? 'rg-btn-update' : 'rg-btn-add') + '" id="rgRegSend">' +
     '<i class="fa-solid fa-check"></i><span>' + sendLabel + "</span></button>" +
     "</div>") +
@@ -3573,16 +3584,17 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
    ["h", "i", "r", "a1", "a8", "b1"].forEach(function (k) {
     if (out[k] !== undefined) out[k] = cleanNumericProperty(out[k], k);
    });
-   if (adminMode && !isUpdate && !rgAdmEntIndId) { showMsg("err", "Please select an ent-ind."); return; }
+   if (adminMode && !rgAdmEntIndId) { showMsg("err", "Please select an ent-ind."); return; }
    setSending(true);
 
    try {
     if (typeof clearPayload0 === "function") clearPayload0();
-    payload0.fn = (adminMode && !isUpdate) ? 131 : (adminMode ? 63 : 68);
-    if (payload0.fn === 131) {
-     payload0.x3 = rgAdmEntIndId;
+    payload0.fn = (adminMode && !isUpdate) ? 131 : (adminMode ? 133 : 68);
+    if (adminMode) {
      out.e = rgAdmEntIndId; // ent-ind id used as the profile's "e"
-     out.f = 0;
+     out.f = 1;
+     if (!isUpdate) payload0.x3 = rgAdmEntIndId;
+     payload0.gfn = 60; // gate 8 permission/expiry/fp1 are read from fn 60
     }
     if (typeof dbDexieManager !== "undefined" && dbDexieManager &&
      typeof dbDexieManager.getMaxDateRecords === "function" &&
@@ -3596,8 +3608,8 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
     if (C.drml) payload0.drml = C.drml;
     payload0.ul = payload0.fn === 68
      ? "3/0e.php"
-     : (payload0.fn === 131 ? "2/0v.php" : `2/${adminMode && !isUpdate ? "0f" : "0c"}.php`);
-    payload0.gt = payload0.fn === 68 ? 3 : (payload0.fn === 131 ? 8 : 2);
+     : (adminMode ? "2/0v.php" : "2/0c.php");
+    payload0.gt = payload0.fn === 68 ? 3 : (adminMode ? 8 : 2);
     var resp = await fnj4(null, payload0, 1, 1, null, 20000, 2, 1);
     //var resp = await fnj4(endpoint, payload0, 1, true, null, 20000, 0, 2, 1, 1);
     var hRsp = window["hndlRspo" + payload0.fn] || window.hndlRspo68;
@@ -3605,7 +3617,7 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
    } catch (err) {
     window.showelsemodal("Failed to save: " + resp.ms || ((err && err.message) || err));
    } finally {
-    try { delete payload0.x2; delete payload0.x1; delete payload0.la; delete payload0.drml; } catch (eX) { }
+    try { delete payload0.x2; delete payload0.x1; delete payload0.la; delete payload0.drml; delete payload0.gfn; } catch (eX) { }
     setSending(false);
    }
   });
@@ -3676,6 +3688,7 @@ const defnTabsToUs = { s: [2, 3], de: 2 };
  };
  window.hndlRspo63 = window.hndlRspo62;
  window.hndlRspo131 = window.hndlRspo62;
+ window.hndlRspo133 = window.hndlRspo62;
 
 // Admin-add: pick the ent-ind (owner) for the new profile.
 window.mrAdminPickEntInd = function () {

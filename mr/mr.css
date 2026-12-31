@@ -469,6 +469,14 @@ input.form-control.is-invalid:focus{ box-shadow:0 0 0 3px rgba(163,49,32,.2); }
 }
 .drawer-menu-item{ font-size:.92rem; transition:background-color .2s ease, transform .2s ease; }
 .drawer-menu-item:hover{ background:var(--mr-primary-050) !important; }
+#mobileDrawer{ top:var(--mr-drawer-top, 0px); height:var(--mr-drawer-height, 100%); overscroll-behavior:contain; }
+#drawerMenuContainer{ overscroll-behavior:contain; }
+.drawer-menu-item--toggle .drawer-menu-chevron{ transition:transform .2s ease; }
+.drawer-menu-item--toggle.is-open .drawer-menu-chevron{ transform:rotate(90deg); }
+.drawer-submenu{ display:none; }
+.drawer-submenu.is-open{ display:block; }
+.drawer-menu-item--sub{ padding:12px 20px 12px 48px !important; font-size:.88rem; }
+.drawer-menu-item--sub .drawer-menu-chevron{ display:none; }
 
 #mr-navbar{
   position:fixed; top:0; left:0; right:0; z-index:1030;

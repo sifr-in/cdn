@@ -88,19 +88,41 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
  drawer.id = 'mobileDrawer';
  drawer.style.cssText = `
         position: fixed;
-        top: 0;
+        top: var(--mr-drawer-top, 0px);
         ${position === 'left' ? 'left: -100%;' : 'right: -100%;'}
         width: 85%;
         max-width: 320px;
-        height: 100%;
+        height: var(--mr-drawer-height, 100%);
         background: linear-gradient(135deg, var(--surface) 0%, var(--gold-pale) 100%);
         overflow-y: auto;
+        overscroll-behavior: contain;
         transition: ${position === 'left' ? 'left' : 'right'} 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
         box-shadow: 4px 0 25px rgba(78, 12, 35, 0.2);
         display: flex;
         flex-direction: column;
         display: none;
     `;
+
+ // Keep the drawer's top edge below the fixed title bar while it is visible,
+ // and let it use the full viewport when the title bar is hidden on scroll.
+ function syncDrawerTop() {
+  const nav = document.getElementById('mr-navbar');
+  let offset = 0;
+  if (nav && !nav.classList.contains('nav-hidden')) {
+   const h = nav.getBoundingClientRect().height;
+   if (h > 0) offset = Math.round(h);
+  }
+  drawer.style.setProperty('--mr-drawer-top', offset + 'px');
+  drawer.style.setProperty('--mr-drawer-height', offset > 0 ? 'calc(100% - ' + offset + 'px)' : '100%');
+ }
+ const navEl = document.getElementById('mr-navbar');
+ let navClassObserver = null;
+ if (navEl && typeof MutationObserver === 'function') {
+  navClassObserver = new MutationObserver(syncDrawerTop);
+  navClassObserver.observe(navEl, { attributes: true, attributeFilter: ['class', 'style'] });
+ }
+ window.addEventListener('resize', syncDrawerTop);
+ window.addEventListener('orientationchange', syncDrawerTop);
 
  // Ask core for the next layer so the drawer stacks above current overlays.
  if (typeof window.my1NextLayer === "function") {
@@ -344,27 +366,7 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
     })();
    }
   },
-  {
-   title: 'About Us',
-   icon: 'fas fa-info-circle',
-   color: '#6c757d',
-   onClick: () => {
-    (async () => {
-     await loadExe2Fn("abot.js", [window[my1uzr.worknOnPg].appInfo], [1]);
-    })();
-   }
-  },
   /* Privacy / Terms / Refund removed: they live in the footer only */
-  {
-   title: 'Child Safety Policy',
-   icon: 'fas fa-child',
-   color: '#6c757d',
-   onClick: () => {
-    (async () => {
-     await loadExe2Fn("chldpol.js", [window[my1uzr.worknOnPg].appInfo], [1]);
-    })();
-   }
-  },
   {
    title: 'Help Line Number',
    icon: 'fas fa-phone-volume',
@@ -378,14 +380,6 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
     const url = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg);
     const w = window.open(url, '_blank');
     if (!w) window.location.href = url;
-   }
-  },
-  {
-   title: 'Contact us',
-   icon: 'fas fa-envelope-open-text',
-   color: '#6c757d',
-   onClick: () => {
-    if (typeof showContactModal === 'function') showContactModal();
    }
   },
   {
@@ -407,14 +401,50 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
    }
   },
   {
-   title: 'Clear Cache',
-   icon: 'fas fa-trash',
-   color: '#e63119',
-   onClick: () => {
-    (async () => {
-     await showClearCacheModal();
-    })();
-   }
+   title: 'More',
+   icon: 'fas fa-ellipsis-h',
+   color: '#6c757d',
+   closeOnClick: false,
+   children: [
+    {
+     title: 'About Us',
+     icon: 'fas fa-info-circle',
+     color: '#6c757d',
+     onClick: () => {
+      (async () => {
+       await loadExe2Fn("abot.js", [window[my1uzr.worknOnPg].appInfo], [1]);
+      })();
+     }
+    },
+    {
+     title: 'Child Safety Policy',
+     icon: 'fas fa-child',
+     color: '#6c757d',
+     onClick: () => {
+      (async () => {
+       await loadExe2Fn("chldpol.js", [window[my1uzr.worknOnPg].appInfo], [1]);
+      })();
+     }
+    },
+    {
+     title: 'Contact us',
+     icon: 'fas fa-envelope-open-text',
+     color: '#6c757d',
+     onClick: () => {
+      if (typeof showContactModal === 'function') showContactModal();
+     }
+    },
+    {
+     title: 'Clear Cache',
+     icon: 'fas fa-trash',
+     color: '#e63119',
+     onClick: () => {
+      (async () => {
+       await showClearCacheModal();
+      })();
+     }
+    }
+   ]
   }
  ];
 
@@ -429,8 +459,11 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
 
  // Helper function to create menu items
  function createMenuItem(item) {
+  const hasChildren = Array.isArray(item.children) && item.children.length > 0;
   const menuItem = document.createElement('div');
-  menuItem.className = 'drawer-menu-item';
+  menuItem.className = 'drawer-menu-item' +
+   (item.isSub ? ' drawer-menu-item--sub' : '') +
+   (hasChildren ? ' drawer-menu-item--toggle' : '');
   menuItem.style.cssText = `
             display: flex;
             align-items: center;
@@ -450,8 +483,44 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
                 ${item.subtitle ? `<div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 2px;">${item.subtitle}</div>` : ''}
             </div>
             ${item.badge ? `<span style="background: ${item.badgeColor || 'var(--accent-color)'}; color: white; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem;">${item.badge}</span>` : ''}
-            <i class="fas fa-chevron-right" style="margin-left: 10px; color: var(--text-secondary); font-size: 0.9rem;"></i>
+            <i class="fas fa-chevron-right drawer-menu-chevron" style="margin-left: 10px; color: var(--text-secondary); font-size: 0.9rem;"></i>
         `;
+
+  // Hover effect
+  menuItem.addEventListener('mouseenter', () => {
+   menuItem.style.background = 'var(--mr-primary-050)';
+   menuItem.style.transform = 'translateX(4px)';
+  });
+
+  menuItem.addEventListener('mouseleave', () => {
+   menuItem.style.background = 'transparent';
+   menuItem.style.transform = 'translateX(0)';
+  });
+
+  // Parent item with a collapsible submenu ("More").
+  if (hasChildren) {
+   menuItem.setAttribute('role', 'button');
+   menuItem.setAttribute('aria-expanded', 'false');
+
+   const submenu = document.createElement('div');
+   submenu.className = 'drawer-submenu';
+   item.children.forEach(child => {
+    submenu.appendChild(createMenuItem(Object.assign({}, child, { isSub: true })));
+   });
+
+   menuItem.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = menuItem.classList.toggle('is-open');
+    submenu.classList.toggle('is-open', open);
+    menuItem.setAttribute('aria-expanded', open ? 'true' : 'false');
+   });
+
+   const group = document.createElement('div');
+   group.className = 'drawer-menu-group';
+   group.appendChild(menuItem);
+   group.appendChild(submenu);
+   return group;
+  }
 
   // Add click handler
   menuItem.addEventListener('click', () => {
@@ -464,17 +533,6 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
    if (item.closeOnClick !== false) {
     closeDrawer();
    }
-  });
-
-  // Hover effect
-  menuItem.addEventListener('mouseenter', () => {
-   menuItem.style.background = 'var(--mr-primary-050)';
-   menuItem.style.transform = 'translateX(4px)';
-  });
-
-  menuItem.addEventListener('mouseleave', () => {
-   menuItem.style.background = 'transparent';
-   menuItem.style.transform = 'translateX(0)';
   });
 
   return menuItem;
@@ -505,6 +563,9 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
 
  // Function to open drawer
  function openDrawer() {
+  // Keep the drawer below the visible title bar.
+  syncDrawerTop();
+
   // Update profile data before showing
   updateProfileData(drawer);
 
@@ -601,6 +662,12 @@ function showDrawer(menuItems = [], title = 'Menu', position = 'left') {
   },
   // Method to completely remove drawer
   destroy: function () {
+   if (navClassObserver) {
+    try { navClassObserver.disconnect(); } catch (e) { }
+    navClassObserver = null;
+   }
+   window.removeEventListener('resize', syncDrawerTop);
+   window.removeEventListener('orientationchange', syncDrawerTop);
    if (document.body.contains(drawer)) {
     drawer.remove();
    }

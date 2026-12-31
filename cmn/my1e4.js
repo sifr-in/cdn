@@ -1885,10 +1885,12 @@ async function fnj4(url, jsonPayload, loginRequired_0_1, async_1 = 1, loaderId =
     }
    }
    // fn usage-period check (table f: h = fn, j = allowed till).
+   // A separate gate function (gfn) is checked when supplied, matching gate 8.
    // Callers routed through a gate without fu() may opt out with noFuChk.
-   if (!jsonPayload.noFuChk && await my1FnExpired(jsonPayload.fn)) {
+   const gateFn = (jsonPayload.gfn != null && jsonPayload.gfn !== '') ? jsonPayload.gfn : jsonPayload.fn;
+   if (!jsonPayload.noFuChk && await my1FnExpired(gateFn)) {
     cleanupLoader();
-    if (!(await my1ShowUsageExpiredModal(jsonPayload.fn))) {
+    if (!(await my1ShowUsageExpiredModal(gateFn))) {
      return Promise.reject(new Error("Your usage period expired"));
     }
     showLoader();
