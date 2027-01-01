@@ -1270,13 +1270,23 @@ function showCustomAlert(message, showCancel = false) {
  });
 }
 
-// Play click sound
+// Play click sound (reuses the cached Audio element; no network request per click)
 function playClickSound() {
- if (!appData.clickSound) return;
-
- const audio = new Audio(appData.clickSound);
+ const src = appData.clickSound;
+ if (!src) return;
+ const audio = (typeof window.atGetClickAudio === "function")
+  ? window.atGetClickAudio(src)
+  : new Audio(src);
+ if (!audio) return;
  audio.volume = v_olume;
- audio.play().catch(e => console.error("Error playing click sound:", e));
+ try { audio.currentTime = 0; } catch (e) { }
+ const played = audio.play();
+ if (played && typeof played.catch === "function") {
+  played.catch(e => {
+   if (e && e.name === "AbortError") return;
+   console.error("Error playing click sound:", e);
+  });
+ }
 }
 
 // Handle volume change

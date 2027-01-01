@@ -324,6 +324,19 @@ const i_d_subject_selection_modal = "at_subject_selection_modal";
 
 // Variables
 let v_olume = 0.5;
+// One reusable Audio element per click-sound URL so it is fetched once and replayed from memory.
+const a_t_click_audio_cache = Object.create(null);
+window.atGetClickAudio = function (src) {
+ if (!src) return null;
+ let audio = a_t_click_audio_cache[src];
+ if (!audio) {
+  audio = new Audio(src);
+  audio.preload = "auto";
+  a_t_click_audio_cache[src] = audio;
+  try { audio.load(); } catch (e) { }
+ }
+ return audio;
+};
 let c_urrent_tab = "allItms";
 let c_urrent_item_id = null;
 let c_urrent_crud_action = "create";
@@ -1355,13 +1368,23 @@ function showCustomAlert(message, showCancel = false) {
   });
 }
 
-// Play click sound
+// Play click sound (reuses the cached Audio element; no network request per click)
 function playClickSound() {
-  if (!appData.clickSound) return;
-
-  const audio = new Audio(appData.clickSound);
+  const src = appData.clickSound;
+  if (!src) return;
+  const audio = (typeof window.atGetClickAudio === "function")
+    ? window.atGetClickAudio(src)
+    : new Audio(src);
+  if (!audio) return;
   audio.volume = v_olume;
-  audio.play().catch((e) => console.error("Error playing click sound:", e));
+  try { audio.currentTime = 0; } catch (e) { }
+  const played = audio.play();
+  if (played && typeof played.catch === "function") {
+    played.catch((e) => {
+      if (e && e.name === "AbortError") return;
+      console.error("Error playing click sound:", e);
+    });
+  }
 }
 
 // Handle volume change
@@ -1480,6 +1503,7 @@ if (typeof initApp === "function") {
   atRegisterNotificationSyncListener();
   appData = window[my1uzr.worknOnPg].clientConfig || {};
   admCfg = window[my1uzr.worknOnPg].clientConfigByAdm || {};
+  if (typeof window.atGetClickAudio === "function") window.atGetClickAudio(appData.clickSound);
   if (atAdminMode) {
    pushCsh("/local-cdn/at/at.css");
    pushCsh("/local-cdn/at/at_.css");
