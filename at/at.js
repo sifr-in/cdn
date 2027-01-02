@@ -1150,16 +1150,19 @@ async function showStudentDetailsModal(student, options) {
 try {
   a_ttendance_lst = await table
     .filter(item =>
-      item.e.toString() === curYr.toString() &&
+      item.e != null &&
       item.f.toString() === student.classId.toString() &&
       item.g.toLowerCase() === student.division.toLowerCase() &&
       item.i.toString() == student.rollNumber.toString()
     )
     .toArray();
 
-//   a_ttendance_lst = a_ttendance_lst.sort((a, b) => a.j > b.j ? -1 : a.j < b.j ? 1 : 0);
+// Show records across all years; each record's own `e` year decides its date.
 let firstRecordStartFromDay = 213;//1st Aug 2025
 a_ttendance_lst = a_ttendance_lst.sort((a, b) => {
+    const yearA = parseInt(a.e, 10) || 0;
+    const yearB = parseInt(b.e, 10) || 0;
+    if (yearA !== yearB) return yearA - yearB;
     // Adjust the j values to account for the wrap-around starting from firstRecordStartFromDay
     const adjustedA = a.j >= firstRecordStartFromDay ? a.j - firstRecordStartFromDay : a.j + (365 - firstRecordStartFromDay);
     const adjustedB = b.j >= firstRecordStartFromDay ? b.j - firstRecordStartFromDay : b.j + (365 - firstRecordStartFromDay);
@@ -1192,7 +1195,9 @@ a_ttendance_lst = a_ttendance_lst.sort((a, b) => {
 
   let rowsHtml = "";
   a_ttendance_lst.forEach((record) => {
-    const date = new Date(new Date().getFullYear(), 0);
+    const recYrNum = parseInt(record.e, 10);
+    const recYear = !isNaN(recYrNum) ? (recYrNum < 100 ? 2000 + recYrNum : recYrNum) : new Date().getFullYear();
+    const date = new Date(recYear, 0);
     date.setDate(parseInt(record.j));
 
     let statusText = "un-Marked";
@@ -1212,7 +1217,7 @@ a_ttendance_lst = a_ttendance_lst.sort((a, b) => {
 
     rowsHtml += `
       <tr>
-        <td>${convertDateForAttendance(date)}</td>
+        <td>${convertDateForAttendance(date)}-${String(recYear).slice(-2)}</td>
         <td>${subjectName}</td>
         ${lectureCell}
         <td><span class="badge rounded-pill ${statusClass}">${statusText}</span></td>
@@ -1410,7 +1415,8 @@ function convertData(input) {
     // const { e: curYr, f, g, h, i } = input;
     // const commonProps = { e: curYr, f, g, h, i };
     const { f, g, h, i } = item;
-    const commonProps = { e: curYr, f, g, h, i }; // Using 25 as default for e
+    const recYear = (item.e != null && String(item.e) !== '') ? String(item.e) : curYr;
+    const commonProps = { e: recYear, f, g, h, i };
     const lec = String(item.j == null ? 0 : item.j);
 
     // Find all d* properties (d1 to d366)

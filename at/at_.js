@@ -1,6 +1,9 @@
 (function () {
 const number_of_columns = 5;
 const curYr = new Date().getFullYear().toString().slice(-2);
+function atYearSuffix(date) {
+ return String((date || new Date()).getFullYear()).slice(-2);
+}
 const c_lass_active = "active";
 const c_lass_glow_effect = "at_glow_effect";
 const i_d_header = "at_header";
@@ -185,7 +188,8 @@ async function showRollNumberModal(classInfo) {
   }
 
   // Verify the table exists using Dexie's API
-  const tableName = `at${curYr}`;
+  c_urrent_roll_data.year = curYr;
+  const tableName = `at${c_urrent_roll_data.year}`;
   const table = db.table(tableName); // This is the correct way to access a table
 
   if (!table) {
@@ -287,14 +291,63 @@ async function showRollNumberModal(classInfo) {
    return date.toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',
-    day: 'numeric'
+    day: 'numeric',
+    year: 'numeric'
    });
   }
 
+  // Load attendance rows for the table that matches the selected date's year.
+  async function loadRowsForYear(yearSuffix) {
+   try {
+    const yearTable = db.table(`at${yearSuffix}`);
+    if (!yearTable) return null;
+    const rows = await yearTable
+     .filter(item => item && item.f != null && item.f.toString() === classInfo.classId.toString())
+     .and(item => atSameDiv(item.g, classInfo.division))
+     .and(item => item.h != null && item.h.toString() === classInfo.subjectId.toString())
+     .and(item => Number(item.i) >= startRoll && Number(item.i) <= endRoll)
+     .and(item => Number(item.j || 0) === lectureJ)
+     .toArray();
+    return rows.sort((a, b) => a.a > b.a ? -1 : a.a < b.a ? 1 : 0);
+   } catch (e) {
+    return null;
+   }
+  }
+
+  function rowsHaveAllRolls(rows) {
+   for (let roll = startRoll; roll <= endRoll; roll++) {
+    const exists = (rows || []).some(s =>
+     s.f.toString() == classInfo.classId.toString() &&
+     atSameDiv(s.g, classInfo.division) &&
+     s.h.toString() == classInfo.subjectId.toString() &&
+     s.i.toString() == roll.toString() &&
+     Number(s.j || 0) === lectureJ
+    );
+    if (!exists) return false;
+   }
+   return true;
+  }
+
+  let dateNavBusy = false;
   // Add this function to handle date navigation
-  function navigateDate(days) {
+  async function navigateDate(days) {
+   if (dateNavBusy) return;
    const newDate = new Date(c_urrent_roll_data.currentDate);
    newDate.setDate(newDate.getDate() + days);
+   const newYear = atYearSuffix(newDate);
+
+   if (newYear !== c_urrent_roll_data.year) {
+    dateNavBusy = true;
+    const yearRows = await loadRowsForYear(newYear);
+    dateNavBusy = false;
+    if (!yearRows || yearRows.length === 0 || !rowsHaveAllRolls(yearRows)) {
+     showCustomAlert(`No attendance records for ${classInfo.className} - [${atUpperDiv(classInfo.division)}] in ${newDate.getFullYear()}. Attendance for that year cannot be marked for this class.`, false);
+     return;
+    }
+    c_urrent_roll_data.year = newYear;
+    c_urrent_roll_data.stuLst = yearRows;
+   }
+
    c_urrent_roll_data.currentDate = newDate;
 
    // Update the displayed date
@@ -530,12 +583,19 @@ async function saveRollStatus() {
   return;
  }
 
+ const selectedYear = atYearSuffix(c_urrent_roll_data.currentDate);
+ const saveYear = c_urrent_roll_data.year || selectedYear;
+ if (saveYear !== selectedYear) {
+  showCustomAlert(`Attendance year mismatch: selected date is ${c_urrent_roll_data.currentDate.getFullYear()} but records loaded for at${saveYear}. Reopen the class and try again.`, false);
+  return;
+ }
+
  clearPayload0();
  payload0.ul = "2/0a.php";
  payload0.gt = 2;
  payload0.vw = 1;
  payload0.fn = 44;
- payload0.x0 = curYr;
+ payload0.x0 = saveYear;
  payload0.x1 = dayOfYear; // Send the day of year we're updating
  payload0.x2 = c_urrent_roll_data.classInfo.classId;
  payload0.x3 = atUpperDiv(c_urrent_roll_data.classInfo.division).toLowerCase();
@@ -555,7 +615,7 @@ async function saveRollStatus() {
     });
     let dbug = "dbug";
 
-    const t635mp = await dbDexieManager.insertToDexie(dbnm, "at~" + curYr, updatedData, true, "a");
+    const t635mp = await dbDexieManager.insertToDexie(dbnm, "at~" + saveYear, updatedData, true, "a");
     if (t635mp && t635mp.success) {
      showToast("roll numbers added successfully");
      atHideModal(document.getElementById("at_roll_modal"));
@@ -1517,6 +1577,11 @@ async function generateAttendanceReport(classInfo) {
    return;
   }
 
+  if (fromDate.getFullYear() !== toDate.getFullYear()) {
+   showCustomAlert("Attendance reports support one calendar year at a time. Please select a From and To date within the same year.", false);
+   return;
+  }
+
   try {
    let db = dbDexieManager.dbCache.get(dbnm);
    if (!db || (typeof db.isOpen === 'function' && !db.isOpen())) {
@@ -1527,30 +1592,44 @@ async function generateAttendanceReport(classInfo) {
     return;
    }
 
-   const tableName = `at${curYr}`;
-   const table = db.table(tableName);
-
-   if (!table) {
-    showToast("Attendance table not found");
-    return;
-   }
-
    const startRoll = parseInt(classInfo.startRoll);
    const endRoll = parseInt(classInfo.endRoll);
 
-   // Read and filter in memory so report generation does not depend on a
-   // particular secondary index being present on older local databases.
-   const allRecords = await table.toArray();
-   const attendanceRecords = allRecords.filter(item =>
-    String(item.f) === String(classInfo.classId) &&
-    atSameDiv(item.g, classInfo.division) &&
-    String(item.h) === String(classInfo.subjectId) &&
-    Number(item.i) >= startRoll &&
-    Number(item.i) <= endRoll
-   );
+   // Read each calendar year's table covered by the report range so dates
+   // outside the current year are reported from their own atYY rows.
+   const attendanceRecords = [];
+   const firstYear = fromDate.getFullYear();
+   const lastYear = toDate.getFullYear();
+   for (let y = firstYear; y <= lastYear; y++) {
+    const yearSuffix = String(y).slice(-2);
+    let table;
+    try {
+     table = db.table(`at${yearSuffix}`);
+    } catch (e) {
+     table = null;
+    }
+    if (!table) continue;
+    let allRecords = [];
+    try {
+     allRecords = await table.toArray();
+    } catch (e) {
+     allRecords = [];
+    }
+    allRecords.forEach(item => {
+     if (
+      String(item.f) === String(classInfo.classId) &&
+      atSameDiv(item.g, classInfo.division) &&
+      String(item.h) === String(classInfo.subjectId) &&
+      Number(item.i) >= startRoll &&
+      Number(item.i) <= endRoll
+     ) {
+      attendanceRecords.push({ ...item, __attYr: yearSuffix });
+     }
+    });
+   }
 
    if (attendanceRecords.length === 0) {
-    showToast("No attendance records found for this class");
+    showToast("No attendance records found for this class in selected years");
     return;
    }
 
@@ -1643,6 +1722,7 @@ function processAttendanceData(records, classInfo, fromDate, toDate, lectures) {
   if (!student.lectureStatus[lectureJ]) student.lectureStatus[lectureJ] = {};
 
   report.summary.allDates.forEach(date => {
+   if (record.__attYr && String(date.getFullYear()).slice(-2) !== record.__attYr) return;
    const dayOfYear = getDayOfYear(date);
    const status = atReportNormalizeStatus(record[`d${dayOfYear}`]);
    student.lectureStatus[lectureJ][dayOfYear] = status;

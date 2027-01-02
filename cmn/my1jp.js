@@ -1839,6 +1839,7 @@ async function performLogin(countryCode, mobileNumber, password) {
         // my1uzr = JSON.parse(localStorage.getItem('my1uzr'));
         payload0.jk = result.uzr.jk;
         payload0.mk = result.uzr.mk;
+        if (typeof window.my1TriggerFcmSubscribe === 'function') window.my1TriggerFcmSubscribe();
         nameOfLoggedInPage = `${my1uzr.mo}_${my1uzr.mc}_${appOwner.tn}_${payload0.fi}_${payload0.fk}_${appOwner.pg}`;
         localStorage.setItem(nameOfLoggedInPage, 1);
         const tmp741 = `${appOwner.tn}_${payload0.fi}_${payload0.fk}_${my1uzr.mo}_${my1uzr.mc}_${appOwner.pg}`;

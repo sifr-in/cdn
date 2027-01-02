@@ -649,75 +649,187 @@ function initializePWAAfterFirebase() {
   return status;
  }
 
+ let fcmForegroundBound = false;
+ let swRegistrationRef = null;
+ let latestFcmToken = '';
+ let subCheckInFlight = false;
+ let subCheckQueued = false;
+ let subRetryTimer = null;
+ let subRetryDelay = 15000;
+
+ function getSubscriptionIdentity() {
+  try {
+   if (typeof my1uzr === 'undefined' || !my1uzr) return '';
+   if (my1uzr.mo == null || my1uzr.mo === '' || my1uzr.mc == null || my1uzr.mc === '') return '';
+   return String(my1uzr.mo).replace(/\./g, '_') + '_' + String(my1uzr.mc);
+  } catch (e) {
+   return '';
+  }
+ }
+
+ function resetSubRetry() {
+  subRetryDelay = 15000;
+  if (subRetryTimer) {
+   clearTimeout(subRetryTimer);
+   subRetryTimer = null;
+  }
+ }
+
+ function scheduleSubRetry() {
+  if (subRetryTimer) return;
+  const delay = subRetryDelay;
+  subRetryDelay = Math.min(subRetryDelay * 2, 300000);
+  subRetryTimer = setTimeout(() => {
+   subRetryTimer = null;
+   requestSubscribeCheck(true);
+  }, delay);
+ }
+
+ async function subscribeToken(token) {
+  const identity = getSubscriptionIdentity();
+  if (!identity) return false;
+  if (typeof payload0 === 'undefined' || !payload0 || !payload0.mk || payload0.mk.length <= 10) return false;
+
+  const cacheKey = `my1uzr_fc_sub_${identity}`;
+  const confirmed = localStorage.getItem(cacheKey);
+  if (confirmed === token) {
+   resetSubRetry();
+   return true;
+  }
+
+  try {
+   const subPayload = Object.assign({}, payload0, { vw: 0, fn: 24, x1: token });
+   const response = await fetch("https://my1.in/2/9.php", {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(subPayload)
+   });
+   let r67esponse = null;
+   try { r67esponse = await response.json(); } catch (e) { r67esponse = null; }
+   if (r67esponse && r67esponse.su === 1 && (r67esponse.sub === 1 || r67esponse.sub === true)) {
+    localStorage.setItem(cacheKey, token);
+    try { localStorage.removeItem('my1uzr_fc_tk'); } catch (e) { }
+    let objTk = { "old": confirmed, "nw": token };
+    if (typeof handleFCMtokenChange === 'function') handleFCMtokenChange(objTk);
+    resetSubRetry();
+    return true;
+   }
+   if (appData != null && appData.shoAlertIfFCMSubscribeTopicFails === 1) {
+    showToast(JSON.stringify(r67esponse), { type: 'error' });
+   }
+   scheduleSubRetry();
+   return false;
+  } catch (error) {
+   scheduleSubRetry();
+   return false;
+  }
+ }
+
+ async function requestSubscribeCheck(silent) {
+  if (getNotificationPermissionStatus() !== 'granted') return;
+  if (!messaging) return;
+  if (subCheckInFlight) {
+   subCheckQueued = true;
+   return;
+  }
+  subCheckInFlight = true;
+  try {
+   if (!swRegistrationRef && 'serviceWorker' in navigator) {
+    try { swRegistrationRef = await navigator.serviceWorker.ready; } catch (e) { swRegistrationRef = null; }
+   }
+   if (!swRegistrationRef) {
+    scheduleSubRetry();
+    return;
+   }
+   let token = '';
+   try {
+    token = await messaging.getToken({
+     vapidKey: 'BPBypkaldaC5YUIKvT39jV6GQteK_0erL9OeW7cygdR_vRYT5aXgxpfR1JcMkYFISYdgYEPcQDNHM4vwP9ln_Cc',
+     serviceWorkerRegistration: swRegistrationRef
+    });
+   } catch (err) {
+    if (!silent) showToast('Failed to setup notifications', { type: 'error' });
+    if (latestFcmToken) token = latestFcmToken;
+    else { scheduleSubRetry(); return; }
+   }
+   if (!token) {
+    scheduleSubRetry();
+    return;
+   }
+   latestFcmToken = token;
+   await subscribeToken(token);
+  } finally {
+   subCheckInFlight = false;
+   if (subCheckQueued) {
+    subCheckQueued = false;
+    setTimeout(() => { requestSubscribeCheck(true); }, 0);
+   }
+  }
+ }
+
  function initFirebaseMessaging() {
   if (!messaging && typeof firebase !== 'undefined' && firebase.messaging && !!navigator.serviceWorker) {
    messaging = firebase.messaging();
   }
   if (messaging) {
-   messaging.onMessage((payload) => {
-    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-     navigator.serviceWorker.controller.postMessage({ type: 'foregroundMessage', payload: payload });
-     return;
-    }
-    // No active SW controller yet: process the foreground payload in-page so
-    // local IndexedDB still receives the row.
-    if (typeof dbDexieManager !== 'undefined' && typeof dbDexieManager.processNotificationPayload === 'function') {
-     dbDexieManager.processNotificationPayload(payload).then(function (result) {
-      if (typeof handleFCMpayloadByfn === 'function') handleFCMpayloadByfn(payload);
-      return result;
-     }).catch(function (error) {
-      console.error('Error processing foreground notification:', error);
-     });
-    }
-   });
+   if (!fcmForegroundBound) {
+    fcmForegroundBound = true;
+    messaging.onMessage((payload) => {
+     if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: 'foregroundMessage', payload: payload });
+      return;
+     }
+     // No active SW controller yet: process the foreground payload in-page so
+     // local IndexedDB still receives the row.
+     if (typeof dbDexieManager !== 'undefined' && typeof dbDexieManager.processNotificationPayload === 'function') {
+      dbDexieManager.processNotificationPayload(payload).then(function (result) {
+       if (typeof handleFCMpayloadByfn === 'function') handleFCMpayloadByfn(payload);
+       return result;
+      }).catch(function (error) {
+       console.error('Error processing foreground notification:', error);
+      });
+     }
+    });
+   }
    if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.ready.then((registration) => { checkAndSubscribe(registration); });
+    navigator.serviceWorker.ready.then((registration) => {
+     swRegistrationRef = registration;
+     requestSubscribeCheck(true);
+    }).catch(() => {});
+   } else {
+    requestSubscribeCheck(true);
    }
   }
  }
 
  function checkAndSubscribe(registration) {
+  if (registration) swRegistrationRef = registration;
   const currentPermission = getNotificationPermissionStatus();
   if (currentPermission !== 'granted') {
    if (currentPermission === 'denied') showToast("Notifications are blocked. Enable them for app functionality.", { type: 'error' });
    return;
   }
-  if (!messaging) return;
-  messaging.getToken({
-   vapidKey: 'BPBypkaldaC5YUIKvT39jV6GQteK_0erL9OeW7cygdR_vRYT5aXgxpfR1JcMkYFISYdgYEPcQDNHM4vwP9ln_Cc',
-   serviceWorkerRegistration: registration
-  }).then((token) => {
-   if (typeof payload0 !== 'undefined' && payload0 && payload0.mk && payload0.mk.length > 10) {
-    const c68nst = localStorage.getItem('my1uzr_fc_tk');
-    if (c68nst !== token) {
-     payload0.vw = 0;
-     payload0.fn = 24;
-     payload0.x1 = token;
-     fetch("https://my1.in/2/9.php", {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload0)
-     })
-      .then(response => response.json())
-      .then(r67esponse => {
-       if (r67esponse && r67esponse.su === 1) {
-        localStorage.setItem('my1uzr_fc_tk', token);
-        let objTk = { "old": c68nst, "nw": token };
-        if (typeof handleFCMtokenChange === 'function') handleFCMtokenChange(objTk);
-       } else if (appData != null && appData.shoAlertIfFCMSubscribeTopicFails === 1) {
-        showToast(JSON.stringify(r67esponse), { type: 'error' });
-       }
-      })
-      .catch(error => { showToast('Error subscribing to notifications', { type: 'error' }); });
-    }
-   }
-  }).catch((err) => { showToast('Failed to setup notifications', { type: 'error' }); });
+  requestSubscribeCheck(false);
  }
 
  async function init() {
   try {
    registerServiceWorker();
    initPWA();
+   initFirebaseMessaging();
+   window.my1TriggerFcmSubscribe = function () {
+    resetSubRetry();
+    requestSubscribeCheck(true);
+   };
+   if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', function () {
+     if (document.visibilityState === 'visible') requestSubscribeCheck(true);
+    });
+   }
+   if (typeof window !== 'undefined') {
+    window.addEventListener('focus', function () { requestSubscribeCheck(true); });
+    window.addEventListener('online', function () { requestSubscribeCheck(true); });
+   }
   } catch (error) {
    showToast(`Initialization error: ${error.message}`, { type: 'error' });
   }
