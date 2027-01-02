@@ -1,6 +1,5 @@
 (function () {
 const number_of_columns = 5;
-const curYr = new Date().getFullYear().toString().slice(-2);
 function atYearSuffix(date) {
  return String((date || new Date()).getFullYear()).slice(-2);
 }
@@ -88,6 +87,134 @@ function atEscHtml(s) {
  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
   return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
  });
+}
+function atShowErrorModal(msg) {
+ const text = msg || "Unknown error";
+ if (window.my1Modal && typeof window.my1Modal.ok === "function") {
+  window.my1Modal.ok(text);
+ } else if (typeof showToast === "function") {
+  showToast(text);
+ }
+}
+// fn43 now returns flat rows for both active-session years, tagged with __yr.
+// Tag-strip them and upsert each year's rows into at~YY (bulkPut full rows).
+async function atInsertFn43Rows(rows, o1, lectureJ, sessionInfo) {
+ const grouped = {};
+ (Array.isArray(rows) ? rows : []).forEach(row => {
+  if (!row || typeof row !== "object") return;
+  const yy = row.__yr != null ? String(row.__yr) : "";
+  if (!yy) return;
+  if (sessionInfo && Array.isArray(sessionInfo.years) && sessionInfo.years.indexOf(yy) === -1) return;
+  const clean = Object.assign({}, row);
+  delete clean.__yr;
+  clean.f = o1.f;
+  clean.g = o1.g;
+  clean.h = o1.h;
+  if (clean.j == null || clean.j === "") clean.j = lectureJ;
+  if (!grouped[yy]) grouped[yy] = [];
+  grouped[yy].push(clean);
+ });
+ const years = Object.keys(grouped);
+ for (const yy of years) {
+  const res = await dbDexieManager.insertToDexie(dbnm, "at~" + yy, grouped[yy], false, "a");
+  if (!res || !res.success) {
+   return { success: false, error: (res && res.error) ? res.error : "Unknown error" };
+  }
+ }
+ return { success: true, grouped: grouped, years: years };
+}
+async function atLoadClassRowsForYear(db, classInfo, yearSuffix) {
+ if (!db) return null;
+ let table;
+ try {
+  table = db.table("at" + yearSuffix);
+ } catch (e) {
+  return null;
+ }
+ if (!table) return null;
+ const startRoll = parseInt(classInfo.startRoll, 10);
+ const endRoll = parseInt(classInfo.endRoll, 10);
+ const lectureJ = atClassJ(classInfo);
+ if (isNaN(startRoll) || isNaN(endRoll)) return null;
+ try {
+  const rows = await table
+   .filter(item => item && item.f != null && item.f.toString() === classInfo.classId.toString())
+   .and(item => atSameDiv(item.g, classInfo.division))
+   .and(item => item.h != null && item.h.toString() === classInfo.subjectId.toString())
+   .and(item => Number(item.i) >= startRoll && Number(item.i) <= endRoll)
+   .and(item => Number(item.j || 0) === lectureJ)
+   .toArray();
+  return rows.sort((a, b) => a.a > b.a ? -1 : a.a < b.a ? 1 : 0);
+ } catch (e) {
+  return null;
+ }
+}
+function atRowsHaveAllRolls(rows, classInfo, lectureJ) {
+ const startRoll = parseInt(classInfo.startRoll, 10);
+ const endRoll = parseInt(classInfo.endRoll, 10);
+ if (isNaN(startRoll) || isNaN(endRoll) || endRoll < startRoll) return false;
+ if (!Array.isArray(rows) || !rows.length) return false;
+ for (let roll = startRoll; roll <= endRoll; roll++) {
+  const exists = rows.some(s =>
+   s && s.f != null && s.h != null && s.i != null &&
+   s.f.toString() === classInfo.classId.toString() &&
+   atSameDiv(s.g, classInfo.division) &&
+   s.h.toString() === classInfo.subjectId.toString() &&
+   s.i.toString() === String(roll) &&
+   Number(s.j || 0) === lectureJ
+  );
+  if (!exists) return false;
+ }
+ return true;
+}
+// Ensure class/division/subject rows exist for every active-session year on
+// the server (idempotent fn43), then mirror them into local at~YY tables.
+async function ensureClassRowsForSession(classInfo) {
+ const sessionInfo = window.atRequireSession ? window.atRequireSession(new Date()) : null;
+ if (!sessionInfo) return null;
+ const lectureJ = atClassJ(classInfo);
+ const startRollNum = parseInt(classInfo.startRoll, 10);
+ const endRollNum = parseInt(classInfo.endRoll, 10);
+ let cn = parseInt(classInfo.studentCount, 10);
+ if (!(cn > 0) && !isNaN(startRollNum) && !isNaN(endRollNum) && endRollNum >= startRollNum) {
+  cn = endRollNum - startRollNum + 1;
+ }
+ const o1 = {
+  f: classInfo.classId,
+  g: atUpperDiv(classInfo.division).toLowerCase(),
+  h: classInfo.subjectId,
+  cn: cn,
+  st: isNaN(startRollNum) ? classInfo.startRoll : startRollNum,
+  yr: atYearSuffix(new Date()),
+  j: lectureJ
+ };
+ clearPayload0();
+ payload0.ul = "2/0a.php";
+ payload0.gt = 2;
+ payload0.vw = 1;
+ payload0.fn = 43;
+ payload0.o1 = o1;
+ try {
+  const response = await fnj4(null, payload0, 1, 1, "loader", 20000, 1, 1);
+  if (!response || Number(response.su) !== 1 || !Array.isArray(response.fn43)) {
+   const msg = (response && response.ms) ? String(response.ms).trim() : "";
+   atShowErrorModal(msg || "Could not prepare attendance rows.");
+   return null;
+  }
+  const inserted = await atInsertFn43Rows(response.fn43, o1, lectureJ, sessionInfo);
+  if (!inserted.success) {
+   atShowErrorModal("error --- adding roll numbers: " + inserted.error);
+   return null;
+  }
+  if (!inserted.years.length) {
+   atShowErrorModal("No attendance rows returned for this class.");
+   return null;
+  }
+  return inserted;
+ } catch (error) {
+  atShowErrorModal("error --- " + (error && error.message ? error.message : String(error)));
+  return null;
+ }
 }
 // Initialize the app
 async function shoAppInit(data, cfg) {
@@ -187,67 +314,28 @@ async function showRollNumberModal(classInfo) {
    return;
   }
 
-  // Verify the table exists using Dexie's API
-  c_urrent_roll_data.year = curYr;
-  const tableName = `at${c_urrent_roll_data.year}`;
-  const table = db.table(tableName); // This is the correct way to access a table
-
-  if (!table) {
-   showToast("Attendance table not found");
-   return;
-  }
-
   const startRoll = parseInt(classInfo.startRoll);
   const endRoll = parseInt(classInfo.endRoll);
-
-  let stuLst;
-  try {
-   stuLst = await table
-    .filter(item => item && item.f != null && item.f.toString() === classInfo.classId.toString())
-    .and(item => atSameDiv(item.g, classInfo.division))
-    .and(item => item.h != null && item.h.toString() === classInfo.subjectId.toString())
-    .and(item => Number(item.i) >= startRoll && Number(item.i) <= endRoll)
-    .and(item => Number(item.j || 0) === lectureJ)
-    .toArray();
-
-   stuLst = stuLst.sort((a, b) => a.a > b.a ? -1 : a.a < b.a ? 1 : 0);
-  } catch (queryError) {
-   console.error("Query error:", queryError);
-   showToast("Error querying attendance data");
+  if (isNaN(startRoll) || isNaN(endRoll) || endRoll < startRoll) {
+   showToast("Invalid class roll range");
    return;
   }
 
-  // Check if all roll numbers exist in stuLst
-  let allRollsExist = true;
+  // Idempotently prepare class rows for every active-session year (fn43),
+  // then mirror them into the matching local at~YY tables.
+  const ensured = await ensureClassRowsForSession(classInfo);
+  if (!ensured) return;
 
-  for (let roll = startRoll; roll <= endRoll; roll++) {
-   const exists = stuLst.some(s =>
-    s.f.toString() == classInfo.classId.toString() &&
-    atSameDiv(s.g, classInfo.division) &&
-    s.h.toString() == classInfo.subjectId.toString() &&
-    s.i.toString() == roll.toString() &&
-    Number(s.j || 0) === lectureJ
-   );
-
-   if (!exists) {
-    allRollsExist = false;
-    break;
-   }
-  }
-
-  if (!allRollsExist) {
-   showCustomAlert("Some roll numbers are missing. Please re-create the class.", false)
-    .then(() => {
-     // Close the modal if open
-     atHideModal(modal);
-     // Optionally open the class creation modal
-     prefillClassModal(classInfo);
-     atShowModal(document.getElementById(i_d_class_modal));
-    });
-   return; // Exit the function early
+  const initialDate = new Date();
+  const initialYear = atYearSuffix(initialDate);
+  const stuLst = await atLoadClassRowsForYear(db, classInfo, initialYear);
+  if (!atRowsHaveAllRolls(stuLst, classInfo, lectureJ)) {
+   showCustomAlert(`Attendance rows for ${classInfo.className} - [${atUpperDiv(classInfo.division)}] are not available for ${initialYear}.`, false);
+   return;
   }
 
   // Store the student list for later use
+  c_urrent_roll_data.year = initialYear;
   c_urrent_roll_data.stuLst = stuLst;
 
   detailsContainer.innerHTML = `<div class="alert alert-light border mb-2 py-2 px-3">${atAttendanceSummaryHtml(classInfo, [lectureJ])}</div>`;
@@ -263,7 +351,7 @@ async function showRollNumberModal(classInfo) {
   detailsContainer.appendChild(dateNavContainer);
 
   // Store current date in our data object
-  c_urrent_roll_data.currentDate = new Date();
+  c_urrent_roll_data.currentDate = initialDate;
 
   // Get current day of year and update display
   const dayOfYear = getDayOfYear(c_urrent_roll_data.currentDate);
@@ -296,68 +384,55 @@ async function showRollNumberModal(classInfo) {
    });
   }
 
-  // Load attendance rows for the table that matches the selected date's year.
-  async function loadRowsForYear(yearSuffix) {
-   try {
-    const yearTable = db.table(`at${yearSuffix}`);
-    if (!yearTable) return null;
-    const rows = await yearTable
-     .filter(item => item && item.f != null && item.f.toString() === classInfo.classId.toString())
-     .and(item => atSameDiv(item.g, classInfo.division))
-     .and(item => item.h != null && item.h.toString() === classInfo.subjectId.toString())
-     .and(item => Number(item.i) >= startRoll && Number(item.i) <= endRoll)
-     .and(item => Number(item.j || 0) === lectureJ)
-     .toArray();
-    return rows.sort((a, b) => a.a > b.a ? -1 : a.a < b.a ? 1 : 0);
-   } catch (e) {
-    return null;
-   }
-  }
-
-  function rowsHaveAllRolls(rows) {
-   for (let roll = startRoll; roll <= endRoll; roll++) {
-    const exists = (rows || []).some(s =>
-     s.f.toString() == classInfo.classId.toString() &&
-     atSameDiv(s.g, classInfo.division) &&
-     s.h.toString() == classInfo.subjectId.toString() &&
-     s.i.toString() == roll.toString() &&
-     Number(s.j || 0) === lectureJ
-    );
-    if (!exists) return false;
-   }
-   return true;
-  }
-
   let dateNavBusy = false;
-  // Add this function to handle date navigation
+  // Date navigation is allowed for any date within the active academic session,
+  // including previous calendar years, and always uses that date's atYY table.
   async function navigateDate(days) {
    if (dateNavBusy) return;
    const newDate = new Date(c_urrent_roll_data.currentDate);
    newDate.setDate(newDate.getDate() + days);
-   const newYear = atYearSuffix(newDate);
-
-   if (newYear !== c_urrent_roll_data.year) {
-    dateNavBusy = true;
-    const yearRows = await loadRowsForYear(newYear);
-    dateNavBusy = false;
-    if (!yearRows || yearRows.length === 0 || !rowsHaveAllRolls(yearRows)) {
-     showCustomAlert(`No attendance records for ${classInfo.className} - [${atUpperDiv(classInfo.division)}] in ${newDate.getFullYear()}. Attendance for that year cannot be marked for this class.`, false);
-     return;
-    }
-    c_urrent_roll_data.year = newYear;
-    c_urrent_roll_data.stuLst = yearRows;
+   const check = window.atSessionValidateDate(newDate);
+   if (!check.ok) {
+    atShowErrorModal(check.error);
+    return;
    }
+   if (!check.inSession) {
+    const active = window.atSessionInfo(new Date());
+    const rangeText = window.atSessionRangeText(active);
+    showCustomAlert(`Attendance can only be marked for dates within the active academic session${rangeText ? " (" + rangeText + ")" : ""}.`, false);
+    return;
+   }
+   dateNavBusy = true;
+   try {
+    const newYear = check.yearSuffix;
+    if (newYear !== c_urrent_roll_data.year || !atRowsHaveAllRolls(c_urrent_roll_data.stuLst, classInfo, lectureJ)) {
+     let yearRows = await atLoadClassRowsForYear(db, classInfo, newYear);
+     if (!atRowsHaveAllRolls(yearRows, classInfo, lectureJ)) {
+      const ensured = await ensureClassRowsForSession(classInfo);
+      if (!ensured) return;
+      yearRows = await atLoadClassRowsForYear(db, classInfo, newYear);
+     }
+     if (!atRowsHaveAllRolls(yearRows, classInfo, lectureJ)) {
+      showCustomAlert(`Attendance rows for ${classInfo.className} - [${atUpperDiv(classInfo.division)}] are not available for ${newDate.getFullYear()}.`, false);
+      return;
+     }
+     c_urrent_roll_data.year = newYear;
+     c_urrent_roll_data.stuLst = yearRows;
+    }
 
-   c_urrent_roll_data.currentDate = newDate;
+    c_urrent_roll_data.currentDate = newDate;
 
-   // Update the displayed date
-   document.getElementById('at_current_date').textContent = formatDate(newDate);
+    // Update the displayed date
+    document.getElementById('at_current_date').textContent = formatDate(newDate);
 
-   // Get the day of year (1-366)
-   const dayOfYear = getDayOfYear(newDate);
+    // Get the day of year (1-366)
+    const dayOfYear = getDayOfYear(newDate);
 
-   // Update the roll status display for this day
-   updateRollStatusForDay(dayOfYear);
+    // Update the roll status display for this day
+    updateRollStatusForDay(dayOfYear);
+   } finally {
+    dateNavBusy = false;
+   }
   }
 
   function updateRollStatusForDay(dayOfYear) {
@@ -392,7 +467,7 @@ async function showRollNumberModal(classInfo) {
      // Get the status for this specific day
      const dayStatus = studentRecord[`d${dayOfYear}`];
 
-     if (dayStatus !== undefined) {
+     if (dayStatus !== undefined && dayStatus !== null && dayStatus !== "") {
       status = dayStatus.toString();
      }
     }
@@ -451,10 +526,6 @@ async function showRollNumberModal(classInfo) {
   // Load saved status if available (this will override any DB-loaded status)
   loadRollStatus(classInfo);
 
-  // Set initial date to today
-  c_urrent_roll_data.currentDate = new Date();
-  document.getElementById('at_current_date').textContent = formatDate(c_urrent_roll_data.currentDate);
-
   // Initialize with current day's data
   updateRollStatusForDay(dayOfYear);
 
@@ -502,7 +573,7 @@ function toggleRollStatus(rollCircle) {
 
  // Get the student record for this roll number
  const stuLst = c_urrent_roll_data.stuLst || [];
- const studentRecord = stuLst.find(s => s.i === rollNumber);
+ const studentRecord = stuLst.find(s => s.i != null && String(s.i) === String(rollNumber));
 
  // Update UI
  atSetRollCircleStatus(rollCircle, newStatus);
@@ -561,19 +632,24 @@ async function saveRollStatus() {
   // Only process changed statuses for the current day
   if (data.changed && data.dayOfYear === dayOfYear) {
    const studentRecord = stuLst.find(s =>
+    s.f != null && s.h != null && s.i != null &&
     s.f.toString() === c_urrent_roll_data.classInfo.classId.toString() &&
     atSameDiv(s.g, c_urrent_roll_data.classInfo.division) &&
     s.h.toString() === c_urrent_roll_data.classInfo.subjectId.toString() &&
-    s.i === rollNumber &&
+    String(s.i) === String(rollNumber) &&
     Number(s.j || 0) === lectureJ
    );
 
-   if (studentRecord && studentRecord[`d${dayOfYear}`] !== data.status) {
-    formattedChangedStatuses.push({
-     a: studentRecord.a,
-     i: studentRecord.i,
-     xx: data.status
-    });
+   if (studentRecord) {
+    const prevVal = studentRecord[`d${dayOfYear}`];
+    const prevNum = (prevVal === null || prevVal === undefined || prevVal === "") ? 0 : Number(prevVal);
+    if (prevNum !== Number(data.status)) {
+     formattedChangedStatuses.push({
+      a: studentRecord.a,
+      i: studentRecord.i,
+      xx: data.status
+     });
+    }
    }
   }
  });
@@ -583,12 +659,18 @@ async function saveRollStatus() {
   return;
  }
 
- const selectedYear = atYearSuffix(c_urrent_roll_data.currentDate);
- const saveYear = c_urrent_roll_data.year || selectedYear;
- if (saveYear !== selectedYear) {
-  showCustomAlert(`Attendance year mismatch: selected date is ${c_urrent_roll_data.currentDate.getFullYear()} but records loaded for at${saveYear}. Reopen the class and try again.`, false);
+ if (!window.atRequireSession(new Date())) return;
+ const dateCheck = window.atSessionValidateDate(c_urrent_roll_data.currentDate);
+ if (!dateCheck.ok) {
+  atShowErrorModal(dateCheck.error);
   return;
  }
+ if (!dateCheck.inSession) {
+  const rangeText = window.atSessionRangeText(dateCheck.session);
+  showCustomAlert(`Attendance can only be saved for dates within the active academic session${rangeText ? " (" + rangeText + ")" : ""}.`, false);
+  return;
+ }
+ const saveYear = dateCheck.yearSuffix;
 
  clearPayload0();
  payload0.ul = "2/0a.php";
@@ -1086,6 +1168,7 @@ async function saveClassInfo() {
  const studentCount = confirmed.studentCount;
  const endRoll = confirmed.endRoll;
  const startRoll = String(startNum);
+ if (!window.atRequireSession(new Date())) return;
 
  // Safety re-check after confirmation
  if (requiredEndRoll != null && Number(endRoll) !== requiredEndRoll) {
@@ -1112,85 +1195,39 @@ async function saveClassInfo() {
   timestamp: new Date().toISOString()
  };
 
- // Create server payload (DB stores lowercase division; UI/storage keep uppercase)
- const o1 = {
-  f: classInput.dataset.id,
-  g: division.toLowerCase(),
-  h: subjectInput.dataset.id,
-  cn: studentCount,
-  st: startRoll,
-  yr: curYr,
-  j: lectureJ
- };
+ // fn43 prepares class rows in every active-session year (server) and the
+ // helper mirrors the tagged rows into each matching local at~YY table.
+ const inserted = await ensureClassRowsForSession(classInfo);
+ if (!inserted) return;
+ showToast("roll numbers added successfully");
 
- clearPayload0();
- payload0.ul = "2/0a.php";
- payload0.gt = 2;
- payload0.vw = 1;
- payload0.fn = 43;
- payload0.o1 = o1;
+ // Get existing saved classes or initialize empty array
+ const savedClasses = JSON.parse(localStorage.getItem('classInfo')) || [];
 
- try {
-  const response = await fnj4(null, payload0, 1, 1, "loader", 20000, 1, 1);
+ // Check if this class+division+sub+rollStrt+rollEnd+lecture combination already exists
+ const existingIndex = savedClasses.findIndex(c =>
+  c.classId.toString() === classInfo.classId.toString() &&
+  atSameDiv(c.division, classInfo.division) &&
+  c.subjectId.toString() === classInfo.subjectId.toString() &&
+  c.startRoll.toString() === classInfo.startRoll.toString() &&
+  c.endRoll.toString() === classInfo.endRoll.toString() &&
+  atClassJ(c) === lectureJ
+ );
 
-  if (response) {
-   if (response.su === 1 && response.fn43) {
-
-    for (let i = 0; i < response.fn43.length; i++) {
-     response.fn43[i].f = o1.f;
-     response.fn43[i].g = o1.g;
-     response.fn43[i].h = o1.h;
-     if (response.fn43[i].j == null || response.fn43[i].j === '') response.fn43[i].j = lectureJ;
-    }
-
-    // Usage with your existing variables:
-    const t635mp = await dbDexieManager.insertToDexie(dbnm, "at~" + curYr, response.fn43, false, "a");
-    if (t635mp && t635mp.success) {
-     showToast("roll numbers added successfully");
-
-     // Get existing saved classes or initialize empty array
-     const savedClasses = JSON.parse(localStorage.getItem('classInfo')) || [];
-
-     // Check if this class+division+sub+rollStrt+rollEnd+lecture combination already exists
-     const existingIndex = savedClasses.findIndex(c =>
-      c.classId.toString() === classInfo.classId.toString() &&
-      atSameDiv(c.division, classInfo.division) &&
-      c.subjectId.toString() === classInfo.subjectId.toString() &&
-      c.startRoll.toString() === classInfo.startRoll.toString() &&
-      c.endRoll.toString() === classInfo.endRoll.toString() &&
-      atClassJ(c) === lectureJ
-     );
-
-     if (existingIndex >= 0) {
-      // Update existing entry
-      savedClasses[existingIndex] = classInfo;
-     } else {
-      // Add new entry
-      savedClasses.push(classInfo);
-     }
-
-     // Save back to localStorage
-     localStorage.setItem('classInfo', JSON.stringify(savedClasses));
-     atPrefillStudentCount = 0;
-
-     atHideModal(document.getElementById(i_d_class_modal));
-     await displayClassCards();
-    } else {
-     showToast("error --- adding roll numbers");
-     console.error('Failed to add records:', t635mp ? t635mp.error : 'Unknown error');
-    }
-
-   } else {
-    showOKmodal(response.ms);
-   }
-  }
- } catch (error) {
-  if (error.message.includes("timed out")) {
-   my1Modal.ok("err: timed out - " + error.message);
-  } else {
-   my1Modal.ok("err: " + error.message);
-  }
+ if (existingIndex >= 0) {
+  // Update existing entry
+  savedClasses[existingIndex] = classInfo;
+ } else {
+  // Add new entry
+  savedClasses.push(classInfo);
  }
+
+ // Save back to localStorage
+ localStorage.setItem('classInfo', JSON.stringify(savedClasses));
+ atPrefillStudentCount = 0;
+
+ atHideModal(document.getElementById(i_d_class_modal));
+ await displayClassCards();
 }
 
 async function deleteClassCard(index) {
@@ -1474,6 +1511,8 @@ function atReportCounts(student, dates, ignoredDays, lectures, multiLecture) {
 
 async function generateAttendanceReport(classInfo) {
  playClickSound();
+ const sessionInfo = window.atRequireSession(new Date());
+ if (!sessionInfo) return;
  const savedLectures = getSavedLecturesForClass(classInfo);
  const initialLectures = savedLectures.length ? savedLectures : [atClassJ(classInfo)];
 
@@ -1545,7 +1584,9 @@ async function generateAttendanceReport(classInfo) {
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
  };
- modal.querySelector('#at_report_from_date').value = formatDateForInput(firstDayOfMonth);
+ const sessionStart = sessionInfo.startDate ? new Date(sessionInfo.startDate) : null;
+ const defaultFrom = (sessionStart && sessionStart > firstDayOfMonth) ? sessionStart : firstDayOfMonth;
+ modal.querySelector('#at_report_from_date').value = formatDateForInput(defaultFrom);
  modal.querySelector('#at_report_to_date').value = formatDateForInput(today);
 
  // Set up event listeners
@@ -1582,6 +1623,20 @@ async function generateAttendanceReport(classInfo) {
    return;
   }
 
+  const activeSession = window.atRequireSession(new Date());
+  if (!activeSession) return;
+  const fromCheck = window.atSessionValidateDate(fromDate);
+  const toCheck = window.atSessionValidateDate(toDate);
+  if (!fromCheck.ok || !toCheck.ok) {
+   atShowErrorModal((fromCheck.ok ? toCheck.error : fromCheck.error) || "invalid report date;");
+   return;
+  }
+  if (!fromCheck.inSession || !toCheck.inSession) {
+   const rangeText = window.atSessionRangeText(activeSession);
+   showCustomAlert(`Attendance reports can only include dates within the active academic session${rangeText ? " (" + rangeText + ")" : ""}.`, false);
+   return;
+  }
+
   try {
    let db = dbDexieManager.dbCache.get(dbnm);
    if (!db || (typeof db.isOpen === 'function' && !db.isOpen())) {
@@ -1595,23 +1650,20 @@ async function generateAttendanceReport(classInfo) {
    const startRoll = parseInt(classInfo.startRoll);
    const endRoll = parseInt(classInfo.endRoll);
 
-   // Read each calendar year's table covered by the report range so dates
-   // outside the current year are reported from their own atYY rows.
+   // Report ranges are single-calendar-year, so read only the table for the
+   // selected date's actual calendar year.
    const attendanceRecords = [];
-   const firstYear = fromDate.getFullYear();
-   const lastYear = toDate.getFullYear();
-   for (let y = firstYear; y <= lastYear; y++) {
-    const yearSuffix = String(y).slice(-2);
-    let table;
-    try {
-     table = db.table(`at${yearSuffix}`);
-    } catch (e) {
-     table = null;
-    }
-    if (!table) continue;
+   const reportYearSuffix = atYearSuffix(fromDate);
+   let reportTable = null;
+   try {
+    reportTable = db.table(`at${reportYearSuffix}`);
+   } catch (e) {
+    reportTable = null;
+   }
+   if (reportTable) {
     let allRecords = [];
     try {
-     allRecords = await table.toArray();
+     allRecords = await reportTable.toArray();
     } catch (e) {
      allRecords = [];
     }
@@ -1623,13 +1675,13 @@ async function generateAttendanceReport(classInfo) {
       Number(item.i) >= startRoll &&
       Number(item.i) <= endRoll
      ) {
-      attendanceRecords.push({ ...item, __attYr: yearSuffix });
+      attendanceRecords.push({ ...item, __attYr: reportYearSuffix });
      }
     });
    }
 
    if (attendanceRecords.length === 0) {
-    showToast("No attendance records found for this class in selected years");
+    showToast("No attendance records found for this class in selected year");
     return;
    }
 

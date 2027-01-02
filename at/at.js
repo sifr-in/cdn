@@ -116,6 +116,110 @@ function atEscHtml(v) {
 function atSameDiv(a, b) {
  return atUpperDiv(a) === atUpperDiv(b);
 }
+// Academic-session helpers. The session start rule is stored per owner in the
+// app 0.da as "academicYearStart": "DD-MM" (day-month). Never guess when it is
+// missing or invalid: block the operation with a clear config error instead.
+function atParseAcademicYearStart(raw) {
+ if (typeof raw !== "string") return null;
+ const m = raw.trim().match(/^(\d{1,2})-(\d{1,2})$/);
+ if (!m) return null;
+ const day = parseInt(m[1], 10);
+ const month = parseInt(m[2], 10);
+ if (!(month >= 1 && month <= 12 && day >= 1 && day <= 31)) return null;
+ const probe = new Date(2000, month - 1, day);
+ if (probe.getFullYear() !== 2000 || probe.getMonth() !== month - 1 || probe.getDate() !== day) return null;
+ const pad = function (n) { return n < 10 ? "0" + n : String(n); };
+ return { day: day, month: month, text: pad(day) + "-" + pad(month) };
+}
+function atDateOnly(d) {
+ return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+function atAdmConfigFromCore() {
+ try {
+  const w = window[my1uzr.worknOnPg];
+  if (w && w.clientConfigByAdm && typeof w.clientConfigByAdm === "object") return w.clientConfigByAdm;
+ } catch (e) { }
+ return (typeof admCfg === "object" && admCfg) ? admCfg : {};
+}
+function atSessionForStartYear(parsed, startYear) {
+ const start = new Date(startYear, parsed.month - 1, parsed.day);
+ const next = new Date(startYear + 1, parsed.month - 1, parsed.day);
+ const end = new Date(next.getTime());
+ end.setDate(end.getDate() - 1);
+ const years = [];
+ for (let y = start.getFullYear(); y <= end.getFullYear(); y++) {
+  const yy = String(y).slice(-2);
+  if (years.indexOf(yy) === -1) years.push(yy);
+ }
+ return {
+  ok: true,
+  startDay: parsed.day,
+  startMonth: parsed.month,
+  startText: parsed.text,
+  startYear: startYear,
+  startDate: start,
+  endDate: end,
+  years: years
+ };
+}
+function atSessionInfoForRef(refDate) {
+ const cfg = atAdmConfigFromCore();
+ const parsed = atParseAcademicYearStart(cfg.academicYearStart);
+ if (!parsed) {
+  return {
+   ok: false,
+   error: 'academicYearStart is missing or invalid in 0.da; configure "academicYearStart": "DD-MM".'
+  };
+ }
+ const ref = refDate ? atDateOnly(new Date(refDate)) : atDateOnly(new Date());
+ const y = ref.getFullYear();
+ const startThis = new Date(y, parsed.month - 1, parsed.day);
+ const startYear = ref.getTime() < startThis.getTime() ? y - 1 : y;
+ return atSessionForStartYear(parsed, startYear);
+}
+window.atSessionInfo = function (refDate) {
+ return atSessionInfoForRef(refDate);
+};
+window.atDateYearSuffix = function (date) {
+ return String((date || new Date()).getFullYear()).slice(-2);
+};
+window.atSessionValidateDate = function (date) {
+ const active = atSessionInfoForRef(new Date());
+ if (!active.ok) return active;
+ const d = date ? atDateOnly(new Date(date)) : atDateOnly(new Date());
+ if (isNaN(d.getTime())) return { ok: false, error: "invalid date;" };
+ const inSession = d.getTime() >= active.startDate.getTime() && d.getTime() <= active.endDate.getTime();
+ return {
+  ok: true,
+  session: active,
+  date: d,
+  inSession: inSession,
+  yearSuffix: String(d.getFullYear()).slice(-2)
+ };
+};
+window.atSessionRangeText = function (session) {
+ if (!session || !session.ok) return "";
+ const fmt = function (d) {
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+ };
+ return fmt(session.startDate) + " - " + fmt(session.endDate);
+};
+window.atShowConfigError = function (msg) {
+ const text = msg || 'academicYearStart is missing or invalid in 0.da; configure "academicYearStart": "DD-MM".';
+ try {
+  if (window.my1Modal && typeof window.my1Modal.ok === "function") {
+   window.my1Modal.ok(text, { title: "Configuration error", tone: "error" });
+  } else if (typeof showOKmodal === "function") {
+   showOKmodal(text);
+  }
+ } catch (e) { console.error(text); }
+ return null;
+};
+window.atRequireSession = function (refDate) {
+ const info = atSessionInfoForRef(refDate || new Date());
+ if (!info || !info.ok) return window.atShowConfigError(info && info.error);
+ return info;
+};
 function atLectureColor(j) {
  const n = parseInt(j, 10);
  const colors = ["primary", "success", "warning", "info", "secondary"];
@@ -548,6 +652,7 @@ function setupClassModal() {
         j: o2
       };
 
+      if (!window.atRequireSession(new Date())) return;
       clearPayload0();
       payload0.ul = "3/0h.php";
       payload0.gt = 3;
@@ -555,7 +660,7 @@ function setupClassModal() {
       payload0.vw = 1;
       payload0.fn = 45;
       payload0.o1 = o1;
-      payload0.x0 = curYr;
+      payload0.x0 = window.atDateYearSuffix(new Date());
 
       try {
         const response = await fnj4(null, payload0, 1, 1, "loader", 20000, 1, 1);
@@ -613,13 +718,14 @@ function setupClassModal() {
       e.preventDefault();
       playClickSound();
 
+      if (!window.atRequireSession(new Date())) return;
       clearPayload0();
       payload0.ul = "3/0h.php";
       payload0.gt = 3;
       payload0.noFuChk = 1;
       payload0.vw = 1;
       payload0.fn = 49;
-      payload0.x0 = curYr;
+      payload0.x0 = window.atDateYearSuffix(new Date());
 
       try {
         const response = await fnj4(null, payload0, 1, 1, "loader", 20000, 1, 1);
@@ -1157,15 +1263,30 @@ try {
     )
     .toArray();
 
-// Show records across all years; each record's own `e` year decides its date.
-let firstRecordStartFromDay = 213;//1st Aug 2025
+// Show records across active session years; each record's own `e` year decides
+// its date. Order within each calendar year from the configured session start
+// month-day so prior-year dates stay in chronological session order.
+const atSortSession = window.atSessionInfo ? window.atSessionInfo(new Date()) : null;
+const atSortStartMonth = (atSortSession && atSortSession.ok) ? atSortSession.startMonth : 8;
+const atSortStartDay = (atSortSession && atSortSession.ok) ? atSortSession.startDay : 1;
+const atSortStartDoy = function (yy) {
+  const y = 2000 + (parseInt(yy, 10) || 0);
+  return getDayOfYear(new Date(y, atSortStartMonth - 1, atSortStartDay));
+};
+const atSortDaysInYear = function (yy) {
+  const y = 2000 + (parseInt(yy, 10) || 0);
+  return ((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0) ? 366 : 365;
+};
 a_ttendance_lst = a_ttendance_lst.sort((a, b) => {
     const yearA = parseInt(a.e, 10) || 0;
     const yearB = parseInt(b.e, 10) || 0;
     if (yearA !== yearB) return yearA - yearB;
-    // Adjust the j values to account for the wrap-around starting from firstRecordStartFromDay
-    const adjustedA = a.j >= firstRecordStartFromDay ? a.j - firstRecordStartFromDay : a.j + (365 - firstRecordStartFromDay);
-    const adjustedB = b.j >= firstRecordStartFromDay ? b.j - firstRecordStartFromDay : b.j + (365 - firstRecordStartFromDay);
+    const startA = atSortStartDoy(yearA);
+    const startB = atSortStartDoy(yearB);
+    const ja = parseInt(a.j, 10) || 0;
+    const jb = parseInt(b.j, 10) || 0;
+    const adjustedA = ja >= startA ? ja - startA : ja + (atSortDaysInYear(yearA) - startA);
+    const adjustedB = jb >= startB ? jb - startB : jb + (atSortDaysInYear(yearB) - startB);
 
     // Sort in ascending order based on the adjusted j values, then by lecture
     if (adjustedA !== adjustedB) return adjustedA - adjustedB;
@@ -1524,8 +1645,14 @@ if (typeof initApp === "function") {
    pushCsh("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
    const admPdf = await loadCshScriptsSequentially("jspdf.umd.min.js", "html2canvas.min.js");
    if (!admPdf.success) console.warn("at: report export libs failed to load", admPdf.error);
-   const atYr = new Date().getFullYear().toString().slice(-2);
-   const admTables = await dbDexieManager.handleNwTables("loader", dbnm, ["f", "fp", "c", "fn44", "at~" + atYr]);
+   const sessInfo = window.atRequireSession(new Date());
+   if (!sessInfo) {
+    const ld = document.getElementById("loader");
+    if (ld) ld.style.display = "none";
+    return;
+   }
+   const atTables = sessInfo.years.map(function (yy) { return "at~" + yy; });
+   const admTables = await dbDexieManager.handleNwTables("loader", dbnm, ["f", "fp", "c", "fn44"].concat(atTables));
    if (admTables && admTables.failureCount > 0) showToast(admTables.failureCount + " Table Creation Failure - contact admin", { type: "fail", duration: 5000 });
    await atEnsureFn44LectureSchema();
    const tAdm = await chkIfLoggedIn();
